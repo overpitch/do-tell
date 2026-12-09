@@ -130,7 +130,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
         testScript = nil
         web.callAsyncJavaScript(script, arguments: [:], in: nil, in: .page) { r in
             switch r {
-            case .success(let v): print("TEST RESULT:", v ?? "nil")
+            case .success(let v):
+                print("TEST RESULT:", v ?? "nil")
+                if let t = v as? String, t.hasPrefix("KEEP") { fflush(stdout); return }
             case .failure(let e): print("TEST FAILED:", e)
             }
             fflush(stdout)
@@ -139,6 +141,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
     }
 
     func applicationDidFinishLaunching(_ n: Notification) {
+        // Mac web views leave "check spelling while typing" off unless the app turns it on.
+        // These are only defaults: the Edit ▸ Spelling and Grammar menu still changes them.
+        UserDefaults.standard.register(defaults: [
+            "WebContinuousSpellCheckingEnabled": true,
+            "WebGrammarCheckingEnabled": false,
+            "WebAutomaticSpellingCorrectionEnabled": false,
+        ])
         buildMenus()
         let webRoot = Bundle.main.resourceURL!.appendingPathComponent("web")
         let config = WKWebViewConfiguration()
