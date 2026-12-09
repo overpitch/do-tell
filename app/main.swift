@@ -115,13 +115,82 @@ final class PageFiles: NSObject, WKURLSchemeHandler {
     func webView(_ webView: WKWebView, stop task: WKURLSchemeTask) {}
 }
 
+// MARK: - Spelling
+// Tell asks the Mac's spell checker about the text itself and draws its own
+// underlines, so they appear as soon as a chapter opens and don't vanish when
+// the pattern colors are redrawn.
+
+final class Speller: NSObject {
+    let checker = NSSpellChecker.shared
+    let tag = NSSpellChecker.uniqueSpellDocumentTag()
+    private var chosen: String?
+
+    /// body: {lines: [String]} -> {status, results: [[[start, length], ...], ...]}  (UTF-16 offsets, like JavaScript)
+    func check(_ body: [String: Any]) -> [String: Any] {
+        let lines = body["lines"] as? [String] ?? []
+        var results: [[[Int]]] = []
+        for line in lines {
+            let ns = line as NSString
+            var found: [[Int]] = []
+            var start = 0
+            while start < ns.length {
+                let r = checker.checkSpelling(of: line, startingAt: start, language: nil, wrap: false,
+                                              inSpellDocumentWithTag: tag, wordCount: nil)
+                if r.location == NSNotFound || r.length == 0 { break }
+                found.append([r.location, r.length])
+                start = r.location + r.length
+            }
+            results.append(found)
+        }
+        return ["status": 200, "results": results]
+    }
+
+    /// Shows the right-click menu for a misspelled word at (x, y) in the page.
+    /// Replies {choice: "replace", word} / {choice: "ignore"} / {choice: "learn"} / {choice: null}.
+    func menu(_ body: [String: Any], in view: NSView, reply: @escaping ([String: Any]) -> Void) {
+        let word = body["word"] as? String ?? ""
+        let x = body["x"] as? Double ?? 0, y = body["y"] as? Double ?? 0
+        let guesses = checker.guesses(forWordRange: NSRange(location: 0, length: (word as NSString).length),
+                                      in: word, language: nil, inSpellDocumentWithTag: tag) ?? []
+        let m = NSMenu()
+        m.autoenablesItems = false
+        if guesses.isEmpty {
+            let none = NSMenuItem(title: "No Guesses Found", action: nil, keyEquivalent: "")
+            none.isEnabled = false
+            m.addItem(none)
+        }
+        for g in guesses.prefix(8) {
+            let i = NSMenuItem(title: g, action: #selector(pick(_:)), keyEquivalent: "")
+            i.target = self; i.representedObject = "replace:" + g
+            m.addItem(i)
+        }
+        m.addItem(.separator())
+        for (title, code) in [("Ignore Spelling", "ignore"), ("Learn Spelling", "learn")] {
+            let i = NSMenuItem(title: title, action: #selector(pick(_:)), keyEquivalent: "")
+            i.target = self; i.representedObject = code
+            m.addItem(i)
+        }
+        chosen = nil
+        // Page coordinates are from the top-left; the web view is flipped the same way.
+        m.popUp(positioning: nil, at: NSPoint(x: x, y: y), in: view)
+        switch chosen {
+        case let c? where c.hasPrefix("replace:"): reply(["status": 200, "choice": "replace", "word": String(c.dropFirst(8))])
+        case "ignore"?: checker.ignoreWord(word, inSpellDocumentWithTag: tag); reply(["status": 200, "choice": "ignore"])
+        case "learn"?: checker.learnWord(word); reply(["status": 200, "choice": "learn"])
+        default: reply(["status": 200, "choice": NSNull()])
+        }
+    }
+    @objc func pick(_ item: NSMenuItem) { chosen = item.representedObject as? String }
+}
+
 // MARK: - The app
 
-final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandlerWithReply, WKUIDelegate, WKNavigationDelegate, NSWindowDelegate {
+final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandlerWithReply, WKUIDelegate, WKNavigationDelegate, NSWindowDelegate, NSMenuItemValidation {
     var window: NSWindow!
     var web: WKWebView!
     var book: Book?
     var hasUnsaved = false
+    let spell = Speller()
     let lastFolderKey = "lastFolder"
     var testScript: String?   // for automated checks only: --test-script file.js runs it after the page loads, prints the result, quits
 
@@ -141,10 +210,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
     }
 
     func applicationDidFinishLaunching(_ n: Notification) {
-        // Mac web views leave "check spelling while typing" off unless the app turns it on.
-        // These are only defaults: the Edit ▸ Spelling and Grammar menu still changes them.
+        // WebKit's own spell checking is left off: it only marks words you've just typed and loses
+        // its marks when Tell redraws the colors. Tell checks the text itself (see Speller).
         UserDefaults.standard.register(defaults: [
-            "WebContinuousSpellCheckingEnabled": true,
+            "WebContinuousSpellCheckingEnabled": false,  // Tell draws its own spelling underlines
             "WebGrammarCheckingEnabled": false,
             "WebAutomaticSpellingCorrectionEnabled": false,
         ])
@@ -202,6 +271,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
             }
             return replyHandler(["status": 200], nil)
         }
+        if name == "spellingOn" { return replyHandler(["status": 200, "on": spellingOn], nil) }
+        if name == "spell" { return replyHandler(spell.check(body), nil) }
+        if name == "spellMenu" { return spell.menu(body, in: web, reply: { replyHandler($0, nil) }) }
         guard let book = book else { return replyHandler(["status": 503, "error": "No folder open"], nil) }
         replyHandler(book.handle(name, body), nil)
     }
@@ -231,6 +303,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
     @objc func toggleDialogOnly(_ s: Any?) { js("tell.toggleDialogOnly()") }
     @objc func toggleDialog(_ s: Any?) { js("tell.toggleDialog()") }
     @objc func toggleTable(_ s: Any?) { js("tell.toggleTable()") }
+    @objc func toggleSpelling(_ s: Any?) {
+        spellingOn.toggle()
+        js("tell.setSpelling(\(spellingOn))")
+    }
+    var spellingOn: Bool {
+        get { UserDefaults.standard.object(forKey: "spellingOn") as? Bool ?? true }
+        set { UserDefaults.standard.set(newValue, forKey: "spellingOn") }
+    }
+    func validateMenuItem(_ item: NSMenuItem) -> Bool {
+        if item.action == #selector(toggleSpelling(_:)) { item.state = spellingOn ? .on : .off }
+        return true
+    }
     @objc func reloadPage(_ s: Any?) { confirmUnsaved { [weak self] ok in if ok { self?.web.reload() } } }
 
     /// Asks about unsaved edits, then calls `done(true)` if it's fine to go on
@@ -310,13 +394,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
             item("Save All Chapters", #selector(saveAll(_:)), "s", [.command, .option], target: self), sep(),
             item("Close Window", #selector(NSWindow.performClose(_:)), "w"),
         ])
-        let spelling = NSMenu(title: "Spelling and Grammar")
-        [item("Show Spelling and Grammar", #selector(NSText.showGuessPanel(_:)), ":"),
-         item("Check Document Now", #selector(NSText.checkSpelling(_:)), ";"), sep(),
-         item("Check Spelling While Typing", #selector(NSTextView.toggleContinuousSpellChecking(_:))),
-         item("Check Grammar With Spelling", #selector(NSTextView.toggleGrammarChecking(_:))),
-         item("Correct Spelling Automatically", #selector(NSTextView.toggleAutomaticSpellingCorrection(_:)))].forEach { spelling.addItem($0) }
-        let spellItem = NSMenuItem(title: "Spelling and Grammar", action: nil, keyEquivalent: "")
+        let spelling = NSMenu(title: "Spelling")
+        spelling.addItem(item("Check Spelling While Typing", #selector(toggleSpelling(_:)), target: self))
+        let spellItem = NSMenuItem(title: "Spelling", action: nil, keyEquivalent: "")
         spellItem.submenu = spelling
         _ = menu("Edit", [
             item("Undo", #selector(undoEdit(_:)), "z", target: self),

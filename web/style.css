@@ -46,6 +46,7 @@ tr.total td{border-top:2px solid var(--line)}
 #editor .cm-line.dateline{font-weight:bold;text-align:center}
 #editor .md-mark{color:var(--mut);opacity:.45}
 #editor .ital{font-style:italic}
+#editor .misspelt{text-decoration:underline dotted #e0262b;text-decoration-thickness:2px;text-underline-offset:3px;text-decoration-skip-ink:none}
 #editor .bold{font-weight:bold}
 #editor span{border-radius:2px}
 #editor .cm-panels{background:var(--bg);color:var(--fg);border-color:var(--line);font:14px -apple-system,Helvetica,Arial,sans-serif}

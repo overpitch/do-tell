@@ -6,6 +6,7 @@ const native = window.webkit && window.webkit.messageHandlers && window.webkit.m
 
 async function call(name, body) {
   if (native) return native.postMessage({ name, body: body || {} });
+  if (name.startsWith("spell")) return { status: 404 };
   const r = await fetch("/api/" + name, {
     method: body === undefined ? "GET" : "POST",
     headers: { "X-Tell": "1", "Content-Type": "application/json" },
@@ -18,6 +19,11 @@ async function call(name, body) {
 let lastUnsaved = null;
 
 export const api = {
+  native: !!native,
+  // Mac app only: spelling.
+  spell: lines => call("spell", { lines }),
+  spellMenu: (word, x, y) => call("spellMenu", { word, x, y }),
+  spellingOn: () => call("spellingOn"),
   info: () => call("info"),
   list: path => call("list", { path }),
   read: path => call("read", { path }),

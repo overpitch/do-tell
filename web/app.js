@@ -6,6 +6,7 @@ import { api } from "./api.js";
 import { parsePatterns, chapterStats } from "./analysis.js";
 import { splitChapter, joinChapter, parseIndex, chapterList } from "./book.js";
 import { makeState, makeView, setGroups, refresh, undo, redo, openSearchPanel } from "./editor.js";
+import { setSpelling, spellRefresh } from "./spelling.js";
 
 const $ = id => document.getElementById(id);
 const POLL_MS = 1500;
@@ -105,6 +106,7 @@ async function start() {
   buildToggles();
   fillChapterMenu();
   renderTable();
+  if (api.native) setSpelling((await api.spellingOn()).on !== false);
   view = makeView($("editor"));
   const last = store.get("last:" + book.folder);
   await openChapter(book.chapters.includes(last) ? last : book.chapters[0]);
@@ -439,7 +441,8 @@ window.tell = { save, saveAll, openChapter, hasUnsaved: () => [...docs.values()]
   next: () => step(1), prev: () => step(-1),
   toggleDialogOnly: () => toggleBox("only-dialog"), toggleDialog: () => toggleBox("on-dlg"),
   toggleTable: () => toggleBox("show-table"),
-  view: () => view, ready: () => !!(view && current) };
+  view: () => view, ready: () => !!(view && current),
+  setSpelling: on => { setSpelling(on); if (view) view.dispatch({ effects: [spellRefresh.of(null), refresh.of(null)] }); } };
 
 start().catch(e => {
   $("note").textContent = "Tell couldn't open this book: " + e.message;
