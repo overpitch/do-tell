@@ -126,6 +126,7 @@ final class Speller: NSObject {
     let checker = NSSpellChecker.shared
     let tag = NSSpellChecker.uniqueSpellDocumentTag()
     private var chosen: String?
+    var menuProbe: ((NSMenu) -> Void)?    // automated checks only
     static let runTogether = try! NSRegularExpression(pattern: "\\b\\p{L}*\\p{Ll}\\p{Lu}\\p{L}*\\b")
 
     /// body: {lines: [String]} -> {status, results: [[[start, length], ...], ...]}  (UTF-16 offsets, like JavaScript)
@@ -183,16 +184,18 @@ final class Speller: NSObject {
             m.addItem(i)
         }
         m.addItem(.separator())
-        for (title, code) in [("Ignore Spelling", "ignore"), ("Learn Spelling", "learn")] {
+        for (title, code) in [("Ignore Spelling", "ignore"), ("Learn Spelling", "learn"), ("Add “\(word)” to My Words", "myword")] {
             let i = NSMenuItem(title: title, action: #selector(pick(_:)), keyEquivalent: "")
             i.target = self; i.representedObject = code
             m.addItem(i)
         }
         chosen = nil
         // Page coordinates are from the top-left; the web view is flipped the same way.
+        menuProbe?(m)
         m.popUp(positioning: nil, at: NSPoint(x: x, y: y), in: view)
         switch chosen {
         case let c? where c.hasPrefix("replace:"): reply(["status": 200, "choice": "replace", "word": String(c.dropFirst(8))])
+        case "myword"?: reply(["status": 200, "choice": "myword"])
         case "ignore"?: checker.ignoreWord(word, inSpellDocumentWithTag: tag); reply(["status": 200, "choice": "ignore"])
         case "learn"?: checker.learnWord(word); reply(["status": 200, "choice": "learn"])
         default: reply(["status": 200, "choice": NSNull()])
@@ -215,15 +218,40 @@ final class Speller: NSObject {
     @objc func pick(_ item: NSMenuItem) { chosen = item.representedObject as? String }
 }
 
+// MARK: - The web view, with "Add to My Words" in its right-click menu
+
+final class EditorWebView: WKWebView {
+    var contextWord = ""                  // the page reports this just before the menu opens
+    var addMyWord: ((String) -> Void)?
+    var menuProbe: ((NSMenu) -> Void)?    // automated checks only
+
+    override func willOpenMenu(_ menu: NSMenu, with event: NSEvent) {
+        super.willOpenMenu(menu, with: event)
+        if !contextWord.isEmpty {
+            let i = NSMenuItem(title: "Add “\(contextWord)” to My Words", action: #selector(addContextWord(_:)), keyEquivalent: "")
+            i.target = self
+            i.representedObject = contextWord
+            menu.insertItem(i, at: 0)
+            menu.insertItem(.separator(), at: 1)
+        }
+        contextWord = ""
+        menuProbe?(menu)
+    }
+    @objc func addContextWord(_ item: NSMenuItem) {
+        if let w = item.representedObject as? String { addMyWord?(w) }
+    }
+}
+
 // MARK: - The app
 
 final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandlerWithReply, WKUIDelegate, WKNavigationDelegate, NSWindowDelegate, NSMenuItemValidation {
     var window: NSWindow!
-    var web: WKWebView!
+    var web: EditorWebView!
     var book: Book?
     var hasUnsaved = false
     let spell = Speller()
     let lastFolderKey = "lastFolder"
+    var testing = false
     var testScript: String?   // for automated checks only: --test-script file.js runs it after the page loads, prints the result, quits
 
     func webView(_ w: WKWebView, didFinish nav: WKNavigation!) {
@@ -254,7 +282,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
         let config = WKWebViewConfiguration()
         config.setURLSchemeHandler(PageFiles(webRoot), forURLScheme: "tell")
         config.userContentController.addScriptMessageHandler(self, contentWorld: .page, name: "tell")
-        web = WKWebView(frame: .zero, configuration: config)
+        // Automated checks keep their settings apart from the real ones.
+        testing = CommandLine.arguments.contains("--test-script")
+        if testing { config.websiteDataStore = .nonPersistent() }
+        web = EditorWebView(frame: .zero, configuration: config)
+        web.addMyWord = { [weak self] word in
+            self?.web.callAsyncJavaScript("tell.addMyWord(word)", arguments: ["word": word], in: nil, in: .page, completionHandler: nil)
+        }
         web.uiDelegate = self
         web.navigationDelegate = self
         if #available(macOS 13.3, *) { web.isInspectable = true }
@@ -263,7 +297,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
                           styleMask: [.titled, .closable, .miniaturizable, .resizable], backing: .buffered, defer: false)
         window.contentView = web
         window.delegate = self
-        window.setFrameAutosaveName("TellMain")
+        if !testing { window.setFrameAutosaveName("TellMain") }
         if !window.setFrameUsingName("TellMain") { window.center() }
         window.title = "Tell"
         window.makeKeyAndOrderFront(nil)
@@ -282,12 +316,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
 
     func open(_ folder: URL) {
         book = Book(folder)
-        UserDefaults.standard.set(book!.folder.path, forKey: lastFolderKey)
+        if !testing { UserDefaults.standard.set(book!.folder.path, forKey: lastFolderKey) }
         window.title = folder.lastPathComponent
         window.representedURL = folder
         hasUnsaved = false
         window.isDocumentEdited = false
-        NSDocumentController.shared.noteNewRecentDocumentURL(folder)
+        if !testing { NSDocumentController.shared.noteNewRecentDocumentURL(folder) }
         web.load(URLRequest(url: URL(string: "tell://app/index.html")!))
     }
 
@@ -296,7 +330,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
                                replyHandler: @escaping (Any?, String?) -> Void) {
         guard let m = message.body as? [String: Any], let name = m["name"] as? String else { return replyHandler(nil, "bad request") }
         let body = m["body"] as? [String: Any] ?? [:]
+        if name == "testRightClick", testing { return testRightClick(body, replyHandler) }
         if name == "notify" {
+            if body["what"] as? String == "contextWord" { web.contextWord = body["value"] as? String ?? "" }
             if body["what"] as? String == "unsaved" {
                 hasUnsaved = body["value"] as? Bool ?? false
                 window.isDocumentEdited = hasUnsaved
@@ -308,6 +344,29 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
         if name == "spellMenu" { return spell.menu(body, in: web, reply: { replyHandler($0, nil) }) }
         guard let book = book else { return replyHandler(["status": 503, "error": "No folder open"], nil) }
         replyHandler(book.handle(name, body), nil)
+    }
+
+    /// Automated checks only: a real right-click at (x, y); replies with the menu's titles, then picks "Add to My Words".
+    func testRightClick(_ b: [String: Any], _ reply: @escaping (Any?, String?) -> Void) {
+        let p = web.convert(NSPoint(x: b["x"] as? Double ?? 0, y: b["y"] as? Double ?? 0), to: nil)
+        let probe: (NSMenu) -> Void = { menu in
+            let titles = menu.items.map { $0.title }
+            let pick = menu.items.firstIndex { $0.title.hasSuffix(" to My Words") }
+            let t = Timer(timeInterval: 0.2, repeats: false) { _ in
+                menu.cancelTrackingWithoutAnimation()
+                if let i = pick { menu.performActionForItem(at: i) }
+                reply(["titles": titles], nil)
+            }
+            RunLoop.main.add(t, forMode: .common)
+        }
+        web.menuProbe = probe
+        spell.menuProbe = probe
+        for type in [NSEvent.EventType.rightMouseDown, .rightMouseUp] {
+            if let e = NSEvent.mouseEvent(with: type, location: p, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+                                          windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1) {
+                window.sendEvent(e)
+            }
+        }
     }
 
     func js(_ code: String) { web.evaluateJavaScript("window.tell && (" + code + ")") }

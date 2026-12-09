@@ -3,7 +3,7 @@
 # tools (Xcode isn't needed). Run from anywhere:  zsh app/build.sh
 set -e
 cd "$(dirname "$0")/.."
-APP=build/Tell.app
+APP=${TELL_APP:-build/Tell.app}   # TELL_APP=... builds a separate copy for testing
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 

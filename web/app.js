@@ -385,10 +385,10 @@ async function editLists(op) {
     const path = book.patternsPath || "Review Patterns.md";
     const cur = await api.read(path);
     const r = op(cur.exists ? cur.text : "# Review Patterns\n");
-    if (!r.changed) { if (r.note) showStatus(r.note); renderLists(); return; }
+    if (!r.changed) { if (r.note) showStatus(r.note); renderLists(); return false; }
     const w = await api.write(path, r.text, cur.exists ? cur.hash : null);
-    if (w.status === 200) { await reloadPatterns(); showStatus("Word lists saved " + clock()); return; }
-    if (w.status !== 409) { alert("Tell couldn't save the word lists: " + (w.error || "unknown problem")); renderLists(); return; }
+    if (w.status === 200) { await reloadPatterns(); showStatus("Word lists saved " + clock()); return true; }
+    if (w.status !== 409) { alert("Tell couldn't save the word lists: " + (w.error || "unknown problem")); renderLists(); return false; }
   }
   alert("The word lists file keeps changing in another app, so Tell left it alone. Try again in a moment.");
 }
@@ -403,7 +403,7 @@ function addMyWord(word) {
   word = (word || "").replace(/[*_“”"]/g, "").trim();
   if (!word) { showStatus("Select a word or phrase first, then press ⇧⌘M"); return; }
   if (word.length > 60) { showStatus("That selection is too long for a word list"); return; }
-  editLists(x => addWord(x, MY_WORDS, word)).then(() => showStatus(`Added “${word}” to ${MY_WORDS}`));
+  editLists(x => addWord(x, MY_WORDS, word)).then(saved => { if (saved) showStatus(`Added “${word}” to ${MY_WORDS}`); });
 }
 
 async function watch() {
@@ -485,6 +485,18 @@ window.addEventListener("keydown", e => {
   }
   if ((e.metaKey || e.ctrlKey) && e.shiftKey && e.key.toLowerCase() === "m") { e.preventDefault(); addMyWord(); }
 });
+// Right-click: tell the Mac app which word or phrase was clicked, so its menu can offer "Add … to My Words".
+window.addEventListener("contextmenu", e => {
+  let word = "";
+  if (view && view.contentDOM.contains(e.target)) {
+    const pos = view.posAtCoords({ x: e.clientX, y: e.clientY });
+    const sel = view.state.selection.main;
+    const range = pos == null ? null : !sel.empty && pos >= sel.from && pos <= sel.to ? sel : view.state.wordAt(pos);
+    if (range) word = view.state.sliceDoc(range.from, range.to).replace(/[*_“”"]/g, "").trim();
+    if (word.length > 60 || word.includes("\n")) word = "";
+  }
+  api.notify("contextWord", word);
+}, true);
 window.addEventListener("beforeunload", e => {
   if ([...docs.values()].some(isDirty)) { e.preventDefault(); e.returnValue = ""; }
 });
@@ -506,7 +518,7 @@ window.tell = { save, saveAll, openChapter, hasUnsaved: () => [...docs.values()]
   toggleTable: () => toggleBox("show-table"),
   toggleAnalysis: () => toggleBox("show-analysis"),
   toggleLists: () => toggleBox("show-lists"),
-  addMyWord: () => addMyWord(),
+  addMyWord: word => addMyWord(word),
   view: () => view, ready: () => !!(view && current),
   setSpelling: on => { setSpelling(on); if (view) view.dispatch({ effects: [spellRefresh.of(null), refresh.of(null)] }); } };
 
