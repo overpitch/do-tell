@@ -124,6 +124,7 @@ final class Speller: NSObject {
     let checker = NSSpellChecker.shared
     let tag = NSSpellChecker.uniqueSpellDocumentTag()
     private var chosen: String?
+    static let runTogether = try! NSRegularExpression(pattern: "\\b\\p{L}*\\p{Ll}\\p{Lu}\\p{L}*\\b")
 
     /// body: {lines: [String]} -> {status, results: [[[start, length], ...], ...]}  (UTF-16 offsets, like JavaScript)
     func check(_ body: [String: Any]) -> [String: Any] {
@@ -140,6 +141,18 @@ final class Speller: NSObject {
                 found.append([r.location, r.length])
                 start = r.location + r.length
             }
+            // The Mac checker accepts run-together words like "textfADDED" (it skips mixed-case words,
+            // as if they were names like "iPhone"). In prose that's nearly always a missing space,
+            // so Tell flags a lowercase letter followed by a capital, unless you chose Learn or Ignore.
+            let ignored = Set(checker.ignoredWords(inSpellDocumentWithTag: tag) ?? [])
+            for m in Speller.runTogether.matches(in: line, range: NSRange(location: 0, length: ns.length)) {
+                let w = ns.substring(with: m.range)
+                if ignored.contains(w) || checker.hasLearnedWord(w) { continue }
+                if !found.contains(where: { NSIntersectionRange(NSRange(location: $0[0], length: $0[1]), m.range).length > 0 }) {
+                    found.append([m.range.location, m.range.length])
+                }
+            }
+            found.sort { $0[0] < $1[0] }
             results.append(found)
         }
         return ["status": 200, "results": results]
@@ -150,8 +163,11 @@ final class Speller: NSObject {
     func menu(_ body: [String: Any], in view: NSView, reply: @escaping ([String: Any]) -> Void) {
         let word = body["word"] as? String ?? ""
         let x = body["x"] as? Double ?? 0, y = body["y"] as? Double ?? 0
-        let guesses = checker.guesses(forWordRange: NSRange(location: 0, length: (word as NSString).length),
+        var guesses = checker.guesses(forWordRange: NSRange(location: 0, length: (word as NSString).length),
                                       in: word, language: nil, inSpellDocumentWithTag: tag) ?? []
+        // Run-together words: offer the version with the missing space first ("textfADDED" -> "textf ADDED").
+        let split = word.replacingOccurrences(of: "(\\p{Ll})(\\p{Lu})", with: "$1 $2", options: .regularExpression)
+        if split != word { guesses.insert(split, at: 0) }
         let m = NSMenu()
         m.autoenablesItems = false
         if guesses.isEmpty {
