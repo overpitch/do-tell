@@ -17,7 +17,7 @@ The first time it opens, it asks for a book folder, and after that it reopens th
 - ⌘S saves the chapter, and ⌥⌘S saves every chapter with changes.
 - If any chapter has unsaved edits, the red close button shows a dot. Tell then asks before quitting or switching books.
 - ⌥⌘[ and ⌥⌘] move to the previous and next chapter. ⌥⌘D switches the dialog highlight, ⇧⌥⌘D switches dialog-only mode, and ⌥⌘T shows the chapter table.
-- Misspelled words get a red dotted underline from the Mac spell checker. Tell draws the underline itself, so it shows as soon as a chapter opens. Right-click an underlined word for suggestions, to add it to the spelling dictionary, or to ignore it until Tell quits. The same menu can flag it as a word to avoid, under its own Style heading. Turn it off under Edit ▸ Spelling.
+- Misspelled words get a red dotted underline from the Mac spell checker. Tell draws the underline itself, so it shows as soon as a chapter opens. Right-click an underlined word for suggestions, to add it to the spelling dictionary, or to ignore it for this session (until you quit). The same menu can flag it as a word to avoid, under its own Style heading. Turn it off under Edit ▸ Spelling.
 
 To check the app's saving on a copy of a book (never on the real one):
 `build/Tell.app/Contents/MacOS/Tell "<copy of book folder>" --test-script tools/app-selftest.js`
