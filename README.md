@@ -3,7 +3,26 @@
 An editor for a novel's markdown chapters that colors writing patterns as you type.
 It does the same job as Pattern Review, in a page you can also edit.
 
-## Running it (browser version, until the Mac app exists)
+## The Mac app
+
+Build it (Xcode isn't needed; Apple's command-line tools are enough):
+
+```
+zsh app/build.sh
+```
+
+That makes `build/Tell.app`. Drag it to Applications if you like.
+The first time it opens, it asks for a book folder, and after that it reopens the last one. Use File ▸ Open Book Folder… (⌘O) to switch books.
+
+- ⌘S saves the chapter, and ⌥⌘S saves every chapter with changes.
+- If any chapter has unsaved edits, the red close button shows a dot. Tell then asks before quitting or switching books.
+- ⌥⌘[ and ⌥⌘] move to the previous and next chapter. ⌥⌘D switches the dialog highlight, ⇧⌥⌘D switches dialog-only mode, and ⌥⌘T shows the chapter table.
+- Edit ▸ Spelling and Grammar uses the Mac spell checker. Right-click a word to see suggestions.
+
+To check the app's saving on a copy of a book (never on the real one):
+`build/Tell.app/Contents/MacOS/Tell "<copy of book folder>" --test-script tools/app-selftest.js`
+
+## Running it in a browser instead
 
 ```
 python3 tell.py "test-book/The Falconer's Wife"

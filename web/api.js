@@ -1,8 +1,11 @@
-// How the page talks to whatever reads and writes the files: the Python
-// helper (tell.py) in a browser, or the Mac app later. Both answer the same
-// five questions, so the rest of the page doesn't care which one it has.
+// How the page talks to whatever reads and writes the files: the Mac app when
+// it runs inside Tell.app, or the Python helper (tell.py) in a browser. Both
+// answer the same five questions, so the rest of the page doesn't care which.
+
+const native = window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.tell;
 
 async function call(name, body) {
+  if (native) return native.postMessage({ name, body: body || {} });
   const r = await fetch("/api/" + name, {
     method: body === undefined ? "GET" : "POST",
     headers: { "X-Tell": "1", "Content-Type": "application/json" },
@@ -12,6 +15,8 @@ async function call(name, body) {
   return { status: r.status, ...data };
 }
 
+let lastUnsaved = null;
+
 export const api = {
   info: () => call("info"),
   list: path => call("list", { path }),
@@ -19,4 +24,10 @@ export const api = {
   hashes: paths => call("hashes", { paths }),
   // Resolves to {status: 200, hash} or {status: 409, hash} when the file changed on disk.
   write: (path, text, base) => call("write", { path, text, base }),
+  // Tells the Mac app about unsaved edits (it shows a dot in the window's close button). Ignored in a browser.
+  notify: (what, value) => {
+    if (!native || (what === "unsaved" && value === lastUnsaved)) return;
+    if (what === "unsaved") lastUnsaved = value;
+    native.postMessage({ name: "notify", body: { what, value } }).catch(() => {});
+  },
 };

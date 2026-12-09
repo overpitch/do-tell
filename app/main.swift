@@ -1,0 +1,344 @@
+// Tell for Mac: a window around the Tell editor page.
+// The page (in web/) does the editing and coloring. This file gives it a real
+// Mac window, menus, the spell checker, and does the reading and saving of
+// chapter files, following the same safety rules as tell.py.
+
+import Cocoa
+import WebKit
+import CryptoKit
+
+// MARK: - Files
+
+final class Book {
+    let folder: URL
+    let parent: URL
+    private var cache: [String: (Date, Int, String)] = [:]
+
+    init(_ folder: URL) {
+        self.folder = folder.standardizedFileURL.resolvingSymlinksInPath()
+        self.parent = self.folder.deletingLastPathComponent()
+    }
+
+    static func digest(_ data: Data) -> String {
+        Insecure.SHA1.hash(data: data).map { String(format: "%02x", $0) }.joined()
+    }
+
+    private func inside(_ url: URL, _ root: URL) -> Bool {
+        let p = url.path, r = root.path
+        return p == r || p.hasPrefix(r.hasSuffix("/") ? r : r + "/")
+    }
+
+    /// A path relative to the book folder, if Tell may read it (or write it).
+    func resolve(_ rel: Any?, forWrite: Bool = false) -> URL? {
+        guard let rel = rel as? String, rel.hasSuffix(".md"), !rel.contains("\0") else { return nil }
+        let url = folder.appendingPathComponent(rel).standardizedFileURL.resolvingSymlinksInPath()
+        return inside(url, forWrite ? folder : parent) ? url : nil
+    }
+
+    func hash(_ url: URL) -> String? {
+        guard let a = try? FileManager.default.attributesOfItem(atPath: url.path),
+              let m = a[.modificationDate] as? Date, let s = a[.size] as? Int else { return nil }
+        if let c = cache[url.path], c.0 == m, c.1 == s { return c.2 }
+        guard let d = try? Data(contentsOf: url) else { return nil }
+        let h = Book.digest(d)
+        cache[url.path] = (m, s, h)
+        return h
+    }
+
+    func handle(_ name: String, _ b: [String: Any]) -> [String: Any] {
+        switch name {
+        case "info":
+            return ["status": 200, "name": folder.lastPathComponent, "folder": folder.path]
+        case "list":
+            let rel = b["path"] as? String ?? ""
+            let dir = folder.appendingPathComponent(rel.isEmpty ? "." : rel).standardizedFileURL.resolvingSymlinksInPath()
+            guard inside(dir, folder),
+                  let names = try? FileManager.default.contentsOfDirectory(atPath: dir.path) else { return ["status": 200, "files": []] }
+            let files = names.filter { $0.hasSuffix(".md") && !$0.hasPrefix(".") }.map { String($0.dropLast(3)) }
+            return ["status": 200, "files": files]
+        case "read":
+            guard let url = resolve(b["path"]), let d = try? Data(contentsOf: url) else { return ["status": 200, "exists": false] }
+            return ["status": 200, "exists": true, "text": String(decoding: d, as: UTF8.self), "hash": Book.digest(d)]
+        case "hashes":
+            var out: [String: Any] = [:]
+            for case let rel as String in (b["paths"] as? [Any] ?? []) {
+                if let url = resolve(rel), let h = hash(url) { out[rel] = h } else { out[rel] = NSNull() }
+            }
+            return ["status": 200, "hashes": out]
+        case "write":
+            guard let url = resolve(b["path"], forWrite: true) else {
+                return ["status": 403, "error": "Tell only saves .md files inside the book folder."]
+            }
+            let base = b["base"] as? String
+            let current = FileManager.default.fileExists(atPath: url.path) ? hash(url) : nil
+            if current != base {
+                return ["status": 409, "error": "changed on disk", "hash": current ?? NSNull()]
+            }
+            let data = Data((b["text"] as? String ?? "").utf8)
+            do {
+                // Written to a temporary file, then swapped in, so the chapter is never left half saved.
+                try data.write(to: url, options: .atomic)
+            } catch {
+                return ["status": 500, "error": error.localizedDescription]
+            }
+            cache[url.path] = nil
+            return ["status": 200, "hash": hash(url) ?? NSNull()]
+        default:
+            return ["status": 404, "error": "unknown request"]
+        }
+    }
+}
+
+// MARK: - Serving the page's own files (web/) to the window
+
+final class PageFiles: NSObject, WKURLSchemeHandler {
+    let root: URL
+    init(_ root: URL) { self.root = root }
+    static let types = ["html": "text/html", "js": "text/javascript", "css": "text/css", "svg": "image/svg+xml"]
+
+    func webView(_ webView: WKWebView, start task: WKURLSchemeTask) {
+        guard let url = task.request.url else { return }
+        var path = url.path
+        if path.isEmpty || path == "/" { path = "/index.html" }
+        let file = root.appendingPathComponent(String(path.dropFirst())).standardizedFileURL
+        guard file.path.hasPrefix(root.standardizedFileURL.path + "/"), let data = try? Data(contentsOf: file) else {
+            task.didFailWithError(NSError(domain: NSURLErrorDomain, code: NSURLErrorFileDoesNotExist))
+            return
+        }
+        let type = PageFiles.types[file.pathExtension] ?? "application/octet-stream"
+        let resp = HTTPURLResponse(url: url, statusCode: 200, httpVersion: "HTTP/1.1",
+                                   headerFields: ["Content-Type": type + "; charset=utf-8", "Cache-Control": "no-store"])!
+        task.didReceive(resp)
+        task.didReceive(data)
+        task.didFinish()
+    }
+    func webView(_ webView: WKWebView, stop task: WKURLSchemeTask) {}
+}
+
+// MARK: - The app
+
+final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandlerWithReply, WKUIDelegate, WKNavigationDelegate, NSWindowDelegate {
+    var window: NSWindow!
+    var web: WKWebView!
+    var book: Book?
+    var hasUnsaved = false
+    let lastFolderKey = "lastFolder"
+    var testScript: String?   // for automated checks only: --test-script file.js runs it after the page loads, prints the result, quits
+
+    func webView(_ w: WKWebView, didFinish nav: WKNavigation!) {
+        guard let script = testScript else { return }
+        testScript = nil
+        web.callAsyncJavaScript(script, arguments: [:], in: nil, in: .page) { r in
+            switch r {
+            case .success(let v): print("TEST RESULT:", v ?? "nil")
+            case .failure(let e): print("TEST FAILED:", e)
+            }
+            fflush(stdout)
+            exit(0)
+        }
+    }
+
+    func applicationDidFinishLaunching(_ n: Notification) {
+        buildMenus()
+        let webRoot = Bundle.main.resourceURL!.appendingPathComponent("web")
+        let config = WKWebViewConfiguration()
+        config.setURLSchemeHandler(PageFiles(webRoot), forURLScheme: "tell")
+        config.userContentController.addScriptMessageHandler(self, contentWorld: .page, name: "tell")
+        web = WKWebView(frame: .zero, configuration: config)
+        web.uiDelegate = self
+        web.navigationDelegate = self
+        if #available(macOS 13.3, *) { web.isInspectable = true }
+
+        window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1000, height: 820),
+                          styleMask: [.titled, .closable, .miniaturizable, .resizable], backing: .buffered, defer: false)
+        window.contentView = web
+        window.delegate = self
+        window.setFrameAutosaveName("TellMain")
+        if !window.setFrameUsingName("TellMain") { window.center() }
+        window.title = "Tell"
+        window.makeKeyAndOrderFront(nil)
+        NSApp.activate(ignoringOtherApps: true)
+
+        // Folder: from the command line (for testing), else the last one used, else ask.
+        var args = Array(CommandLine.arguments.dropFirst())
+        if let i = args.firstIndex(of: "--test-script"), i + 1 < args.count {
+            testScript = try? String(contentsOfFile: args[i + 1], encoding: .utf8)
+            args.removeSubrange(i...(i + 1))
+        }
+        if let a = args.first { open(URL(fileURLWithPath: a)) }
+        else if let p = UserDefaults.standard.string(forKey: lastFolderKey), FileManager.default.fileExists(atPath: p) { open(URL(fileURLWithPath: p)) }
+        else { openFolder(nil) }
+    }
+
+    func open(_ folder: URL) {
+        book = Book(folder)
+        UserDefaults.standard.set(book!.folder.path, forKey: lastFolderKey)
+        window.title = folder.lastPathComponent
+        window.representedURL = folder
+        hasUnsaved = false
+        window.isDocumentEdited = false
+        NSDocumentController.shared.noteNewRecentDocumentURL(folder)
+        web.load(URLRequest(url: URL(string: "tell://app/index.html")!))
+    }
+
+    // The page's requests to read and save files.
+    func userContentController(_ c: WKUserContentController, didReceive message: WKScriptMessage,
+                               replyHandler: @escaping (Any?, String?) -> Void) {
+        guard let m = message.body as? [String: Any], let name = m["name"] as? String else { return replyHandler(nil, "bad request") }
+        let body = m["body"] as? [String: Any] ?? [:]
+        if name == "notify" {
+            if body["what"] as? String == "unsaved" {
+                hasUnsaved = body["value"] as? Bool ?? false
+                window.isDocumentEdited = hasUnsaved
+            }
+            return replyHandler(["status": 200], nil)
+        }
+        guard let book = book else { return replyHandler(["status": 503, "error": "No folder open"], nil) }
+        replyHandler(book.handle(name, body), nil)
+    }
+
+    func js(_ code: String) { web.evaluateJavaScript("window.tell && (" + code + ")") }
+
+    // MARK: menu actions
+    @objc func openFolder(_ s: Any?) {
+        confirmUnsaved { [weak self] ok in
+            guard ok, let self = self else { return }
+            let p = NSOpenPanel()
+            p.canChooseDirectories = true
+            p.canChooseFiles = false
+            p.prompt = "Open Book"
+            p.message = "Choose the folder that holds the book's chapter files."
+            if p.runModal() == .OK, let url = p.url { self.open(url) }
+            else if self.book == nil { self.window.title = "Tell: no book open (File ▸ Open Book Folder…)" }
+        }
+    }
+    @objc func save(_ s: Any?) { js("tell.save()") }
+    @objc func saveAll(_ s: Any?) { js("tell.saveAll()") }
+    @objc func undoEdit(_ s: Any?) { js("tell.undo()") }
+    @objc func redoEdit(_ s: Any?) { js("tell.redo()") }
+    @objc func find(_ s: Any?) { js("tell.find()") }
+    @objc func nextChapter(_ s: Any?) { js("tell.next()") }
+    @objc func prevChapter(_ s: Any?) { js("tell.prev()") }
+    @objc func toggleDialogOnly(_ s: Any?) { js("tell.toggleDialogOnly()") }
+    @objc func toggleDialog(_ s: Any?) { js("tell.toggleDialog()") }
+    @objc func toggleTable(_ s: Any?) { js("tell.toggleTable()") }
+    @objc func reloadPage(_ s: Any?) { confirmUnsaved { [weak self] ok in if ok { self?.web.reload() } } }
+
+    /// Asks about unsaved edits, then calls `done(true)` if it's fine to go on
+    /// (everything saved, or the person chose Don't Save), or `done(false)` to stay.
+    func confirmUnsaved(_ done: @escaping (Bool) -> Void) {
+        guard hasUnsaved else { return done(true) }
+        let a = NSAlert()
+        a.messageText = "Save your changes first?"
+        a.informativeText = "Some chapters have edits that aren't saved yet."
+        a.addButton(withTitle: "Save All")
+        a.addButton(withTitle: "Cancel")
+        a.addButton(withTitle: "Don't Save")
+        switch a.runModal() {
+        case .alertFirstButtonReturn:
+            web.callAsyncJavaScript("await tell.saveAll(); return tell.hasUnsaved();", arguments: [:], in: nil, in: .page) { r in
+                // If a chapter clashed with another app, stay so you can decide.
+                if case .success(let v) = r, (v as? Bool) == false { done(true) } else { done(false) }
+            }
+        case .alertThirdButtonReturn: done(true)
+        default: done(false)
+        }
+    }
+
+    func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        guard hasUnsaved else { return .terminateNow }
+        confirmUnsaved { ok in NSApp.reply(toApplicationShouldTerminate: ok) }
+        return .terminateLater
+    }
+    func applicationShouldTerminateAfterLastWindowClosed(_ s: NSApplication) -> Bool { true }
+    func windowShouldClose(_ w: NSWindow) -> Bool {
+        if !hasUnsaved { return true }
+        confirmUnsaved { [weak self] ok in if ok { self?.hasUnsaved = false; self?.window.close() } }
+        return false
+    }
+    func application(_ app: NSApplication, open urls: [URL]) {
+        if let u = urls.first { confirmUnsaved { [weak self] ok in if ok { self?.open(u) } } }
+    }
+
+    // Let the page's alert() and confirm() appear as Mac dialogs.
+    func webView(_ w: WKWebView, runJavaScriptAlertPanelWithMessage msg: String, initiatedByFrame f: WKFrameInfo, completionHandler: @escaping () -> Void) {
+        let a = NSAlert(); a.messageText = msg; a.runModal(); completionHandler()
+    }
+    func webView(_ w: WKWebView, runJavaScriptConfirmPanelWithMessage msg: String, initiatedByFrame f: WKFrameInfo, completionHandler: @escaping (Bool) -> Void) {
+        let a = NSAlert(); a.messageText = msg; a.addButton(withTitle: "OK"); a.addButton(withTitle: "Cancel")
+        completionHandler(a.runModal() == .alertFirstButtonReturn)
+    }
+
+    // MARK: menus
+    func buildMenus() {
+        let main = NSMenu()
+        func menu(_ title: String, _ items: [NSMenuItem]) -> NSMenu {
+            let m = NSMenu(title: title)
+            items.forEach { m.addItem($0) }
+            let holder = NSMenuItem(title: title, action: nil, keyEquivalent: "")
+            holder.submenu = m
+            main.addItem(holder)
+            return m
+        }
+        func item(_ t: String, _ a: Selector?, _ k: String = "", _ mods: NSEvent.ModifierFlags = .command, target: AnyObject? = nil) -> NSMenuItem {
+            let i = NSMenuItem(title: t, action: a, keyEquivalent: k)
+            i.keyEquivalentModifierMask = mods
+            if let target = target { i.target = target }
+            return i
+        }
+        let sep = { NSMenuItem.separator() }
+
+        _ = menu("Tell", [
+            item("About Tell", #selector(NSApplication.orderFrontStandardAboutPanel(_:))), sep(),
+            item("Hide Tell", #selector(NSApplication.hide(_:)), "h"),
+            item("Hide Others", #selector(NSApplication.hideOtherApplications(_:)), "h", [.command, .option]),
+            item("Show All", #selector(NSApplication.unhideAllApplications(_:))), sep(),
+            item("Quit Tell", #selector(NSApplication.terminate(_:)), "q"),
+        ])
+        _ = menu("File", [
+            item("Open Book Folder…", #selector(openFolder(_:)), "o", target: self), sep(),
+            item("Save", #selector(save(_:)), "s", target: self),
+            item("Save All Chapters", #selector(saveAll(_:)), "s", [.command, .option], target: self), sep(),
+            item("Close Window", #selector(NSWindow.performClose(_:)), "w"),
+        ])
+        let spelling = NSMenu(title: "Spelling and Grammar")
+        [item("Show Spelling and Grammar", #selector(NSText.showGuessPanel(_:)), ":"),
+         item("Check Document Now", #selector(NSText.checkSpelling(_:)), ";"), sep(),
+         item("Check Spelling While Typing", #selector(NSTextView.toggleContinuousSpellChecking(_:))),
+         item("Check Grammar With Spelling", #selector(NSTextView.toggleGrammarChecking(_:))),
+         item("Correct Spelling Automatically", #selector(NSTextView.toggleAutomaticSpellingCorrection(_:)))].forEach { spelling.addItem($0) }
+        let spellItem = NSMenuItem(title: "Spelling and Grammar", action: nil, keyEquivalent: "")
+        spellItem.submenu = spelling
+        _ = menu("Edit", [
+            item("Undo", #selector(undoEdit(_:)), "z", target: self),
+            item("Redo", #selector(redoEdit(_:)), "z", [.command, .shift], target: self), sep(),
+            item("Cut", #selector(NSText.cut(_:)), "x"),
+            item("Copy", #selector(NSText.copy(_:)), "c"),
+            item("Paste", #selector(NSText.paste(_:)), "v"),
+            item("Select All", #selector(NSText.selectAll(_:)), "a"), sep(),
+            item("Find…", #selector(find(_:)), "f", target: self), sep(),
+            spellItem,
+        ])
+        _ = menu("View", [
+            item("Previous Chapter", #selector(prevChapter(_:)), "[", [.command, .option], target: self),
+            item("Next Chapter", #selector(nextChapter(_:)), "]", [.command, .option], target: self), sep(),
+            item("Dialog and Inner Monologue", #selector(toggleDialog(_:)), "d", [.command, .option], target: self),
+            item("Dialog Only", #selector(toggleDialogOnly(_:)), "d", [.command, .option, .shift], target: self),
+            item("Chapter Table", #selector(toggleTable(_:)), "t", [.command, .option], target: self), sep(),
+            item("Reload from Disk", #selector(reloadPage(_:)), "r", target: self),
+            item("Enter Full Screen", #selector(NSWindow.toggleFullScreen(_:)), "f", [.command, .control]),
+        ])
+        let win = menu("Window", [
+            item("Minimize", #selector(NSWindow.performMiniaturize(_:)), "m"),
+            item("Zoom", #selector(NSWindow.performZoom(_:))),
+        ])
+        NSApp.mainMenu = main
+        NSApp.windowsMenu = win
+    }
+}
+
+let app = NSApplication.shared
+let delegate = AppDelegate()
+app.delegate = delegate
+app.setActivationPolicy(.regular)
+app.run()

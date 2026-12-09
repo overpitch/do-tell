@@ -5,7 +5,7 @@
 import { api } from "./api.js";
 import { parsePatterns, chapterStats } from "./analysis.js";
 import { splitChapter, joinChapter, parseIndex, chapterList } from "./book.js";
-import { makeState, makeView, setGroups, refresh } from "./editor.js";
+import { makeState, makeView, setGroups, refresh, undo, redo, openSearchPanel } from "./editor.js";
 
 const $ = id => document.getElementById(id);
 const POLL_MS = 1500;
@@ -210,6 +210,7 @@ function showStatus(extra) {
   const dirty = isDirty(d);
   const st = $("status");
   st.className = "status" + (dirty ? " dirty" : "");
+  api.notify("unsaved", [...docs.values()].some(isDirty));
   st.textContent = `${d.stats.words.toLocaleString("en-US")} words · ` +
     (d.conflict ? "Changed in another app, see above" : dirty ? "Unsaved changes" : statusExtra || "Saved");
   refreshMenuLabels();
@@ -404,8 +405,8 @@ async function watch() {
 
 // ---------- wiring ----------
 $("chapter").addEventListener("change", e => openChapter(e.target.value));
-$("prev").onclick = () => { const i = book.chapters.indexOf(current); if (i > 0) openChapter(book.chapters[i - 1]); };
-$("next").onclick = () => { const i = book.chapters.indexOf(current); if (i < book.chapters.length - 1) openChapter(book.chapters[i + 1]); };
+$("prev").onclick = () => step(-1);
+$("next").onclick = () => step(1);
 $("save").onclick = () => save();
 $("show-table").checked = store.get("show-table") === "1";
 $("show-table").addEventListener("change", e => { store.set("show-table", e.target.checked ? "1" : "0"); renderTable(); });
@@ -424,8 +425,21 @@ window.addEventListener("beforeunload", e => {
 });
 
 // For the Mac app (and for testing): a small set of commands it can call.
+function toggleBox(c) {
+  const b = document.querySelector(`input[data-c="${c}"]`) || $(c);
+  if (b) { b.checked = !b.checked; b.dispatchEvent(new Event("change")); }
+}
+const step = n => { const i = book.chapters.indexOf(current) + n; if (i >= 0 && i < book.chapters.length) openChapter(book.chapters[i]); };
+
+// For the Mac app's menus (and for testing): a small set of commands it can call.
 window.tell = { save, saveAll, openChapter, hasUnsaved: () => [...docs.values()].some(isDirty),
-  chapters: () => book.chapters, current: () => current, docs, book };
+  chapters: () => book.chapters, current: () => current, docs, book,
+  undo: () => view && undo(view), redo: () => view && redo(view),
+  find: () => view && openSearchPanel(view),
+  next: () => step(1), prev: () => step(-1),
+  toggleDialogOnly: () => toggleBox("only-dialog"), toggleDialog: () => toggleBox("on-dlg"),
+  toggleTable: () => toggleBox("show-table"),
+  view: () => view, ready: () => !!(view && current) };
 
 start().catch(e => {
   $("note").textContent = "Tell couldn't open this book: " + e.message;

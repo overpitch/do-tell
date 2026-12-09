@@ -5,9 +5,10 @@
 import {
   EditorView, Decoration, ViewPlugin, keymap, highlightSpecialChars,
   EditorState, StateEffect, RangeSetBuilder,
-  history, defaultKeymap, historyKeymap, searchKeymap, search,
+  history, defaultKeymap, historyKeymap, searchKeymap, search, undo, redo, openSearchPanel,
 } from "./vendor/codemirror.js";
 import { analyzeParagraph, unwiki } from "./analysis.js";
+export { undo, redo, openSearchPanel };
 
 let groups = [];
 export const refresh = StateEffect.define();
