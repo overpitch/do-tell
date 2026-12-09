@@ -7,6 +7,8 @@ import { parsePatterns, chapterStats } from "./analysis.js";
 import { splitChapter, joinChapter, parseIndex, chapterList } from "./book.js";
 import { makeState, makeView, setGroups, refresh, undo, redo, openSearchPanel } from "./editor.js";
 import { setSpelling, spellRefresh } from "./spelling.js";
+import { sentences, rhythm, wordList } from "./analytics.js";
+import { initPanel, runAnalysis, setPanelOpen, resetFocus } from "./panel.js";
 
 const $ = id => document.getElementById(id);
 const POLL_MS = 1500;
@@ -33,6 +35,13 @@ const esc = s => s.replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&
 
 // The open chapter's live text is in the editor; other chapters keep theirs in d.state.
 function stateOf(d) { return d.path === current && view ? view.state : d.state; }
+// Everything the chapter table needs: review.py's numbers plus sentence length and variety.
+function statsFor(body) {
+  const st = chapterStats(body, groups);
+  const r = rhythm(sentences(body));
+  return Object.assign(st, { sents: r.count, sentMean: r.mean, sentSd: r.sd, wordList: wordList(body) });
+}
+
 function bodyOf(d) { const s = stateOf(d); return s ? s.doc.toString() : d.savedBody; }
 function isDirty(d) { const s = stateOf(d); return s ? s.doc.toString() !== d.savedBody : false; }
 
@@ -90,7 +99,7 @@ async function loadChapter(path) {
   const parts = splitChapter(r.text);
   const d = docs.get(path) || { path, state: null, conflict: null, scroll: 0 };
   Object.assign(d, { raw: r.text, hash: r.hash, parts, savedBody: parts.body });
-  d.stats = chapterStats(parts.body, groups);
+  d.stats = statsFor(parts.body);
   docs.set(path, d);
   return d;
 }
@@ -108,6 +117,9 @@ async function start() {
   renderTable();
   if (api.native) setSpelling((await api.spellingOn()).on !== false);
   view = makeView($("editor"));
+  initPanel({ el: $("analysis"), view: () => view, store,
+    otherLists: () => book.chapters.filter(p => p !== current && docs.get(p)).map(p => docs.get(p).stats.wordList) });
+  setPanelOpen(store.get("show-analysis") === "1");
   const last = store.get("last:" + book.folder);
   await openChapter(book.chapters.includes(last) ? last : book.chapters[0]);
   setInterval(watch, POLL_MS);
@@ -170,6 +182,7 @@ function row(name, st, cls, link) {
   const per = c => (1000 * c / Math.max(1, st.words)).toFixed(1);
   return `<tr class="${cls}"><td>${link ? `<a href="#" data-open="${esc(link)}">${esc(name)}</a>` : esc(name)}</td>` +
     `<td>${st.words.toLocaleString("en-US")}</td><td>${st.grade.toFixed(1)}</td>` +
+    `<td>${st.sentMean.toFixed(1)}</td><td>${st.sentSd == null ? "" : "±" + st.sentSd.toFixed(1)}</td>` +
     st.counts.map(c => `<td>${c} <small>(${per(c)})</small></td>`).join("") + "</tr>";
 }
 
@@ -177,17 +190,19 @@ function renderTable() {
   const el = $("table");
   el.hidden = !$("show-table").checked;
   if (el.hidden) return;
-  let h = "<table><tr><th>Chapter</th><th>Words</th><th>Reading grade</th>" +
+  let h = "<table><tr><th>Chapter</th><th>Words</th><th>Reading grade</th><th>Average sentence</th><th>Variety</th>" +
     groups.map(g => `<th>${esc(g.name)}</th>`).join("") + "</tr>";
-  const tot = { words: 0, counts: groups.map(() => 0), gradeW: 0 };
+  const tot = { words: 0, counts: groups.map(() => 0), gradeW: 0, sents: 0, sentWords: 0 };
   for (const p of book.chapters) {
     const d = docs.get(p);
     if (!d) continue;
     h += row(nameOf(p), d.stats, p === current ? "current" : "", p);
     tot.words += d.stats.words; tot.gradeW += d.stats.grade * d.stats.words;
+    tot.sents += d.stats.sents; tot.sentWords += d.stats.sentMean * d.stats.sents;
     d.stats.counts.forEach((c, i) => (tot.counts[i] += c));
   }
-  h += row("Whole book", { words: tot.words, grade: tot.gradeW / Math.max(1, tot.words), counts: tot.counts }, "total");
+  h += row("Whole book", { words: tot.words, grade: tot.gradeW / Math.max(1, tot.words), counts: tot.counts,
+    sentMean: tot.sentWords / Math.max(1, tot.sents), sentSd: null }, "total");
   el.innerHTML = h + "</table>";
 }
 
@@ -197,9 +212,10 @@ function scheduleStats() {
   statsTimer = setTimeout(() => {
     const d = docs.get(current);
     if (!d) return;
-    d.stats = chapterStats(bodyOf(d), groups);
+    d.stats = statsFor(bodyOf(d));
     renderTable();
     showStatus();
+    runAnalysis();
   }, 350);
 }
 
@@ -239,6 +255,8 @@ async function openChapter(path) {
   renderTable();
   showStatus("");
   showBanner();
+  resetFocus();
+  runAnalysis();
   requestAnimationFrame(() => window.scrollTo(0, d.scroll || 0));
 }
 
@@ -301,7 +319,7 @@ function takeDisk(d, raw, hash) {
   const parts = splitChapter(raw);
   Object.assign(d, { raw, hash, parts, savedBody: parts.body, conflict: null });
   replaceText(d, parts.body);
-  d.stats = chapterStats(parts.body, groups);
+  d.stats = statsFor(parts.body);
   showNotes(d);
 }
 
@@ -356,7 +374,7 @@ async function watch() {
     // Word lists changed: recolor everything.
     if (book.patternsPath && hashes[book.patternsPath] !== book.patternsHash) {
       const problems = await loadPatterns();
-      for (const d of docs.values()) d.stats = chapterStats(bodyOf(d), groups);
+      for (const d of docs.values()) d.stats = statsFor(bodyOf(d));
       buildToggles();
       if (view) view.dispatch({ effects: refresh.of(null) });
       renderTable(); showStatus("Word lists reloaded " + clock());
@@ -410,6 +428,8 @@ $("chapter").addEventListener("change", e => openChapter(e.target.value));
 $("prev").onclick = () => step(-1);
 $("next").onclick = () => step(1);
 $("save").onclick = () => save();
+$("show-analysis").checked = store.get("show-analysis") === "1";
+$("show-analysis").addEventListener("change", e => { store.set("show-analysis", e.target.checked ? "1" : "0"); setPanelOpen(e.target.checked); });
 $("show-table").checked = store.get("show-table") === "1";
 $("show-table").addEventListener("change", e => { store.set("show-table", e.target.checked ? "1" : "0"); renderTable(); });
 $("table").addEventListener("click", e => {
@@ -441,6 +461,7 @@ window.tell = { save, saveAll, openChapter, hasUnsaved: () => [...docs.values()]
   next: () => step(1), prev: () => step(-1),
   toggleDialogOnly: () => toggleBox("only-dialog"), toggleDialog: () => toggleBox("on-dlg"),
   toggleTable: () => toggleBox("show-table"),
+  toggleAnalysis: () => toggleBox("show-analysis"),
   view: () => view, ready: () => !!(view && current),
   setSpelling: on => { setSpelling(on); if (view) view.dispatch({ effects: [spellRefresh.of(null), refresh.of(null)] }); } };
 

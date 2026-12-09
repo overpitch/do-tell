@@ -333,6 +333,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
     @objc func toggleDialogOnly(_ s: Any?) { js("tell.toggleDialogOnly()") }
     @objc func toggleDialog(_ s: Any?) { js("tell.toggleDialog()") }
     @objc func toggleTable(_ s: Any?) { js("tell.toggleTable()") }
+    @objc func toggleAnalysis(_ s: Any?) { js("tell.toggleAnalysis()") }
     @objc func toggleSpelling(_ s: Any?) {
         spellingOn.toggle()
         js("tell.setSpelling(\(spellingOn))")
@@ -443,6 +444,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
             item("Next Chapter", #selector(nextChapter(_:)), "]", [.command, .option], target: self), sep(),
             item("Dialog and Inner Monologue", #selector(toggleDialog(_:)), "d", [.command, .option], target: self),
             item("Dialog Only", #selector(toggleDialogOnly(_:)), "d", [.command, .option, .shift], target: self),
+            item("Analysis", #selector(toggleAnalysis(_:)), "a", [.command, .option], target: self),
             item("Chapter Table", #selector(toggleTable(_:)), "t", [.command, .option], target: self), sep(),
             item("Reload from Disk", #selector(reloadPage(_:)), "r", target: self),
             item("Enter Full Screen", #selector(NSWindow.toggleFullScreen(_:)), "f", [.command, .control]),

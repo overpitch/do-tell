@@ -22,6 +22,16 @@ The first time it opens, it asks for a book folder, and after that it reopens th
 To check the app's saving on a copy of a book (never on the real one):
 `build/Tell.app/Contents/MacOS/Tell "<copy of book folder>" --test-script tools/app-selftest.js`
 
+## Analysis (⌥⌘A, or the "Analysis" box)
+
+A panel above the chapter that updates as you type:
+
+- **Sentence rhythm**: a bar for every sentence, in order. It gives the average length and the "variety", meaning how much the lengths differ. Blue bars are same-length runs: 4 or more sentences in a row within 3 words of each other, ignoring short lines. Amber bars are sentences of 30 words or more. Click a bar to go to that sentence.
+- **Most-used words**: names and short common words are left out. "×3" means three times as often as in the other chapters. Click a word to outline it everywhere in the chapter. Tick the box to underline close repeats, meaning the same word again within 40 words.
+- **Sentence openings**: the words that most often start a sentence. Click one to mark those sentences. Tick the box to outline back-to-back sentences that start with the same word.
+
+The marks show only while the panel is open. The chapter table also gains average sentence length and variety for each chapter.
+
 ## Running it in a browser instead
 
 ```
