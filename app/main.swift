@@ -141,13 +141,13 @@ final class Speller: NSObject {
                 found.append([r.location, r.length])
                 start = r.location + r.length
             }
-            // The Mac checker accepts run-together words like "textfADDED" (it skips mixed-case words,
-            // as if they were names like "iPhone"). In prose that's nearly always a missing space,
-            // so Tell flags a lowercase letter followed by a capital, unless you chose Learn or Ignore.
+            // The Mac checker skips every mixed-case word, so it accepts run-together words like "textfADDED".
+            // Tell flags a lowercase letter followed by a capital, unless the dictionary knows the word
+            // (iPhone, McDonald, DiCaprio) or you chose Learn or Ignore.
             let ignored = Set(checker.ignoredWords(inSpellDocumentWithTag: tag) ?? [])
             for m in Speller.runTogether.matches(in: line, range: NSRange(location: 0, length: ns.length)) {
                 let w = ns.substring(with: m.range)
-                if ignored.contains(w) || checker.hasLearnedWord(w) { continue }
+                if ignored.contains(w) || checker.hasLearnedWord(w) || knownMixedCase(w) { continue }
                 if !found.contains(where: { NSIntersectionRange(NSRange(location: $0[0], length: $0[1]), m.range).length > 0 }) {
                     found.append([m.range.location, m.range.length])
                 }
@@ -195,6 +195,20 @@ final class Speller: NSObject {
         case "learn"?: checker.learnWord(word); reply(["status": 200, "choice": "learn"])
         default: reply(["status": 200, "choice": NSNull()])
         }
+    }
+    /// Is a mixed-case word like "iPhone" or "McDonald" in the Mac dictionary? The checker won't say
+    /// directly, but it offers the word when asked to complete it or to correct its lowercase form.
+    private var mixedCaseCache: [String: Bool] = [:]
+    func knownMixedCase(_ w: String) -> Bool {
+        if let k = mixedCaseCache[w] { return k }
+        let ns = w as NSString, low = w.lowercased()
+        let comp = checker.completions(forPartialWordRange: NSRange(location: 0, length: ns.length), in: w,
+                                       language: nil, inSpellDocumentWithTag: tag) ?? []
+        let known = comp.contains(w) ||
+            (checker.guesses(forWordRange: NSRange(location: 0, length: (low as NSString).length), in: low,
+                             language: nil, inSpellDocumentWithTag: tag) ?? []).contains(w)
+        mixedCaseCache[w] = known
+        return known
     }
     @objc func pick(_ item: NSMenuItem) { chosen = item.representedObject as? String }
 }
