@@ -58,12 +58,13 @@ export function render() {
   const where = path.startsWith("../") ? " (in the folder above the book)" : path.includes("/") ? ` (in ${esc(path.split("/").slice(0, -1).join("/"))})` : " (in the book folder)";
   let h = `<p class="hint">These are the lists in <b>Review Patterns.md</b>${where}. Pattern Review uses the same file. ` +
     `Click a word to change it, × to remove it, or type in a box and press Return to add (a * at the end matches any ending, so hesitat* finds hesitate and hesitated). ` +
-    `To add from the text, select a word or phrase and press ⇧⌘M; it goes into “${MY_WORDS}”.</p><div class="groups">`;
+    `To flag a word from the text, right-click it or press ⇧⌘M; it goes into “${MY_WORDS}”.</p><div class="groups">`;
   for (const g of groups) {
     h += `<div class="group"><h3><span class="swatch" style="background:${esc(g.color)}"></span>${esc(g.name)} <small>${g.words.length} ${g.words.length === 1 ? "entry" : "entries"}</small></h3><div class="tags">`;
     h += g.words.map(w => `<span class="tag" data-g="${esc(g.name)}" data-w="${esc(w)}" title="Click to change">${esc(w)}<button data-del title="Remove">×</button></span>`).join("");
     h += `<input data-add="${esc(g.name)}" placeholder="add a word…" size="14"></div>`;
     if (g.regex.length) h += `<p class="hint">Also ${g.regex.length} advanced pattern${g.regex.length > 1 ? "s" : ""} (“regex:” lines), which you can change in the file itself.</p>`;
+    if (g.name === MY_WORDS) h += `<p class="hint">Your own words to catch and cut. Tell highlights them in every chapter. This is separate from the spelling dictionary.</p>`;
     if (g.isNew) h += `<p class="hint">This list doesn't exist yet. Adding a word creates it at the end of the file.</p>`;
     h += `</div>`;
   }

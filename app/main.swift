@@ -126,7 +126,6 @@ final class Speller: NSObject {
     let checker = NSSpellChecker.shared
     let tag = NSSpellChecker.uniqueSpellDocumentTag()
     private var chosen: String?
-    var menuProbe: ((NSMenu) -> Void)?    // automated checks only
     static let runTogether = try! NSRegularExpression(pattern: "\\b\\p{L}*\\p{Ll}\\p{Lu}\\p{L}*\\b")
 
     /// body: {lines: [String]} -> {status, results: [[[start, length], ...], ...]}  (UTF-16 offsets, like JavaScript)
@@ -183,15 +182,23 @@ final class Speller: NSObject {
             i.target = self; i.representedObject = "replace:" + g
             m.addItem(i)
         }
-        m.addItem(.separator())
-        for (title, code) in [("Ignore Spelling", "ignore"), ("Learn Spelling", "learn"), ("Add “\(word)” to My Words", "myword")] {
-            let i = NSMenuItem(title: title, action: #selector(pick(_:)), keyEquivalent: "")
-            i.target = self; i.representedObject = code
-            m.addItem(i)
+        // Two very different lists, so each choice sits under its own heading and says what it does.
+        for (heading, choices) in [
+            ("Spelling", [("Add “\(word)” to the Spelling Dictionary", "learn"), ("Ignore Spelling Until Tell Quits", "ignore")]),
+            ("Style", [(flagTitle(word), "myword")]),
+        ] {
+            m.addItem(.separator())
+            m.addItem(.sectionHeader(title: heading))
+            for (title, code) in choices {
+                let i = NSMenuItem(title: title, action: #selector(pick(_:)), keyEquivalent: "")
+                i.target = self; i.representedObject = code
+                m.addItem(i)
+            }
         }
         chosen = nil
         // Page coordinates are from the top-left; the web view is flipped the same way.
-        menuProbe?(m)
+        // macOS also passes this menu through the web view's willOpenMenu; it already has the flag item.
+        (view as? EditorWebView)?.ownMenu = m
         m.popUp(positioning: nil, at: NSPoint(x: x, y: y), in: view)
         switch chosen {
         case let c? where c.hasPrefix("replace:"): reply(["status": 200, "choice": "replace", "word": String(c.dropFirst(8))])
@@ -218,17 +225,20 @@ final class Speller: NSObject {
     @objc func pick(_ item: NSMenuItem) { chosen = item.representedObject as? String }
 }
 
-// MARK: - The web view, with "Add to My Words" in its right-click menu
+// MARK: - The web view, with "Flag … as a Word to Avoid" in its right-click menu
+
+func flagTitle(_ word: String) -> String { "Flag “\(word)” as a Word to Avoid" }
 
 final class EditorWebView: WKWebView {
     var contextWord = ""                  // the page reports this just before the menu opens
     var addMyWord: ((String) -> Void)?
+    weak var ownMenu: NSMenu?             // Tell's spelling menu, complete as it is
     var menuProbe: ((NSMenu) -> Void)?    // automated checks only
 
     override func willOpenMenu(_ menu: NSMenu, with event: NSEvent) {
         super.willOpenMenu(menu, with: event)
-        if !contextWord.isEmpty {
-            let i = NSMenuItem(title: "Add “\(contextWord)” to My Words", action: #selector(addContextWord(_:)), keyEquivalent: "")
+        if menu !== ownMenu, !contextWord.isEmpty {
+            let i = NSMenuItem(title: flagTitle(contextWord), action: #selector(addContextWord(_:)), keyEquivalent: "")
             i.target = self
             i.representedObject = contextWord
             menu.insertItem(i, at: 0)
@@ -346,12 +356,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
         replyHandler(book.handle(name, body), nil)
     }
 
-    /// Automated checks only: a real right-click at (x, y); replies with the menu's titles, then picks "Add to My Words".
+    /// Automated checks only: a real right-click at (x, y); replies with the menu's titles, then picks the "Flag" item.
     func testRightClick(_ b: [String: Any], _ reply: @escaping (Any?, String?) -> Void) {
         let p = web.convert(NSPoint(x: b["x"] as? Double ?? 0, y: b["y"] as? Double ?? 0), to: nil)
         let probe: (NSMenu) -> Void = { menu in
             let titles = menu.items.map { $0.title }
-            let pick = menu.items.firstIndex { $0.title.hasSuffix(" to My Words") }
+            let pick = menu.items.firstIndex { $0.title.hasSuffix(" as a Word to Avoid") }
             let t = Timer(timeInterval: 0.2, repeats: false) { _ in
                 menu.cancelTrackingWithoutAnimation()
                 if let i = pick { menu.performActionForItem(at: i) }
@@ -360,7 +370,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
             RunLoop.main.add(t, forMode: .common)
         }
         web.menuProbe = probe
-        spell.menuProbe = probe
         for type in [NSEvent.EventType.rightMouseDown, .rightMouseUp] {
             if let e = NSEvent.mouseEvent(with: type, location: p, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
                                           windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1) {
@@ -500,7 +509,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
             item("Paste", #selector(NSText.paste(_:)), "v"),
             item("Select All", #selector(NSText.selectAll(_:)), "a"), sep(),
             item("Find…", #selector(find(_:)), "f", target: self), sep(),
-            item("Add to My Words", #selector(addMyWord(_:)), "m", [.command, .shift], target: self), sep(),
+            item("Flag as a Word to Avoid", #selector(addMyWord(_:)), "m", [.command, .shift], target: self), sep(),
             spellItem,
         ])
         _ = menu("View", [

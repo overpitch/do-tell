@@ -394,7 +394,7 @@ async function editLists(op) {
   alert("The word lists file keeps changing in another app, so Tell left it alone. Try again in a moment.");
 }
 
-// ⇧⌘M: add the selected text (or the word at the cursor) to "My words".
+// ⇧⌘M: add the selected text (or the word at the cursor) to "Words to avoid".
 function addMyWord(word) {
   if (!word && view) {
     const sel = view.state.selection.main;
@@ -512,7 +512,7 @@ window.addEventListener("keydown", e => {
   }
   if ((e.metaKey || e.ctrlKey) && e.shiftKey && e.key.toLowerCase() === "m") { e.preventDefault(); addMyWord(); }
 });
-// Right-click: tell the Mac app which word or phrase was clicked, so its menu can offer "Add … to My Words".
+// Right-click: tell the Mac app which word or phrase was clicked, so its menu can offer "Flag … as a Word to Avoid".
 window.addEventListener("contextmenu", e => {
   let word = "";
   if (view && view.contentDOM.contains(e.target)) {

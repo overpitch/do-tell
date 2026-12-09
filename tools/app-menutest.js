@@ -1,5 +1,5 @@
 // Run like app-selftest.js, on a copy only. Real right-clicks in the Mac app:
-// checks the "Add … to My Words" item and that choosing it saves the word.
+// checks the "Flag … as a Word to Avoid" item and that choosing it saves the word.
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 for (let i = 0; i < 50 && !(window.tell && tell.ready()); i++) await sleep(100);
 await tell.openChapter(tell.chapters()[0]); await sleep(500);
@@ -9,7 +9,7 @@ const v = tell.view(), out = [];
 const click = async (x, y) => {
   const r = await Promise.race([window.webkit.messageHandlers.tell.postMessage({ name: "testRightClick", body: { x, y } }), sleep(5000).then(() => ({ titles: ["NO MENU"] }))]);
   await sleep(1000);
-  return r.titles.slice(0, 12).join(" / ");
+  return r.titles.slice(0, 14).join(" / ");
 };
 const at = text => v.coordsAtPos(v.state.doc.toString().indexOf(text) + 2);
 let c = at("announced the time");
@@ -27,5 +27,5 @@ v.dispatch({ changes: { from: q, insert: " Wordz here." } }); await sleep(900);
 c = at("Wordz here");
 out.push("misspelled word: " + await click(c.left + 2, c.top + 8));
 const f = await api.read(tell.book.patternsPath);
-out.push("My words in file: " + JSON.stringify(readLists(f.text).find(g => g.name === "My words")?.words));
+out.push("Words to avoid in file: " + JSON.stringify(readLists(f.text).find(g => g.name === "Words to avoid")?.words));
 return out.join("\n");

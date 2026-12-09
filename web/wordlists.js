@@ -3,7 +3,9 @@
 // changed in, or removed from the line it's on. Comments, regex lines, blank
 // lines and the order of everything else stay exactly as they were.
 
-export const MY_WORDS = "My words";
+// The author's own list of words to catch and cut. Nothing to do with the spelling dictionary.
+export const MY_WORDS = "Words to avoid";
+const OLD_NAME = "My words"; // what this list was first called
 export const MY_WORDS_COLOR = "#b8ecf2";
 
 const HEADER = /^\s*##\s+(.+?)\s*\|\s*(\S+)\s*$/;
@@ -47,11 +49,20 @@ function clean(word) {
   return word.replace(/[\r\n,]+/g, " ").replace(/\s+/g, " ").trim();
 }
 
+function renameOldList(text) {
+  const groups = readLists(text), old = groups.find(g => g.name === OLD_NAME);
+  if (!old || groups.some(g => g.name === MY_WORDS)) return text;
+  const lines = text.split("\n");
+  lines[old.header] = lines[old.header].replace(OLD_NAME, MY_WORDS);
+  return lines.join("\n");
+}
+
 // Adds a word (or phrase) to a group, creating the group at the end of the file if needed.
 // Returns {text, changed, note}.
 export function addWord(text, groupName, word, color = MY_WORDS_COLOR) {
   word = clean(word);
   if (!word) return { text, changed: false, note: "Nothing to add." };
+  if (groupName === MY_WORDS) text = renameOldList(text);
   const groups = readLists(text);
   const g = groups.find(x => x.name === groupName);
   const eol = eolOf(text);

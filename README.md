@@ -17,7 +17,7 @@ The first time it opens, it asks for a book folder, and after that it reopens th
 - ⌘S saves the chapter, and ⌥⌘S saves every chapter with changes.
 - If any chapter has unsaved edits, the red close button shows a dot. Tell then asks before quitting or switching books.
 - ⌥⌘[ and ⌥⌘] move to the previous and next chapter. ⌥⌘D switches the dialog highlight, ⇧⌥⌘D switches dialog-only mode, and ⌥⌘T shows the chapter table.
-- Misspelled words get a red dotted underline from the Mac spell checker. Tell draws the underline itself, so it shows as soon as a chapter opens. Right-click an underlined word for suggestions, Ignore Spelling or Learn Spelling. Turn it off under Edit ▸ Spelling.
+- Misspelled words get a red dotted underline from the Mac spell checker. Tell draws the underline itself, so it shows as soon as a chapter opens. Right-click an underlined word for suggestions, to add it to the spelling dictionary, or to ignore it until Tell quits. The same menu can flag it as a word to avoid, under its own Style heading. Turn it off under Edit ▸ Spelling.
 
 To check the app's saving on a copy of a book (never on the real one):
 `build/Tell.app/Contents/MacOS/Tell "<copy of book folder>" --test-script tools/app-selftest.js`
@@ -26,11 +26,11 @@ To check the app's saving on a copy of a book (never on the real one):
 
 Chapter table (⌥⌘T), Word lists (⌥⌘L) and Analysis (⌥⌘A) sit above the chapter and use most of the window's width; the text keeps its narrower reading column. Each has its name at the top and a small boxed ✕ to close it. Its box in the top bar and its shortcut also show and hide it. Opening a panel brings it into view, and closing it takes you back to your place in the text.
 
-## Word lists and My words (⌥⌘L, or the "Word lists" box)
+## Word lists and Words to avoid (⌥⌘L, or the "Word lists" box)
 
 - The Word lists panel shows each group in Review Patterns.md as tags. Click a tag to change it, click its × to remove it, or type in a group's box and press Return to add. You can add several at once, separated by commas.
-- **My words** is your own group, with its own color and tick box. To add to it, select a word or phrase in the text and press ⇧⌘M (Edit ▸ Add to My Words). With nothing selected, it adds the word at the cursor. You can also right-click a word and choose Add to My Words, or click the + on a word in the Analysis panel.
-- Changes are saved straight into Review Patterns.md. Only the line a word is on changes; comments, "regex:" lines and the layout stay as they were. Pattern Review (review.py) reads the same file, so it sees My words too.
+- **Words to avoid** is your own list of words to catch and cut, with its own color and tick box. It is separate from the spelling dictionary. To add to it, right-click a word and choose Flag as a Word to Avoid, or select a word or phrase and press ⇧⌘M (also in the Edit menu). With nothing selected, ⇧⌘M flags the word at the cursor. You can also click the + on a word in the Analysis panel.
+- Changes are saved straight into Review Patterns.md. Only the line a word is on changes; comments, "regex:" lines and the layout stay as they were. Pattern Review (review.py) reads the same file, so it sees Words to avoid too.
 - Besides chapter files, the word lists file is the only file Tell will save.
 
 ## Analysis (⌥⌘A, or the "Analysis" box)
