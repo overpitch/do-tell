@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tell</title>
+<link rel="stylesheet" href="style.css">
+<style id="group-colors"></style>
+</head>
+<body>
+<div class="bar">
+  <div class="row">
+    <button id="prev" title="Previous chapter">‹</button>
+    <select id="chapter" title="Chapter"></select>
+    <button id="next" title="Next chapter">›</button>
+    <span id="status" class="status"></span>
+    <span class="spacer"></span>
+    <label><input type="checkbox" id="show-table"> Chapter table</label>
+    <button id="save" title="Save (⌘S)">Save</button>
+  </div>
+  <div class="row" id="toggles"></div>
+  <div id="banner" class="banner" hidden></div>
+</div>
+<main>
+  <p id="note" class="note"></p>
+  <div id="table" class="scroll" hidden></div>
+  <h2 id="title"></h2>
+  <div id="editor"></div>
+  <div id="notes" class="notes" hidden>
+    <div class="notes-label">[NOTES] section, kept exactly as it is. Edit it in Typora or Obsidian.</div>
+    <pre id="notes-text"></pre>
+  </div>
+</main>
+<script type="module" src="app.js"></script>
+</body>
+</html>

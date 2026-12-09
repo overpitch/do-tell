@@ -1,0 +1,5 @@
+build-cm/node_modules/
+.DS_Store
+*.tell-saving
+__pycache__/
+test-book/

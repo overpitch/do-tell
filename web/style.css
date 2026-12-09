@@ -1,0 +1,59 @@
+/* Looks like Pattern Review: Georgia, warm paper, one centered column. */
+:root{--bg:#fbfaf7;--fg:#1d1d1f;--mut:#6b6b70;--line:#d9d6cf;--link:#0b57d0;--dlg:#cfe3ff;--warn:#fff3cd;--warn-line:#e0c36a}
+@media (prefers-color-scheme:dark){:root{--bg:#1c1c1e;--fg:#e8e6e1;--mut:#9a9aa0;--line:#3a3a3e;--link:#8ab4f8;--warn:#3b3420;--warn-line:#7a6a30}}
+html{background:var(--bg)}
+body{background:var(--bg);color:var(--fg);font:18px/1.7 Georgia,'Times New Roman',serif;margin:0}
+a{color:var(--link)}
+main{max-width:46rem;margin:0 auto;padding:1rem 16px 40vh}
+h2{margin:1.5rem 0 1rem;font-size:1.5rem}
+.note,table,.bar,.banner,.notes-label{font:14px/1.5 -apple-system,Helvetica,Arial,sans-serif}
+.note{color:var(--mut)}
+.note:empty{display:none}
+
+/* top bar */
+.bar{position:sticky;top:0;background:var(--bg);border-bottom:1px solid var(--line);padding:.4rem 16px;z-index:5}
+.bar .row{display:flex;flex-wrap:wrap;align-items:center;gap:.3rem 1rem;max-width:72rem;margin:0 auto}
+.bar .row + .row{margin-top:.25rem}
+.bar select{font:inherit;max-width:18rem}
+.bar button{font:inherit;padding:.05rem .6rem}
+#prev,#next{padding:.05rem .45rem}
+.spacer{flex:1}
+.status{color:var(--mut)}
+.status.dirty{color:var(--fg)}
+.chip{padding:0 .35em;border-radius:3px;color:#1d1d1f}
+
+/* table */
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;margin:1rem 0}
+th,td{border:1px solid var(--line);padding:.25rem .5rem;text-align:right;white-space:nowrap}
+th:first-child,td:first-child{text-align:left}
+small{color:var(--mut)}
+tr.current td{font-weight:bold}
+tr.total td{border-top:2px solid var(--line)}
+
+/* banner for files changed in another app */
+.banner{background:var(--warn);border:1px solid var(--warn-line);border-radius:6px;padding:.6rem 1rem;margin:.5rem auto .2rem;max-width:46rem}
+.banner button{font:inherit;margin:.4rem .5rem 0 0}
+.banner pre{white-space:pre-wrap;font:15px/1.5 Georgia,serif;max-height:40vh;overflow:auto;background:var(--bg);border:1px solid var(--line);padding:.5rem;margin:.5rem 0 0}
+
+/* the editor */
+#editor .cm-editor{background:transparent;color:var(--fg)}
+#editor .cm-editor.cm-focused{outline:none}
+#editor .cm-scroller{font:18px/1.7 Georgia,'Times New Roman',serif;overflow:visible}
+#editor .cm-content{padding:0;caret-color:var(--fg)}
+#editor .cm-line{padding:0}
+#editor .cm-line.blank{line-height:.9}
+#editor .cm-line.dateline{font-weight:bold;text-align:center}
+#editor .md-mark{color:var(--mut);opacity:.45}
+#editor .ital{font-style:italic}
+#editor .bold{font-weight:bold}
+#editor span{border-radius:2px}
+#editor .cm-panels{background:var(--bg);color:var(--fg);border-color:var(--line);font:14px -apple-system,Helvetica,Arial,sans-serif}
+#editor .cm-searchMatch{outline:1px solid #e0a000}
+#editor .cm-searchMatch-selected{background:#ffd76e66}
+body.on-dlg #editor .dlg{background:var(--dlg)}
+body.only-dialog #editor .nar{opacity:.13}
+
+/* [NOTES] shown below, read-only */
+.notes{margin-top:3rem;border-top:1px solid var(--line);padding-top:1rem;color:var(--mut)}
+.notes pre{white-space:pre-wrap;font:15px/1.5 Georgia,serif;margin:.5rem 0 0}

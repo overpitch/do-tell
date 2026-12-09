@@ -1,0 +1,35 @@
+# Tell
+
+An editor for a novel's markdown chapters that colors writing patterns as you type.
+It does the same job as Pattern Review, in a page you can also edit.
+
+## Running it (browser version, until the Mac app exists)
+
+```
+python3 tell.py "test-book/The Falconer's Wife"
+```
+
+That opens Tell in your web browser. Leave the Terminal window open while you work. Press Ctrl-C there to stop.
+Point it at any folder of .md chapters.
+
+## What it does with your files
+
+- **Chapter order** comes from a Longform `Index.md` (its `scenes:` list) if the folder has one. Otherwise it uses file names, so "2 Deal" comes before "10 Wake".
+  It skips files starting `00_`, files ending ` - cbs`, Index.md and the word lists file.
+- **Word lists**: it looks for `Review Patterns.md` in the book folder, then in a `QA` folder inside it, then in the folder above, then in a `QA` folder next to the book.
+  When you save the lists, the colors update.
+- **Saving** (⌘S, or ⌘⌥S to save every chapter with changes) writes only the text you see.
+  The frontmatter at the top and the `[NOTES]` section at the bottom are put back exactly as they were. The file is written in one step, so it is never left half saved.
+- **Changes from Typora or Obsidian**: Tell checks every second and a half.
+  If you have no unsaved edits in that chapter, it quietly loads the new version. If you do, it saves nothing over the newer file and asks which version you want.
+  If only the frontmatter or notes changed, it takes those and keeps your edits.
+- Unsaved edits in several chapters are all kept while you move between chapters. The chapter menu marks them with •, and a chapter with a clash gets ⚠.
+
+## Files
+
+- `web/`: the page itself. `analysis.js` holds the matching rules, copied from review.py. `book.js` handles chapter order and the frontmatter and NOTES split. `editor.js` does the coloring. `app.js` does saving and watching.
+- `web/vendor/codemirror.js`: the editor library, kept here so Tell works offline. `build-cm/` rebuilds it.
+- `tell.py`: the small helper that reads and saves files for the browser version.
+- `tools/parity.mjs`: checks that Tell's colors and counts match review.py exactly:
+  `node tools/parity.mjs "test-book/The Falconer's Wife" "test-book/Review Patterns.md"`
+- `tools/review_reference.py`: an untouched copy of review.py, used only by that check.

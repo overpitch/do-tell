@@ -1,0 +1,122 @@
+// The text editor itself: CodeMirror (kept in web/vendor so it works offline)
+// plus the live coloring. Colors are drawn as plain class names on the text;
+// the tick boxes only switch CSS rules on and off, so ticking is instant.
+
+import {
+  EditorView, Decoration, ViewPlugin, keymap, highlightSpecialChars,
+  EditorState, StateEffect, RangeSetBuilder,
+  history, defaultKeymap, historyKeymap, searchKeymap, search,
+} from "./vendor/codemirror.js";
+import { analyzeParagraph, unwiki } from "./analysis.js";
+
+let groups = [];
+export const refresh = StateEffect.define();
+export function setGroups(g) { groups = g; }
+
+const BOLD = /\*\*([^*\n]+?)\*\*/g;
+const hidden = Decoration.replace({});
+const markCache = new Map();
+const mark = cls => {
+  if (!markCache.has(cls)) markCache.set(cls, Decoration.mark({ class: cls }));
+  return markCache.get(cls);
+};
+const datelineLine = Decoration.line({ class: "dateline" });
+const blankLine = Decoration.line({ class: "blank" });
+
+// Decorations for one line. Markdown markers (* ** [[ ]]) are hidden unless
+// the cursor is on that line, where they show faintly, the way Typora does.
+function decorateLine(line, showMarks, b) {
+  const raw = line.text;
+  if (!raw.trim()) { b.add(line.from, line.from, blankLine); return; }
+  const { text, map } = unwiki(raw);
+  const lead = text.length - text.trimStart().length;
+  const par = text.trim();
+  const a = analyzeParagraph(par, groups);
+  const rawOf = i => (map ? map[lead + i] : lead + i);
+
+  const cls = new Array(raw.length).fill("");
+  const hide = new Array(raw.length).fill(false);
+  if (map) { // wiki-link markup that isn't shown text
+    const kept = new Set(map);
+    for (let j = 0; j < raw.length; j++) if (!kept.has(j)) hide[j] = true;
+  }
+  const bold = new Array(par.length).fill(false);
+  if (!a.dateline) for (const m of par.matchAll(BOLD))
+    for (let i = m.index + 2; i < m.index + m[0].length - 2; i++) bold[i] = true;
+  for (let i = 0; i < par.length; i++) {
+    const j = rawOf(i);
+    hide[j] = a.hide[i];
+    if (a.dateline) continue;
+    const s = [...a.cls[i]].sort();
+    if (!a.cls[i].has("dlg")) s.push("nar");
+    if (bold[i]) s.push("bold");
+    cls[j] = s.join(" ");
+  }
+
+  if (a.dateline) b.add(line.from, line.from, datelineLine);
+  let j = 0;
+  while (j < raw.length) {
+    let k = j + 1;
+    if (hide[j]) {
+      while (k < raw.length && hide[k]) k++;
+      b.add(line.from + j, line.from + k, showMarks ? mark("md-mark") : hidden);
+    } else {
+      while (k < raw.length && !hide[k] && cls[k] === cls[j]) k++;
+      if (cls[j]) b.add(line.from + j, line.from + k, mark(cls[j]));
+    }
+    j = k;
+  }
+}
+
+function build(view) {
+  const b = new RangeSetBuilder();
+  const doc = view.state.doc;
+  const active = new Set();
+  if (view.hasFocus) for (const r of view.state.selection.ranges) {
+    const l1 = doc.lineAt(r.from).number, l2 = doc.lineAt(r.to).number;
+    for (let n = l1; n <= l2; n++) active.add(n);
+  }
+  for (const { from, to } of view.visibleRanges) {
+    let pos = from;
+    while (pos <= to) {
+      const line = doc.lineAt(pos);
+      decorateLine(line, active.has(line.number), b);
+      pos = line.to + 1;
+    }
+  }
+  return b.finish();
+}
+
+const highlighter = ViewPlugin.fromClass(class {
+  constructor(view) { this.decorations = build(view); }
+  update(u) {
+    if (u.docChanged || u.viewportChanged || u.selectionSet || u.focusChanged ||
+        u.transactions.some(t => t.effects.some(e => e.is(refresh))))
+      this.decorations = build(u.view);
+  }
+}, { decorations: v => v.decorations });
+
+// Builds a fresh editor state for one chapter's text.
+export function makeState(text, { eol = "\n", onSave, onChange }) {
+  return EditorState.create({
+    doc: text,
+    extensions: [
+      EditorState.lineSeparator.of(eol),
+      highlightSpecialChars(),
+      history(),
+      search({ top: true }),
+      keymap.of([
+        { key: "Mod-s", preventDefault: true, run: () => { onSave(); return true; } },
+        ...searchKeymap, ...historyKeymap, ...defaultKeymap,
+      ]),
+      EditorView.lineWrapping,
+      EditorView.contentAttributes.of({ spellcheck: "true", autocorrect: "on", autocapitalize: "sentences" }),
+      EditorView.updateListener.of(u => { if (u.docChanged) onChange(u); }),
+      highlighter,
+    ],
+  });
+}
+
+export function makeView(parent) {
+  return new EditorView({ parent });
+}
