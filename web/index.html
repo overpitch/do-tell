@@ -25,9 +25,18 @@
 </div>
 <main>
   <p id="note" class="note"></p>
-  <div id="table" class="scroll" hidden></div>
-  <section id="lists" class="analysis lists" hidden></section>
-  <section id="analysis" class="analysis" hidden></section>
+  <section id="table" class="panel" aria-labelledby="table-title" hidden>
+    <header><h2 id="table-title">Chapter table</h2><button class="close" data-close="show-table" aria-label="Close" title="Close this panel. The “Chapter table” box in the top bar brings it back.">✕</button></header>
+    <div class="panel-body"></div>
+  </section>
+  <section id="lists" class="panel lists" aria-labelledby="lists-title" hidden>
+    <header><h2 id="lists-title">Word lists</h2><button class="close" data-close="show-lists" aria-label="Close" title="Close this panel. The “Word lists” box in the top bar brings it back.">✕</button></header>
+    <div class="panel-body"></div>
+  </section>
+  <section id="analysis" class="panel analysis" aria-labelledby="analysis-title" hidden>
+    <header><h2 id="analysis-title">Analysis</h2><span id="analysis-chapter" class="sub"></span><button class="close" data-close="show-analysis" aria-label="Close" title="Close this panel. The “Analysis” box in the top bar brings it back.">✕</button></header>
+    <div class="panel-body"></div>
+  </section>
   <h2 id="title"></h2>
   <div id="editor"></div>
   <div id="notes" class="notes" hidden>

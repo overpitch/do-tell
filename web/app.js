@@ -208,7 +208,7 @@ function renderTable() {
   }
   h += row("Whole book", { words: tot.words, grade: tot.gradeW / Math.max(1, tot.words), counts: tot.counts,
     sentMean: tot.sentWords / Math.max(1, tot.sents), sentSd: null }, "total");
-  el.innerHTML = h + "</table>";
+  el.querySelector(".panel-body").innerHTML = h + "</table>";
 }
 
 let statsTimer = null;
@@ -255,7 +255,8 @@ async function openChapter(path) {
   view.setState(d.state);
   store.set("last:" + book.folder, path);
   $("chapter").value = path;
-  $("title").textContent = nameOf(path);
+  $("title").textContent = $("analysis-chapter").textContent = nameOf(path);
+  place = null;
   showNotes(d);
   renderTable();
   showStatus("");
@@ -468,12 +469,38 @@ $("chapter").addEventListener("change", e => openChapter(e.target.value));
 $("prev").onclick = () => step(-1);
 $("next").onclick = () => step(1);
 $("save").onclick = () => save();
-$("show-lists").checked = store.get("show-lists") === "1";
-$("show-lists").addEventListener("change", e => { store.set("show-lists", e.target.checked ? "1" : "0"); $("lists").hidden = !e.target.checked; renderLists(); });
-$("show-analysis").checked = store.get("show-analysis") === "1";
-$("show-analysis").addEventListener("change", e => { store.set("show-analysis", e.target.checked ? "1" : "0"); setPanelOpen(e.target.checked); });
-$("show-table").checked = store.get("show-table") === "1";
-$("show-table").addEventListener("change", e => { store.set("show-table", e.target.checked ? "1" : "0"); renderTable(); });
+
+// The three panels sit above the chapter. Opening one brings it into view; closing it
+// (its own Close button, the box in the top bar, or the menu) takes you back to where you were in the text.
+let place = null;   // how far into the text you were when a panel was opened
+const barHeight = () => document.querySelector(".bar").offsetHeight;
+const textTop = () => $("title").getBoundingClientRect().top;
+function panelBox(id, panel, show) {
+  const box = $(id), el = $(panel);
+  box.checked = store.get(id) === "1";
+  box.addEventListener("change", () => {
+    store.set(id, box.checked ? "1" : "0");
+    const before = textTop();
+    if (box.checked) {
+      if (place === null && before < barHeight()) place = before;
+      show(true);
+      window.scrollBy(0, el.getBoundingClientRect().top - barHeight() - 8);
+    } else {
+      const r = el.getBoundingClientRect(), looking = r.bottom > barHeight() && r.top < innerHeight;
+      show(false);
+      // Looking at the panel: back to your place in the text. Already reading further down: the text stays put.
+      if (looking && place !== null) window.scrollBy(0, textTop() - place);
+      else if (!looking) window.scrollBy(0, textTop() - before);
+      place = null;
+    }
+  });
+}
+panelBox("show-table", "table", () => renderTable());
+panelBox("show-lists", "lists", on => { $("lists").hidden = !on; renderLists(); });
+panelBox("show-analysis", "analysis", on => setPanelOpen(on));
+document.querySelectorAll("[data-close]").forEach(b => b.addEventListener("click", () => toggleBox(b.dataset.close)));
+new ResizeObserver(() => document.documentElement.style.setProperty("--bar-h", barHeight() + "px")).observe(document.querySelector(".bar"));
+
 $("table").addEventListener("click", e => {
   const a = e.target.closest("a[data-open]");
   if (a) { e.preventDefault(); openChapter(a.dataset.open); window.scrollTo(0, 0); }

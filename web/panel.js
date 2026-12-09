@@ -118,7 +118,7 @@ function render() {
     `<label>${box("flat")} Mark same-length runs in the text <span class="key an-flat">like this</span>: ${r.runs.length} found (4 or more sentences in a row within 3 words of each other)</label>`
     : `<p>No sentences yet.</p>`;
 
-  h += `<h3>Most-used words</h3>`;
+  h += `<div class="cols"><section><h3>Most-used words</h3>`;
   h += over.length ? `<div class="chips">` + over.map(o =>
     `<button data-w="${esc(o.w)}" class="chip-btn${isFocus("word", o.w)}">${esc(o.w)} <b>${o.n}</b>` +
     (o.onlyHere ? ` <small>only in this chapter</small>` : o.ratio && o.ratio >= 2 ? ` <small>×${o.ratio.toFixed(1)}</small>` : "") +
@@ -131,12 +131,12 @@ function render() {
     h += `<p class="hint">Most often: ` + [...byWord].sort((a, b) => b[1] - a[1]).slice(0, 8).map(([w, n]) => `${esc(w)} (${n})`).join(", ") + `.</p>`;
   }
 
-  h += `<h3>Sentence openings</h3>`;
+  h += `</section><section><h3>Sentence openings</h3>`;
   h += op.common.length ? `<div class="chips">` + op.common.map(o =>
     `<button data-o="${esc(o.w)}" class="chip-btn${isFocus("open", o.w)}">${esc(o.w.charAt(0).toUpperCase() + o.w.slice(1))}… <b>${o.n}</b> <small>${Math.round(o.share * 100)}%</small></button>`).join("") + `</div>`
     : `<p>No opening word is used three or more times.</p>`;
   h += `<p class="hint">The words that most often start a sentence, with the share of all sentences. Click one to mark those sentences.</p>`;
   h += `<label>${box("open")} Mark back-to-back sentences that start with the same word <span class="key an-open">like this</span>: ${op.repeats.length} found</label>`;
   if (op.repeats.length) h += `<p class="hint">First one: “${quote(last.sents[op.repeats[0] - 1])}” then “${quote(last.sents[op.repeats[0]])}”.</p>`;
-  ctx.el.innerHTML = h;
+  ctx.el.querySelector(".panel-body").innerHTML = h + `</section></div>`;
 }

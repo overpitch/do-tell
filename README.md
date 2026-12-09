@@ -22,6 +22,10 @@ The first time it opens, it asks for a book folder, and after that it reopens th
 To check the app's saving on a copy of a book (never on the real one):
 `build/Tell.app/Contents/MacOS/Tell "<copy of book folder>" --test-script tools/app-selftest.js`
 
+## The three panels
+
+Chapter table (⌥⌘T), Word lists (⌥⌘L) and Analysis (⌥⌘A) sit above the chapter and use most of the window's width; the text keeps its narrower reading column. Each has its name at the top and a small boxed ✕ to close it. Its box in the top bar and its shortcut also show and hide it. Opening a panel brings it into view, and closing it takes you back to your place in the text.
+
 ## Word lists and My words (⌥⌘L, or the "Word lists" box)
 
 - The Word lists panel shows each group in Review Patterns.md as tags. Click a tag to change it, click its × to remove it, or type in a group's box and press Return to add. You can add several at once, separated by commas.
