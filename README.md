@@ -22,6 +22,13 @@ The first time it opens, it asks for a book folder, and after that it reopens th
 To check the app's saving on a copy of a book (never on the real one):
 `build/Tell.app/Contents/MacOS/Tell "<copy of book folder>" --test-script tools/app-selftest.js`
 
+## Word lists and My words (⌥⌘L, or the "Word lists" box)
+
+- The Word lists panel shows each group in Review Patterns.md as tags. Click a tag to change it, click its × to remove it, or type in a group's box and press Return to add. You can add several at once, separated by commas.
+- **My words** is your own group, with its own color and tick box. To add to it, select a word or phrase in the text and press ⇧⌘M (Edit ▸ Add to My Words). With nothing selected, it adds the word at the cursor. You can also click the + on a word in the Analysis panel.
+- Changes are saved straight into Review Patterns.md. Only the line a word is on changes; comments, "regex:" lines and the layout stay as they were. Pattern Review (review.py) reads the same file, so it sees My words too.
+- Besides chapter files, the word lists file is the only file Tell will save.
+
 ## Analysis (⌥⌘A, or the "Analysis" box)
 
 A panel above the chapter that updates as you type:

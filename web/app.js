@@ -9,6 +9,8 @@ import { makeState, makeView, setGroups, refresh, undo, redo, openSearchPanel } 
 import { setSpelling, spellRefresh } from "./spelling.js";
 import { sentences, rhythm, wordList } from "./analytics.js";
 import { initPanel, runAnalysis, setPanelOpen, resetFocus } from "./panel.js";
+import { initLists, render as renderLists } from "./listspanel.js";
+import { addWord, MY_WORDS } from "./wordlists.js";
 
 const $ = id => document.getElementById(id);
 const POLL_MS = 1500;
@@ -81,14 +83,14 @@ async function loadPatterns() {
   for (const p of PATTERN_PLACES) {
     const r = await api.read(p);
     if (r.exists) {
-      book.patternsPath = p; book.patternsHash = r.hash;
+      book.patternsPath = p; book.patternsHash = r.hash; book.patternsText = r.text;
       const parsed = parsePatterns(r.text);
       groups = parsed.groups;
       setGroups(groups);
       return parsed.problems;
     }
   }
-  book.patternsPath = null; book.patternsHash = null;
+  book.patternsPath = null; book.patternsHash = null; book.patternsText = null;
   groups = []; setGroups(groups);
   return [];
 }
@@ -117,7 +119,10 @@ async function start() {
   renderTable();
   if (api.native) setSpelling((await api.spellingOn()).on !== false);
   view = makeView($("editor"));
-  initPanel({ el: $("analysis"), view: () => view, store,
+  initLists({ el: $("lists"), text: () => book.patternsText, path: () => book.patternsPath, edit: editLists });
+  $("lists").hidden = store.get("show-lists") !== "1";
+  renderLists();
+  initPanel({ el: $("analysis"), view: () => view, store, addWord: w => addMyWord(w),
     otherLists: () => book.chapters.filter(p => p !== current && docs.get(p)).map(p => docs.get(p).stats.wordList) });
   setPanelOpen(store.get("show-analysis") === "1");
   const last = store.get("last:" + book.folder);
@@ -362,6 +367,45 @@ async function keepMine(d) {
   await save(d.path);
 }
 
+async function reloadPatterns() {
+  const problems = await loadPatterns();
+  for (const d of docs.values()) d.stats = statsFor(bodyOf(d));
+  buildToggles();
+  if (view) view.dispatch({ effects: refresh.of(null) });
+  renderTable();
+  renderLists();
+  runAnalysis();
+  $("note").textContent = lastNote + (problems.length ? " " + problems.join(" ") : "");
+}
+
+// Change the word lists file. `op` gets the file's current text and returns {text, changed, note}.
+// If Obsidian or Typora saved the file a moment ago, the change is simply redone on the newer text.
+async function editLists(op) {
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const path = book.patternsPath || "Review Patterns.md";
+    const cur = await api.read(path);
+    const r = op(cur.exists ? cur.text : "# Review Patterns\n");
+    if (!r.changed) { if (r.note) showStatus(r.note); renderLists(); return; }
+    const w = await api.write(path, r.text, cur.exists ? cur.hash : null);
+    if (w.status === 200) { await reloadPatterns(); showStatus("Word lists saved " + clock()); return; }
+    if (w.status !== 409) { alert("Tell couldn't save the word lists: " + (w.error || "unknown problem")); renderLists(); return; }
+  }
+  alert("The word lists file keeps changing in another app, so Tell left it alone. Try again in a moment.");
+}
+
+// ⇧⌘M: add the selected text (or the word at the cursor) to "My words".
+function addMyWord(word) {
+  if (!word && view) {
+    const sel = view.state.selection.main;
+    const range = sel.empty ? view.state.wordAt(sel.head) : sel;
+    word = range ? view.state.sliceDoc(range.from, range.to) : "";
+  }
+  word = (word || "").replace(/[*_“”"]/g, "").trim();
+  if (!word) { showStatus("Select a word or phrase first, then press ⇧⌘M"); return; }
+  if (word.length > 60) { showStatus("That selection is too long for a word list"); return; }
+  editLists(x => addWord(x, MY_WORDS, word)).then(() => showStatus(`Added “${word}” to ${MY_WORDS}`));
+}
+
 async function watch() {
   if (busy) return;
   try {
@@ -373,12 +417,8 @@ async function watch() {
 
     // Word lists changed: recolor everything.
     if (book.patternsPath && hashes[book.patternsPath] !== book.patternsHash) {
-      const problems = await loadPatterns();
-      for (const d of docs.values()) d.stats = statsFor(bodyOf(d));
-      buildToggles();
-      if (view) view.dispatch({ effects: refresh.of(null) });
-      renderTable(); showStatus("Word lists reloaded " + clock());
-      if (problems.length) $("note").textContent = lastNote + " " + problems.join(" ");
+      await reloadPatterns();
+      showStatus("Word lists reloaded " + clock());
     }
 
     // Chapter order or file list changed.
@@ -428,6 +468,8 @@ $("chapter").addEventListener("change", e => openChapter(e.target.value));
 $("prev").onclick = () => step(-1);
 $("next").onclick = () => step(1);
 $("save").onclick = () => save();
+$("show-lists").checked = store.get("show-lists") === "1";
+$("show-lists").addEventListener("change", e => { store.set("show-lists", e.target.checked ? "1" : "0"); $("lists").hidden = !e.target.checked; renderLists(); });
 $("show-analysis").checked = store.get("show-analysis") === "1";
 $("show-analysis").addEventListener("change", e => { store.set("show-analysis", e.target.checked ? "1" : "0"); setPanelOpen(e.target.checked); });
 $("show-table").checked = store.get("show-table") === "1";
@@ -441,6 +483,7 @@ window.addEventListener("keydown", e => {
     e.preventDefault();
     e.altKey ? saveAll() : save();
   }
+  if ((e.metaKey || e.ctrlKey) && e.shiftKey && e.key.toLowerCase() === "m") { e.preventDefault(); addMyWord(); }
 });
 window.addEventListener("beforeunload", e => {
   if ([...docs.values()].some(isDirty)) { e.preventDefault(); e.returnValue = ""; }
@@ -462,6 +505,8 @@ window.tell = { save, saveAll, openChapter, hasUnsaved: () => [...docs.values()]
   toggleDialogOnly: () => toggleBox("only-dialog"), toggleDialog: () => toggleBox("on-dlg"),
   toggleTable: () => toggleBox("show-table"),
   toggleAnalysis: () => toggleBox("show-analysis"),
+  toggleLists: () => toggleBox("show-lists"),
+  addMyWord: () => addMyWord(),
   view: () => view, ready: () => !!(view && current),
   setSpelling: on => { setSpelling(on); if (view) view.dispatch({ effects: [spellRefresh.of(null), refresh.of(null)] }); } };
 

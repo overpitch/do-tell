@@ -81,3 +81,16 @@ body.only-dialog #editor .nar{opacity:.13}
 .an-echo{border-bottom:2px solid #e8833a}
 .an-open{outline:1.5px solid #b06ad0;border-radius:3px}
 .an-focus{outline:2px solid #d4a000;border-radius:3px}
+
+/* Word lists panel */
+.lists .group{margin:.2rem 0 .6rem}
+.lists h3 small{color:var(--mut);font-weight:normal}
+.swatch{display:inline-block;width:.8em;height:.8em;border-radius:3px;margin-right:.4em;vertical-align:-1px;border:1px solid var(--line)}
+.tags{display:flex;flex-wrap:wrap;gap:.3rem;align-items:center}
+.tag{border:1px solid var(--line);border-radius:4px;padding:0 .1rem 0 .45rem;cursor:text;white-space:nowrap}
+.tag:hover{border-color:var(--mut)}
+.tag button{border:0;background:transparent;color:var(--mut);cursor:pointer;padding:0 .3rem;font:inherit}
+.tag button:hover{color:#c62828}
+.tag input,.tags input{font:inherit;border:1px solid var(--line);border-radius:4px;padding:0 .3rem;background:var(--bg);color:var(--fg)}
+.chip-btn .plus{margin-left:.35rem;padding:0 .3rem;border-radius:999px;border:1px solid var(--line);color:var(--mut)}
+.chip-btn .plus:hover{color:var(--fg);border-color:var(--fg)}

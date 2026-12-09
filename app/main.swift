@@ -32,7 +32,9 @@ final class Book {
     func resolve(_ rel: Any?, forWrite: Bool = false) -> URL? {
         guard let rel = rel as? String, rel.hasSuffix(".md"), !rel.contains("\0") else { return nil }
         let url = folder.appendingPathComponent(rel).standardizedFileURL.resolvingSymlinksInPath()
-        return inside(url, forWrite ? folder : parent) ? url : nil
+        // Saving: chapter files in the book folder, plus the word lists file (which may sit beside the book).
+        let root = (!forWrite || url.lastPathComponent == "Review Patterns.md") ? parent : folder
+        return inside(url, root) ? url : nil
     }
 
     func hash(_ url: URL) -> String? {
@@ -67,7 +69,7 @@ final class Book {
             return ["status": 200, "hashes": out]
         case "write":
             guard let url = resolve(b["path"], forWrite: true) else {
-                return ["status": 403, "error": "Tell only saves .md files inside the book folder."]
+                return ["status": 403, "error": "Tell only saves chapter files in the book folder and the word lists file."]
             }
             let base = b["base"] as? String
             let current = FileManager.default.fileExists(atPath: url.path) ? hash(url) : nil
@@ -334,6 +336,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
     @objc func toggleDialog(_ s: Any?) { js("tell.toggleDialog()") }
     @objc func toggleTable(_ s: Any?) { js("tell.toggleTable()") }
     @objc func toggleAnalysis(_ s: Any?) { js("tell.toggleAnalysis()") }
+    @objc func toggleLists(_ s: Any?) { js("tell.toggleLists()") }
+    @objc func addMyWord(_ s: Any?) { js("tell.addMyWord()") }
     @objc func toggleSpelling(_ s: Any?) {
         spellingOn.toggle()
         js("tell.setSpelling(\(spellingOn))")
@@ -437,6 +441,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
             item("Paste", #selector(NSText.paste(_:)), "v"),
             item("Select All", #selector(NSText.selectAll(_:)), "a"), sep(),
             item("Find…", #selector(find(_:)), "f", target: self), sep(),
+            item("Add to My Words", #selector(addMyWord(_:)), "m", [.command, .shift], target: self), sep(),
             spellItem,
         ])
         _ = menu("View", [
@@ -444,6 +449,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
             item("Next Chapter", #selector(nextChapter(_:)), "]", [.command, .option], target: self), sep(),
             item("Dialog and Inner Monologue", #selector(toggleDialog(_:)), "d", [.command, .option], target: self),
             item("Dialog Only", #selector(toggleDialogOnly(_:)), "d", [.command, .option, .shift], target: self),
+            item("Word Lists", #selector(toggleLists(_:)), "l", [.command, .option], target: self),
             item("Analysis", #selector(toggleAnalysis(_:)), "a", [.command, .option], target: self),
             item("Chapter Table", #selector(toggleTable(_:)), "t", [.command, .option], target: self), sep(),
             item("Reload from Disk", #selector(reloadPage(_:)), "r", target: self),

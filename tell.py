@@ -6,7 +6,8 @@ Usage:  python3 tell.py "<book folder>"  [--port 8790] [--no-browser]
 
 Safety rules it follows:
 - It only answers this computer (not the network), and only the Tell page.
-- It saves only .md files inside the book folder.
+- It saves only .md files inside the book folder, plus the word lists file
+  ("Review Patterns.md") when you edit the lists in Tell.
 - It reads .md files in the book folder and the folder above it (where the
   word lists may live), nothing else.
 - A save is refused if the file on disk has changed since Tell last read it,
@@ -38,7 +39,8 @@ class Book:
         if not isinstance(rel, str) or not rel.endswith(".md") or "\0" in rel:
             return None
         p = os.path.realpath(os.path.join(self.folder, rel))
-        root = self.folder if for_write else self.parent
+        # Saving: chapter files in the book folder, plus the word lists file (which may sit beside the book).
+        root = self.parent if (not for_write or os.path.basename(p) == "Review Patterns.md") else self.folder
         if not (p == root or p.startswith(root + os.sep)):
             return None
         return p
@@ -85,7 +87,7 @@ class Book:
     def write(self, rel, text, base):
         p = self.resolve(rel, for_write=True)
         if not p:
-            return 403, {"error": "Tell only saves .md files inside the book folder."}
+            return 403, {"error": "Tell only saves chapter files in the book folder and the word lists file."}
         with self.lock:
             current = self.hash_of(p) if os.path.exists(p) else None
             if current != base:

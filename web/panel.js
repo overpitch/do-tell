@@ -18,6 +18,8 @@ export function initPanel(c) {
   ctx.el.addEventListener("click", e => {
     const bar = e.target.closest("[data-i]");
     if (bar && last) return jump(last.sents[+bar.dataset.i]);
+    const plus = e.target.closest("[data-plus]");
+    if (plus) { e.stopPropagation(); return ctx.addWord(plus.dataset.plus); }
     const w = e.target.closest("[data-w]"), o = e.target.closest("[data-o]");
     if (w || o) {
       const next = w ? { kind: "word", w: w.dataset.w } : { kind: "open", w: o.dataset.o };
@@ -120,8 +122,8 @@ function render() {
   h += over.length ? `<div class="chips">` + over.map(o =>
     `<button data-w="${esc(o.w)}" class="chip-btn${isFocus("word", o.w)}">${esc(o.w)} <b>${o.n}</b>` +
     (o.onlyHere ? ` <small>only in this chapter</small>` : o.ratio && o.ratio >= 2 ? ` <small>×${o.ratio.toFixed(1)}</small>` : "") +
-    `</button>`).join("") + `</div>` : `<p>No word is used three or more times yet.</p>`;
-  h += `<p class="hint">Leaves out short common words and names. Click a word to mark it everywhere in this chapter${others ? "; “×2” means twice as often as in the other chapters" : ""}.</p>`;
+    `<span class="plus" data-plus="${esc(o.w)}" title="Add “${esc(o.w)}” to My words">+</span></button>`).join("") + `</div>` : `<p>No word is used three or more times yet.</p>`;
+  h += `<p class="hint">Leaves out short common words and names. Click a word to mark it everywhere in this chapter, or its + to add it to My words${others ? "; “×2” means twice as often as in the other chapters" : ""}.</p>`;
   h += `<label>${box("echo")} Mark close repeats <span class="key an-echo">like this</span>: ${ech.length} found (the same word again within 40 words)</label>`;
   if (ech.length) {
     const byWord = new Map();
