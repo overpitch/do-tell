@@ -47,3 +47,11 @@ EOF
 # A local signature so macOS will run it on this Mac.
 codesign --force --deep -s - "$APP"
 echo "Built $APP"
+
+# zsh app/build.sh --install  also copies the new version into /Applications (quit Tell first).
+if [[ "$1" == "--install" ]]; then
+  if pgrep -f "/Applications/Tell.app/Contents/MacOS/Tell" >/dev/null; then
+    echo "Tell is open. Quit it (⌘Q), then run this again to install."; exit 1
+  fi
+  rm -rf /Applications/Tell.app && cp -R "$APP" /Applications/Tell.app && echo "Installed /Applications/Tell.app"
+fi
