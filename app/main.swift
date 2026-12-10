@@ -184,7 +184,7 @@ final class Speller: NSObject {
         }
         // Two very different lists, so each choice sits under its own heading and says what it does.
         for (heading, choices) in [
-            ("Spelling", [("Add “\(word)” to the Spelling Dictionary", "learn"), ("Ignore Spelling for This Session", "ignore")]),
+            ("Spelling", [("Add “\(word)” to the Spelling Dictionary", "learn"), ("Ignore “\(word)” for This Session", "ignore")]),
             ("Style", [(flagTitle(word), "myword")]),
         ] {
             m.addItem(.separator())
