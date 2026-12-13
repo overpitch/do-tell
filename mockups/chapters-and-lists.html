@@ -1,0 +1,214 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Tell mockups: chapters and word lists</title>
+<link rel="stylesheet" href="../web/style.css">
+<style>
+/* Mockups only: nothing here is wired up. */
+body{padding:0}
+.shot{width:1280px;padding:24px 28px;box-sizing:border-box;position:relative;background:var(--bg)}
+.shot main{padding:0}
+.shot .panel{margin:0}
+.caption{font:600 13px -apple-system,Helvetica,Arial,sans-serif;color:var(--mut);margin:0 0 10px}
+.tools{display:flex;align-items:center;gap:1.2rem;padding:.6rem 0 .2rem;font:14px -apple-system,Helvetica,Arial,sans-serif}
+.btn{font:14px -apple-system,Helvetica,Arial,sans-serif;border:1px solid #c9c6bf;background:#fff;border-radius:6px;padding:.2rem .75rem;box-shadow:0 1px 1px rgba(0,0,0,.06)}
+.btn.primary{background:#0a63d9;border-color:#0a63d9;color:#fff}
+.btn.danger{background:#d93025;border-color:#d93025;color:#fff}
+.switch{display:inline-flex;align-items:center;gap:.5rem}
+.switch i{width:34px;height:20px;border-radius:10px;background:#34c759;position:relative;display:inline-block}
+.switch i::after{content:"";position:absolute;top:2px;left:16px;width:16px;height:16px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.3)}
+.switch.off i{background:#d1d1d6}.switch.off i::after{left:2px}
+.hint2{color:var(--mut);font-size:13px}
+.shot td:nth-child(2),.shot th:nth-child(2){text-align:left}
+.callout.d::before{bottom:-6px;left:16px;transform:rotate(-45deg)}
+td.grip,th.grip{width:18px;text-align:center;color:#a9a59c;cursor:grab;padding:.25rem .2rem;border-right:0}
+td.grip+td,th.grip+th{border-left:0}
+td.more{width:20px;text-align:center;color:var(--mut);border-left:0;padding:.25rem .3rem}
+td.more span{display:inline-block;width:22px;height:20px;line-height:18px;border-radius:5px}
+tr.lift td{background:#fff;box-shadow:0 6px 18px rgba(0,0,0,.18)}
+tr.lift{position:relative;transform:translate(14px,-4px)}
+tr.gap td{height:6px;padding:0;border:0;background:#0a63d9}
+tr.sel td.more span{background:#e8e5de;color:var(--fg)}
+.menu{position:absolute;background:#fff;border:1px solid #d8d5ce;border-radius:8px;box-shadow:0 10px 30px rgba(0,0,0,.18);padding:5px;font:14px -apple-system,Helvetica,Arial,sans-serif;width:220px;z-index:9}
+.menu div{padding:4px 10px;border-radius:5px}
+.menu div.on{background:#0a63d9;color:#fff}
+.menu hr{border:0;border-top:1px solid #e6e3dc;margin:4px 6px}
+.menu .k{float:right;color:#9a978f}
+.menu div.on .k{color:#dce8ff}
+.notin{margin-top:.8rem;font:14px -apple-system,Helvetica,Arial,sans-serif}
+.notin h3{margin:.2rem 0 .3rem}
+.notin .row{display:flex;align-items:center;gap:.8rem;padding:.25rem 0}
+.callout{position:absolute;font:600 13px -apple-system,Helvetica,Arial,sans-serif;background:#fff6c7;border:1px solid #e3cf6a;border-radius:6px;padding:.25rem .55rem;color:#5b4a00;z-index:10}
+.callout::before{content:"";position:absolute;width:10px;height:10px;background:#fff6c7;border-left:1px solid #e3cf6a;border-bottom:1px solid #e3cf6a}
+.callout.l::before{left:-6px;top:9px;transform:rotate(45deg)}
+.callout.u::before{top:-6px;left:16px;transform:rotate(135deg)}
+.callout.r::before{right:-6px;top:9px;transform:rotate(225deg)}
+/* dialog */
+.dim{position:absolute;inset:0;z-index:20;background:rgba(0,0,0,.22)}
+.dialog{z-index:21;position:absolute;left:50%;top:70px;transform:translateX(-50%);width:430px;background:#f4f3f0;border-radius:12px;box-shadow:0 20px 60px rgba(0,0,0,.35);padding:22px 22px 16px;font:13px/1.45 -apple-system,Helvetica,Arial,sans-serif;text-align:center}
+.dialog .icon{width:56px;height:56px;margin:0 auto 10px;border-radius:12px;background:#fff;border:1px solid #ddd;font:700 34px/56px Georgia,serif}
+.dialog h4{font:700 14px -apple-system,Helvetica,Arial,sans-serif;margin:0 0 6px}
+.dialog p{margin:0 0 10px;color:#3a3a3c}
+.dialog label{display:flex;gap:.5rem;text-align:left;align-items:flex-start;background:#fff;border:1px solid #e0ded8;border-radius:8px;padding:.5rem .6rem;margin:6px 0 14px}
+.dialog .btns{display:flex;gap:8px}
+.dialog .btns .btn{flex:1;padding:.35rem}
+.dialog ul{list-style:none;margin:0 0 12px;padding:6px 10px;background:#fff;border:1px solid #e0ded8;border-radius:8px;text-align:left;max-height:none}
+.dialog li{padding:1px 0;white-space:nowrap}
+.dialog li b{font-weight:500;color:#1d7a35}
+/* word lists */
+.lists .group{position:relative}
+.lists .group h3{display:flex;align-items:center;gap:.4rem}
+.lists .group h3 .act{margin-left:auto;font-weight:normal;color:var(--mut);font-size:12px;display:flex;gap:.7rem}
+.swatch.big{width:1.1em;height:1.1em;cursor:pointer}
+.lysw{display:flex;align-items:center;gap:.5rem;margin:.5rem 0 .3rem;font-size:13px}
+.except .tag{font-size:12px}
+.colors{position:absolute;display:flex;gap:6px;background:#fff;border:1px solid #d8d5ce;border-radius:8px;padding:8px;box-shadow:0 8px 24px rgba(0,0,0,.16);z-index:9}
+.colors span{width:20px;height:20px;border-radius:5px;border:1px solid rgba(0,0,0,.12)}
+.colors span.on{outline:2px solid #0a63d9;outline-offset:1px}
+</style>
+</head>
+<body>
+
+<!-- 1. Chapter table: reorder by dragging, row menu, New Chapter, numbering switch, Not in the book -->
+<div class="shot" id="shot-table">
+<main><section class="panel" style="display:block">
+  <header><h2>Chapter table</h2><button class="close">✕</button></header>
+  <div class="panel-body">
+    <div class="tools">
+      <button class="btn">＋ New Chapter</button>
+      <span class="switch"><i></i> Number the file names</span>
+      <span class="hint2">Drag ⠿ to move a chapter. Numbers update by themselves while the switch is on.</span>
+    </div>
+    <table>
+      <tr><th class="grip"></th><th>Chapter</th><th>Words</th><th>Reading grade</th><th>Average sentence</th><th>Variety</th><th>Filtering words</th><th>Redundant motions</th><th>Stage direction</th><th>Prepositions</th><th>Adverbs</th><th></th></tr>
+      <tr><td class="grip">⠿</td><td><a href="#">01 H-minus-ten</a></td><td>745</td><td>4.2</td><td>7.3</td><td>±6.8</td><td>8 <small>(10.7)</small></td><td>2 <small>(2.7)</small></td><td>3 <small>(4.0)</small></td><td>85 <small>(114.1)</small></td><td>10 <small>(13.4)</small></td><td class="more"><span>⋯</span></td></tr>
+      <tr><td class="grip">⠿</td><td><a href="#">02 Hostage Transfer</a></td><td>493</td><td>7.7</td><td>15.9</td><td>±9.0</td><td>6 <small>(12.2)</small></td><td>4 <small>(8.1)</small></td><td>2 <small>(4.1)</small></td><td>64 <small>(129.8)</small></td><td>9 <small>(18.3)</small></td><td class="more"><span>⋯</span></td></tr>
+      <tr><td class="grip">⠿</td><td><a href="#">03 Briefing</a></td><td>1,198</td><td>9.5</td><td>16.2</td><td>±11.1</td><td>5 <small>(4.2)</small></td><td>1 <small>(0.8)</small></td><td>1 <small>(0.8)</small></td><td>160 <small>(133.6)</small></td><td>16 <small>(13.4)</small></td><td class="more"><span>⋯</span></td></tr>
+      <tr><td class="grip">⠿</td><td><a href="#">05 Briefing-2</a></td><td>1,826</td><td>7.7</td><td>14.6</td><td>±10.6</td><td>1 <small>(0.5)</small></td><td>5 <small>(2.7)</small></td><td>8 <small>(4.4)</small></td><td>222 <small>(121.6)</small></td><td>34 <small>(18.6)</small></td><td class="more"><span>⋯</span></td></tr>
+      <tr class="gap"><td colspan="12"></td></tr>
+      <tr class="lift"><td class="grip">⠿</td><td><a href="#">04 Deal</a></td><td>1,879</td><td>4.9</td><td>10.8</td><td>±7.9</td><td>31 <small>(16.5)</small></td><td>15 <small>(8.0)</small></td><td>11 <small>(5.9)</small></td><td>250 <small>(133.0)</small></td><td>21 <small>(11.2)</small></td><td class="more"><span>⋯</span></td></tr>
+      <tr><td class="grip">⠿</td><td><a href="#">06 H-minus-five</a></td><td>837</td><td>5.4</td><td>8.2</td><td>±5.4</td><td>13 <small>(15.5)</small></td><td>11 <small>(13.1)</small></td><td>3 <small>(3.6)</small></td><td>102 <small>(121.9)</small></td><td>9 <small>(10.8)</small></td><td class="more"><span>⋯</span></td></tr>
+      <tr><td class="grip">⠿</td><td><a href="#">07 Hostage Transfer 2</a></td><td>462</td><td>5.0</td><td>11.3</td><td>±8.0</td><td>5 <small>(10.8)</small></td><td>2 <small>(4.3)</small></td><td>3 <small>(6.5)</small></td><td>71 <small>(153.7)</small></td><td>5 <small>(10.8)</small></td><td class="more"><span>⋯</span></td></tr>
+      <tr class="total"><td></td><td>Whole book</td><td>10,455</td><td>6.0</td><td>10.7</td><td></td><td>96 <small>(9.2)</small></td><td>51 <small>(4.9)</small></td><td>43 <small>(4.1)</small></td><td>1346 <small>(128.7)</small></td><td>127 <small>(12.1)</small></td><td></td></tr>
+    </table>
+    <div class="notin">
+      <h3>Not in the book</h3>
+      <div class="row"><span>Satellite Imagery and Sensor Drift</span><button class="btn">Add to Book</button><span class="hint2">Files in this folder that Index.md doesn't list. Breakdown sheets and “00_” files never show here.</span></div>
+    </div>
+  </div>
+</section></main>
+<div class="callout u" style="right:40px;top:418px">Dragging “04 Deal” below “05 Briefing-2”. The blue line is where it lands; on release they swap numbers.</div>
+<div class="callout d" style="left:166px;top:30px">Switch off: “04 Deal.md” becomes “Deal.md”</div>
+</div>
+
+<!-- 2. The row menu -->
+<div class="shot" id="shot-menu">
+<main><section class="panel" style="display:block">
+  <header><h2>Chapter table</h2><button class="close">✕</button></header>
+  <div class="panel-body">
+    <table style="width:100%">
+      <tr><th class="grip"></th><th>Chapter</th><th>Words</th><th>Reading grade</th><th>Average sentence</th><th>Variety</th><th>Filtering words</th><th></th></tr>
+      <tr><td class="grip">⠿</td><td><a href="#">05 Briefing-2</a></td><td>1,826</td><td>7.7</td><td>14.6</td><td>±10.6</td><td>1 <small>(0.5)</small></td><td class="more"><span>⋯</span></td></tr>
+      <tr class="sel"><td class="grip">⠿</td><td><a href="#">06 H-minus-five</a></td><td>837</td><td>5.4</td><td>8.2</td><td>±5.4</td><td>13 <small>(15.5)</small></td><td class="more"><span>⋯</span></td></tr>
+      <tr><td class="grip">⠿</td><td><a href="#">07 Hostage Transfer 2</a></td><td>462</td><td>5.0</td><td>11.3</td><td>±8.0</td><td>5 <small>(10.8)</small></td><td class="more"><span>⋯</span></td></tr>
+      <tr><td class="grip">⠿</td><td><a href="#">08 H-Hour</a></td><td>670</td><td>4.5</td><td>8.3</td><td>±6.0</td><td>7 <small>(10.4)</small></td><td class="more"><span>⋯</span></td></tr>
+      <tr><td class="grip">⠿</td><td><a href="#">09 Reception</a></td><td>960</td><td>6.0</td><td>11.0</td><td>±8.9</td><td>6 <small>(6.3)</small></td><td class="more"><span>⋯</span></td></tr>
+      <tr><td class="grip">⠿</td><td><a href="#">10 Wake</a></td><td>1,385</td><td>3.7</td><td>8.5</td><td>±6.8</td><td>14 <small>(10.1)</small></td><td class="more"><span>⋯</span></td></tr>
+    </table>
+  </div>
+</section></main>
+<div class="menu" style="right:40px;top:150px">
+  <div>Move Up <span class="k">⌥⌘↑</span></div>
+  <div>Move Down <span class="k">⌥⌘↓</span></div>
+  <hr>
+  <div>Rename…</div>
+  <div>New Chapter After This</div>
+  <hr>
+  <div>Remove from Book</div>
+  <div class="on">Move to Trash…</div>
+</div>
+<div class="callout r" style="right:280px;top:262px">Remove from Book keeps the file</div>
+</div>
+
+<!-- 3. Move to Trash -->
+<div class="shot" id="shot-trash" style="height:430px;overflow:hidden">
+<main><section class="panel" style="display:block">
+  <header><h2>Chapter table</h2><button class="close">✕</button></header>
+  <div class="panel-body"><table style="width:100%"><tr><th class="grip"></th><th>Chapter</th><th>Words</th><th>Reading grade</th><th>Average sentence</th><th>Variety</th><th></th></tr>
+  <tr><td class="grip">⠿</td><td><a href="#">05 Briefing-2</a></td><td>1,826</td><td>7.7</td><td>14.6</td><td>±10.6</td><td class="more"><span>⋯</span></td></tr>
+  <tr><td class="grip">⠿</td><td><a href="#">06 H-minus-five</a></td><td>837</td><td>5.4</td><td>8.2</td><td>±5.4</td><td class="more"><span>⋯</span></td></tr>
+  <tr><td class="grip">⠿</td><td><a href="#">07 Hostage Transfer 2</a></td><td>462</td><td>5.0</td><td>11.3</td><td>±8.0</td><td class="more"><span>⋯</span></td></tr>
+  <tr><td class="grip">⠿</td><td><a href="#">08 H-Hour</a></td><td>670</td><td>4.5</td><td>8.3</td><td>±6.0</td><td class="more"><span>⋯</span></td></tr></table></div>
+</section></main>
+<div class="dim"></div>
+<div class="dialog">
+  <div class="icon">T</div>
+  <h4>Move “06 H-minus-five” to the Trash?</h4>
+  <p>It comes out of the book, and the chapters after it are renumbered. You can put it back from the Trash in Finder.</p>
+  <label><input type="checkbox"> <span>Also move its breakdown sheet, “06 H-minus-five - cbs.md”, to the Trash</span></label>
+  <div class="btns"><button class="btn">Cancel</button><button class="btn danger">Move to Trash</button></div>
+</div>
+</div>
+
+<!-- 4. First time the numbering switch is flipped -->
+<div class="shot" id="shot-renumber" style="height:560px;overflow:hidden">
+<main><section class="panel" style="display:block">
+  <header><h2>Chapter table</h2><button class="close">✕</button></header>
+  <div class="panel-body"><div class="tools"><button class="btn">＋ New Chapter</button><span class="switch off"><i></i> Number the file names</span></div></div>
+</section></main>
+<div class="dim"></div>
+<div class="dialog" style="width:470px;top:40px">
+  <div class="icon">T</div>
+  <h4>Take the numbers off 10 chapter files?</h4>
+  <p>Tell renames these files and their breakdown sheets, and updates Index.md to match. Undo puts the old names back.</p>
+  <ul>
+    <li>01 H-minus-ten → <b>H-minus-ten</b></li>
+    <li>02 Hostage Transfer → <b>Hostage Transfer</b></li>
+    <li>03 Briefing → <b>Briefing</b></li>
+    <li>04 Deal → <b>Deal</b></li>
+    <li>05 Briefing-2 → <b>Briefing-2</b></li>
+    <li style="color:var(--mut)">…and 5 more</li>
+  </ul>
+  <div class="btns"><button class="btn">Cancel</button><button class="btn primary">Rename 10 Chapters</button></div>
+</div>
+</div>
+
+<!-- 5. Word lists panel, kept inside Tell -->
+<div class="shot" id="shot-lists">
+<main><section class="panel lists" style="display:block">
+  <header><h2>Word lists</h2><span class="sub">shared by all your books</span><button class="close">✕</button></header>
+  <div class="panel-body">
+    <div class="tools"><button class="btn">＋ New List</button><button class="btn">Export…</button>
+      <span class="hint2">Click a word to change it, × to remove it, or type in a box and press Return. A * at the end matches any ending.</span></div>
+    <div class="groups">
+      <div class="group"><h3><span class="swatch big" style="background:#ffe58a"></span>Filtering words <small>38</small><span class="act"><span>Rename</span><span>Delete</span></span></h3>
+        <div class="tags">
+          <span class="tag">saw<button>×</button></span><span class="tag">see<button>×</button></span><span class="tag">heard<button>×</button></span><span class="tag">felt<button>×</button></span><span class="tag">noticed<button>×</button></span><span class="tag">realized<button>×</button></span><span class="tag">watched<button>×</button></span><span class="tag">looked<button>×</button></span><span class="tag">seemed<button>×</button></span><span class="tag">wondered<button>×</button></span><span class="tag">thought<button>×</button></span><span class="tag">knew<button>×</button></span><span class="tag">decided<button>×</button></span><span class="hint2">…and 25 more</span>
+          <input placeholder="add a word…" size="14"></div></div>
+      <div class="group"><h3><span class="swatch big" style="background:#ffc9a8"></span>Redundant motions <small>4</small><span class="act"><span>Rename</span><span>Delete</span></span></h3>
+        <div class="tags"><span class="tag">mov*<button>×</button></span><span class="tag">gaz*<button>×</button></span><span class="tag">shift*<button>×</button></span><span class="tag">turn*<button>×</button></span><input placeholder="add a word…" size="14"></div></div>
+      <div class="group"><h3><span class="swatch big" style="background:#c9f0c0"></span>Stage direction <small>4</small><span class="act"><span>Rename</span><span>Delete</span></span></h3>
+                <div class="colors" style="left:-4px;top:78px"><span style="background:#ffe58a"></span><span style="background:#ffc9a8"></span><span style="background:#c9f0c0"></span><span style="background:#e3d4ff"></span><span class="on" style="background:#ffc4e1"></span><span style="background:#b8ecf2"></span><span style="background:#ffd1d1"></span><span style="background:#d7e8c8"></span></div>
+        <div class="callout l" style="left:250px;top:82px">Click a list's color square to recolor it</div>
+        <div class="tags"><span class="tag">before<button>×</button></span><span class="tag">again<button>×</button></span><span class="tag">and then<button>×</button></span><span class="tag">then<button>×</button></span><input placeholder="add a word…" size="14"></div></div>
+      <div class="group"><h3><span class="swatch big" style="background:#ffc4e1"></span>Adverbs <small>6 + every “-ly” word</small><span class="act"><span>Rename</span><span>Delete</span></span></h3>
+        <div class="tags"><span class="tag">very<button>×</button></span><span class="tag">quite<button>×</button></span><span class="tag">rather<button>×</button></span><span class="tag">almost<button>×</button></span><span class="tag">somewhat<button>×</button></span><span class="tag">just<button>×</button></span><input placeholder="add a word…" size="14"></div>
+        <div class="lysw"><span class="switch"><i></i></span> Also every word ending in “-ly”, except these:</div>
+        <div class="tags except"><span class="tag">family<button>×</button></span><span class="tag">only<button>×</button></span><span class="tag">early<button>×</button></span><span class="tag">supply<button>×</button></span><span class="tag">reply<button>×</button></span><span class="tag">holy<button>×</button></span><span class="tag">lovely<button>×</button></span><span class="tag">friendly<button>×</button></span><span class="tag">likely<button>×</button></span><span class="hint2">…and 31 more</span><input placeholder="add an exception…" size="16"></div></div>
+      <div class="group"><h3><span class="swatch big" style="background:#e3d4ff"></span>Prepositions <small>43</small><span class="act"><span>Rename</span><span>Delete</span></span></h3>
+        <div class="tags"><span class="tag">about<button>×</button></span><span class="tag">above<button>×</button></span><span class="tag">across<button>×</button></span><span class="tag">after<button>×</button></span><span class="tag">along<button>×</button></span><span class="tag">around<button>×</button></span><span class="tag">at<button>×</button></span><span class="tag">behind<button>×</button></span><span class="hint2">…and 35 more</span><input placeholder="add a word…" size="14"></div></div>
+      <div class="group"><h3><span class="swatch big" style="background:#b8ecf2"></span>Words to avoid <small>2</small><span class="act"><span>Rename</span><span>Delete</span></span></h3>
+        <div class="tags"><span class="tag">suddenly<button>×</button></span><span class="tag">a beat<button>×</button></span><input placeholder="add a word…" size="14"></div>
+        <p class="hint">Your own words to catch and cut. Separate from the spelling dictionary.</p></div>
+    </div>
+  </div>
+</section></main>
+</div>
+
+<script>
+// For pictures: mockups.html#shot-menu shows only that one.
+if (location.hash) document.querySelectorAll(".shot").forEach(s => { if ("#" + s.id !== location.hash) s.remove(); });
+</script>
+</body>
+</html>
