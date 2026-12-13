@@ -11,6 +11,8 @@ import { sentences, rhythm, wordList } from "./analytics.js";
 import { initPanel, runAnalysis, setPanelOpen, resetFocus } from "./panel.js";
 import { initLists, render as renderLists } from "./listspanel.js";
 import { addWord, MY_WORDS } from "./wordlists.js";
+import { numbered, unnumbered, looksNumbered, titleOf, setScenes, unignore, newIndex, renamesFor, notInBook, sheetOf, isSheetText } from "./chapters.js";
+import { showDialog, popMenu } from "./dialog.js";
 
 const $ = id => document.getElementById(id);
 const POLL_MS = 1500;
@@ -75,6 +77,7 @@ async function loadChapterList() {
   const list = chapterList(files, idx ? idx.text : null, book.name);
   book.title = list.title;
   book.chapters = list.chapters;
+  book.sceneDir = list.folder;
   book.fileList = root.slice().sort().join("\n");
   return list;
 }
@@ -112,6 +115,7 @@ async function start() {
   const list = await loadChapterList();
   const problems = await loadPatterns();
   await Promise.all(book.chapters.map(loadChapter));
+  await findOutside();
   document.title = book.title + " · Tell";
   setNote(list, problems);
   buildToggles();
@@ -183,32 +187,44 @@ function refreshMenuLabels() {
   for (const o of $("chapter").options) o.textContent = label(o.value);
 }
 
-function row(name, st, cls, link) {
+function row(name, st, cls, link, i) {
   const per = c => (1000 * c / Math.max(1, st.words)).toFixed(1);
-  return `<tr class="${cls}"><td>${link ? `<a href="#" data-open="${esc(link)}">${esc(name)}</a>` : esc(name)}</td>` +
+  return `<tr class="${cls}"${i == null ? "" : ` data-i="${i}"`}><td class="grip"${i == null ? "" : ' title="Drag to move this chapter"'}>${i == null ? "" : "⠿"}</td>` +
+    `<td>${link ? `<a href="#" data-open="${esc(link)}">${esc(name)}</a>` : esc(name)}</td>` +
     `<td>${st.words.toLocaleString("en-US")}</td><td>${st.grade.toFixed(1)}</td>` +
     `<td>${st.sentMean.toFixed(1)}</td><td>${st.sentSd == null ? "" : "±" + st.sentSd.toFixed(1)}</td>` +
-    st.counts.map(c => `<td>${c} <small>(${per(c)})</small></td>`).join("") + "</tr>";
+    st.counts.map(c => `<td>${c} <small>(${per(c)})</small></td>`).join("") +
+    `<td class="more">${i == null ? "" : `<button data-more="${i}" title="Move, rename or remove this chapter">⋯</button>`}</td></tr>`;
 }
 
 function renderTable() {
   const el = $("table");
   el.hidden = !$("show-table").checked;
-  if (el.hidden) return;
-  let h = "<table><tr><th>Chapter</th><th>Words</th><th>Reading grade</th><th>Average sentence</th><th>Variety</th>" +
-    groups.map(g => `<th>${esc(g.name)}</th>`).join("") + "</tr>";
+  api.notify("numbered", isNumbered());
+  if (el.hidden || dragging) return;
+  const u = undoStack[undoStack.length - 1];
+  let h = `<div class="tools"><button id="new-chapter" title="Add a chapter after the one you're reading">＋ New Chapter</button>` +
+    `<label class="switch" title="Keep a number in front of every chapter's file name, matching its place in the book"><input type="checkbox" id="numbered"${isNumbered() ? " checked" : ""}><i></i> Number the file names</label>` +
+    `<span class="hint">Drag ⠿ to move a chapter${isNumbered() ? "; the numbers update by themselves" : ""}.</span>` +
+    (u ? `<button id="undo-chapter" class="link" title="Edit ▸ Undo Chapter Change">Undo: ${esc(u.label.replace(/\.$/, ""))}</button>` : "") + `</div>`;
+  h += "<table><tr><th class=\"grip\"></th><th>Chapter</th><th>Words</th><th>Reading grade</th><th>Average sentence</th><th>Variety</th>" +
+    groups.map(g => `<th>${esc(g.name)}</th>`).join("") + "<th></th></tr>";
   const tot = { words: 0, counts: groups.map(() => 0), gradeW: 0, sents: 0, sentWords: 0 };
-  for (const p of book.chapters) {
+  for (const [i, p] of book.chapters.entries()) {
     const d = docs.get(p);
     if (!d) continue;
-    h += row(nameOf(p), d.stats, p === current ? "current" : "", p);
+    h += row(nameOf(p), d.stats, p === current ? "current" : "", p, i);
     tot.words += d.stats.words; tot.gradeW += d.stats.grade * d.stats.words;
     tot.sents += d.stats.sents; tot.sentWords += d.stats.sentMean * d.stats.sents;
     d.stats.counts.forEach((c, i) => (tot.counts[i] += c));
   }
   h += row("Whole book", { words: tot.words, grade: tot.gradeW / Math.max(1, tot.words), counts: tot.counts,
     sentMean: tot.sentWords / Math.max(1, tot.sents), sentSd: null }, "total");
-  el.querySelector(".panel-body").innerHTML = h + "</table>";
+  h += "</table>";
+  if (book.outside && book.outside.length) h += `<div class="outside"><h3>Not in the book</h3>` +
+    book.outside.map(n => `<div class="row"><span>${esc(n)}</span><button data-add-book="${esc(n)}">Add to Book</button></div>`).join("") +
+    `<p class="hint">Files in this folder that Index.md doesn't list. Breakdown sheets and “00_” files never show here.</p></div>`;
+  el.querySelector(".panel-body").innerHTML = h;
 }
 
 let statsTimer = null;
@@ -248,7 +264,7 @@ async function openChapter(path) {
   if (!d) return;
   if (!d.state) d.state = makeState(d.savedBody, {
     eol: d.parts.eol,
-    onSave: () => save(path),
+    onSave: () => save(d.path),   // d.path follows the file if the chapter is renamed
     onChange: () => { scheduleStats(); showStatus(""); },
   });
   current = path;
@@ -464,7 +480,260 @@ async function watch() {
   }
 }
 
+// ---------- managing chapters (Chapter table) ----------
+// Index.md keeps the order. Every change: rename files if needed (all or nothing),
+// then rewrite only the scenes list of Index.md, then reload the list.
+const dirPrefix = () => (book.sceneDir ? book.sceneDir + "/" : "");
+const chapterNames = () => book.chapters.map(nameOf);
+const numberKey = () => "numbered:" + book.folder;
+function isNumbered() {
+  const s = store.get(numberKey());
+  return s === null ? looksNumbered(chapterNames()) : s === "1";
+}
+const undoStack = [];
+const folderFiles = async () => (await api.list(book.sceneDir || "")).files;
+
+async function applyChapters(order, { label, renameTo = new Map(), numberedNow = isNumbered(), created = [], unignoreNames = [], record = true, switchTo = numberedNow } = {}) {
+  if (busy) return false;
+  busy = true;
+  try {
+    const before = chapterNames(), prevNumbered = isNumbered();
+    let names = order.map(n => renameTo.get(n) || n);
+    if (numberedNow) names = numbered(names);
+    const files = await folderFiles();
+    const { pairs, problem } = renamesFor(order, names, files);
+    if (problem) { await showDialog({ title: "Tell can't do that", text: `Renaming would go wrong: ${problem}. Nothing was changed.`, buttons: [{ label: "OK", value: "ok", kind: "primary" }] }); return false; }
+    const md = n => dirPrefix() + n + ".md";
+    if (pairs.length) {
+      const r = await api.rename(pairs.map(([a, b]) => [md(a), md(b)]));
+      if (r.status !== 200) { alert("Tell couldn't rename the chapter files: " + (r.error || "unknown problem") + "\nNothing was changed."); return false; }
+    }
+    // Index.md: only its scenes list changes. If another app saved it a moment ago, redo the change on the newer text.
+    const old = new Set(before);
+    const indexPath = book.indexPath || "Index.md";
+    let wrote = false;
+    for (let attempt = 0; attempt < 3 && !wrote; attempt++) {
+      const cur = await api.read(indexPath);
+      let text = cur.exists && parseIndex(cur.text) ? setScenes(cur.text, names, n => old.has(n)) : newIndex(book.title || book.name, names);
+      for (const n of unignoreNames) text = unignore(text, n);
+      const w = await api.write(indexPath, text, cur.exists ? cur.hash : null);
+      if (w.status === 200) wrote = true;
+      else if (w.status !== 409) break;
+    }
+    if (!wrote) {
+      if (pairs.length) await api.rename(pairs.map(([a, b]) => [md(b), md(a)]));
+      alert("Tell couldn't update " + indexPath + ", so it put everything back as it was.");
+      return false;
+    }
+    // Open chapters follow their files to the new names.
+    const moved = new Map(pairs.filter(([a]) => old.has(a) || order.includes(a)).map(([a, b]) => [dirPrefix() + a, dirPrefix() + b]));
+    for (const [a, b] of moved) {
+      const d = docs.get(a);
+      if (!d) continue;
+      docs.delete(a); d.path = b; docs.set(b, d);
+      if (current === a) { current = b; store.set("last:" + book.folder, b); }
+    }
+    store.set(numberKey(), switchTo ? "1" : "0");
+    if (record && label) {
+      const nameNow = new Map(order.map((n, i) => [n, names[i]]));
+      undoStack.push({ label, before, prevNumbered, nameNow, created });
+    }
+    await refreshBook();
+    showStatus(label ? label + " " + clock() : "");
+    return true;
+  } finally {
+    busy = false;
+  }
+}
+
+// Reload the chapter list after a change, keeping open chapters and unsaved edits.
+async function refreshBook() {
+  const list = await loadChapterList();
+  for (const p of book.chapters) if (!docs.has(p)) await loadChapter(p);
+  for (const [p, d] of docs) if (!book.chapters.includes(p) && !isDirty(d)) docs.delete(p);
+  await findOutside();
+  setNote(list);
+  fillChapterMenu();
+  if (!book.chapters.includes(current)) await openChapter(book.chapters[0]);
+  else { $("chapter").value = current; $("title").textContent = $("analysis-chapter").textContent = nameOf(current); }
+  renderTable();
+}
+
+// Files beside the chapters that aren't in the book (breakdown sheets never count).
+async function findOutside() {
+  const names = notInBook(await folderFiles(), chapterNames());
+  const out = [];
+  for (const n of names) {
+    const r = await api.read(dirPrefix() + n + ".md");
+    if (r.exists && !isSheetText(r.text)) out.push(n);
+  }
+  book.outside = out;
+}
+
+const nothingUnsaved = async (names, doing) => {
+  const dirty = names.filter(n => { const d = docs.get(dirPrefix() + n); return d && (isDirty(d) || d.conflict); });
+  if (!dirty.length) return true;
+  await showDialog({ title: `Save “${dirty[0]}” first`, text: `It has unsaved changes. Save them (⌘S) or undo them, then ${doing} again.`, buttons: [{ label: "OK", value: "ok", kind: "primary" }] });
+  return false;
+};
+
+function moveChapter(from, to) {
+  const order = chapterNames();
+  if (from === to || from < 0 || from >= order.length) return;
+  const [n] = order.splice(from, 1);
+  order.splice(Math.max(0, Math.min(to, order.length)), 0, n);
+  return applyChapters(order, { label: `Moved “${titleOf(n)}”.` });
+}
+
+async function newChapter(after) {
+  const r = await showDialog({ title: "New chapter", text: isNumbered() ? "Its number is added for you." : "This becomes the file name.",
+    input: { placeholder: "Chapter name" }, buttons: [{ label: "Create", value: "ok", kind: "primary" }] });
+  const title = r.button && r.input.replace(/[\\/:]/g, "-").replace(/\.md$/i, "").trim();
+  if (!title) return;
+  const order = chapterNames();
+  const pos = after == null ? order.length : after + 1;
+  const draft = order.slice(); draft.splice(pos, 0, title);
+  const name = isNumbered() ? numbered(draft)[pos] : title;
+  const files = await folderFiles();
+  if (files.includes(name)) { await showDialog({ title: `“${name}” already exists`, text: "Pick another name.", buttons: [{ label: "OK", value: "ok", kind: "primary" }] }); return; }
+  const w = await api.write(dirPrefix() + name + ".md", "", null);
+  if (w.status !== 200) { alert("Tell couldn't create the chapter: " + (w.error || "unknown problem")); return; }
+  order.splice(pos, 0, name);
+  if (await applyChapters(order, { label: `Added “${title}”.`, created: [name] })) {
+    if (docs.has(dirPrefix() + name)) openChapter(dirPrefix() + name);
+  }
+}
+
+function addToBook(name) {
+  return applyChapters([...chapterNames(), name], { label: `Added “${titleOf(name)}”.`, unignoreNames: [name] });
+}
+
+async function removeFromBook(name) {
+  if (!(await nothingUnsaved([name], "remove it"))) return;
+  return applyChapters(chapterNames().filter(n => n !== name), { label: `Removed “${titleOf(name)}” from the book; the file is still in the folder.` });
+}
+
+async function trashChapter(name) {
+  if (!(await nothingUnsaved([name], "move it to the Trash"))) return;
+  const files = await folderFiles(), sheet = sheetOf(name), hasSheet = files.includes(sheet);
+  const r = await showDialog({ title: `Move “${name}” to the Trash?`,
+    text: "It comes out of the book" + (isNumbered() ? ", and the chapters after it are renumbered" : "") + ". You can put it back from the Trash in Finder.",
+    check: hasSheet ? { label: `Also move its breakdown sheet, “${sheet}.md”, to the Trash`, checked: false } : null,
+    buttons: [{ label: "Move to Trash", value: "trash", kind: "danger" }] });
+  if (r.button !== "trash") return;
+  const t = await api.trash(dirPrefix() + name + ".md");
+  if (t.status !== 200) { alert("Tell couldn't move it to the Trash: " + (t.error || "unknown problem")); return; }
+  if (hasSheet && r.check) await api.trash(dirPrefix() + sheet + ".md");
+  docs.delete(dirPrefix() + name);
+  // Not undoable from Tell (Finder puts it back), so it isn't on the Undo list.
+  await applyChapters(chapterNames().filter(n => n !== name), { label: `Moved “${titleOf(name)}” to the Trash${hasSheet && r.check ? ", with its breakdown sheet" : ""}.`, record: false });
+}
+
+async function renameChapter(name) {
+  const r = await showDialog({ title: `Rename “${name}”`, text: isNumbered() ? "Its number stays as it is." : null,
+    input: { value: titleOf(name) }, buttons: [{ label: "Rename", value: "ok", kind: "primary" }] });
+  const title = r.button && r.input.replace(/[\\/:]/g, "-").replace(/\.md$/i, "").trim();
+  if (!title || title === titleOf(name)) return;
+  return applyChapters(chapterNames(), { label: `Renamed “${titleOf(name)}” to “${title}”.`, renameTo: new Map([[name, title]]) });
+}
+
+async function setNumbering(on) {
+  const order = chapterNames(), to = on ? numbered(order) : unnumbered(order);
+  const pairs = order.map((n, i) => [n, to[i]]).filter(([a, b]) => a !== b);
+  if (pairs.length) {
+    const shown = pairs.slice(0, 8).map(([a, b]) => `${esc(a)} → <b>${esc(b)}</b>`);
+    if (pairs.length > 8) shown.push(`<span class="mut">…and ${pairs.length - 8} more</span>`);
+    const r = await showDialog({ title: on ? `Number ${pairs.length} chapter files?` : `Take the numbers off ${pairs.length} chapter files?`,
+      text: "Tell renames these files and their breakdown sheets, and updates Index.md to match. Undo puts the old names back.",
+      list: shown, buttons: [{ label: `Rename ${pairs.length} Chapter${pairs.length > 1 ? "s" : ""}`, value: "ok", kind: "primary" }] });
+    if (r.button !== "ok") { renderTable(); return; }
+  }
+  await applyChapters(order, { label: on ? "Numbered the file names." : "Took the numbers off the file names.", numberedNow: on,
+    renameTo: new Map(order.map((n, i) => [n, to[i]])) });
+}
+
+async function undoChapter() {
+  const u = undoStack.pop();
+  if (!u) { showStatus("Nothing to undo in the chapter list"); return; }
+  const files = new Set(await folderFiles());
+  // Put the earlier chapters back in their earlier order, under their earlier names.
+  const order = u.before.map(n => u.nameNow.get(n) || n).filter(n => files.has(n));
+  const renameTo = new Map(u.before.map(n => [u.nameNow.get(n) || n, n]));
+  const ok = await applyChapters(order, { label: "Undid: " + u.label.replace(/\.$/, "") + ".", renameTo, numberedNow: false, record: false, switchTo: u.prevNumbered });
+  // A chapter that was just created and is still empty goes to the Trash again.
+  if (ok) for (const n of u.created) {
+    const p = dirPrefix() + n + ".md", r = await api.read(p);
+    if (r.exists && !r.text.trim()) await api.trash(p);
+  }
+  if (ok) await refreshBook();
+}
+
+// The Chapter menu (Mac app) acts on the chapter you're reading.
+function chapterCommand(what) {
+  const i = book.chapters.indexOf(current), name = nameOf(current || "");
+  if (what === "new") return newChapter(i < 0 ? null : i);
+  if (i < 0) return;
+  if (what === "up") return moveChapter(i, i - 1);
+  if (what === "down") return moveChapter(i, i + 1);
+  if (what === "rename") return renameChapter(name);
+  if (what === "remove") return removeFromBook(name);
+  if (what === "trash") return trashChapter(name);
+  if (what === "numbering") return setNumbering(!isNumbered());
+}
+
+// The table's controls: grips, ⋯ menus, New Chapter, the numbering switch, Not in the book, Undo.
+let dragging = null;
+function tableEvents() {
+  const el = $("table");
+  el.addEventListener("click", e => {
+    const more = e.target.closest("[data-more]");
+    if (more) {
+      const i = +more.dataset.more, name = chapterNames()[i], last = chapterNames().length - 1;
+      return popMenu(more, [
+        { label: "Move Up", key: "⌥⌘↑", disabled: i === 0, run: () => moveChapter(i, i - 1) },
+        { label: "Move Down", key: "⌥⌘↓", disabled: i === last, run: () => moveChapter(i, i + 1) }, "-",
+        { label: "Rename…", run: () => renameChapter(name) },
+        { label: "New Chapter After This", run: () => newChapter(i) }, "-",
+        { label: "Remove from Book", run: () => removeFromBook(name) },
+        { label: "Move to Trash…", run: () => trashChapter(name) },
+      ]);
+    }
+    if (e.target.closest("#new-chapter")) return newChapter(book.chapters.indexOf(current));
+    if (e.target.closest("#undo-chapter")) return undoChapter();
+    const add = e.target.closest("[data-add-book]");
+    if (add) return addToBook(add.dataset.addBook);
+  });
+  el.addEventListener("change", e => { if (e.target.id === "numbered") setNumbering(e.target.checked); });
+  el.addEventListener("pointerdown", e => {
+    const grip = e.target.closest("td.grip");
+    if (!grip || busy) return;
+    e.preventDefault();
+    const rows = [...el.querySelectorAll("tr[data-i]")];
+    dragging = { from: +grip.parentElement.dataset.i, to: null, rows };
+    grip.parentElement.classList.add("lift");
+    grip.setPointerCapture(e.pointerId);
+  });
+  el.addEventListener("pointermove", e => {
+    if (!dragging) return;
+    const { rows } = dragging;
+    let to = rows.length;
+    for (let k = 0; k < rows.length; k++) { const r = rows[k].getBoundingClientRect(); if (e.clientY < r.top + r.height / 2) { to = k; break; } }
+    dragging.to = to;
+    rows.forEach((r, k) => { r.classList.toggle("drop-before", k === to); r.classList.toggle("drop-after", to === rows.length && k === rows.length - 1); });
+  });
+  const end = () => {
+    if (!dragging) return;
+    const { from, to } = dragging;
+    dragging = null;
+    if (to == null || to === from || to === from + 1) return renderTable();
+    moveChapter(from, to > from ? to - 1 : to);
+  };
+  el.addEventListener("pointerup", end);
+  el.addEventListener("pointercancel", () => { dragging = null; renderTable(); });
+}
+
 // ---------- wiring ----------
+tableEvents();
 $("chapter").addEventListener("change", e => openChapter(e.target.value));
 $("prev").onclick = () => step(-1);
 $("next").onclick = () => step(1);
@@ -511,6 +780,11 @@ window.addEventListener("keydown", e => {
     e.altKey ? saveAll() : save();
   }
   if ((e.metaKey || e.ctrlKey) && e.shiftKey && e.key.toLowerCase() === "m") { e.preventDefault(); addMyWord(); }
+  // ⌥⌘↑ / ⌥⌘↓: move the chapter you're reading.
+  if (e.metaKey && e.altKey && (e.key === "ArrowUp" || e.key === "ArrowDown")) {
+    e.preventDefault();
+    chapterCommand(e.key === "ArrowUp" ? "up" : "down");
+  }
 });
 // Right-click: tell the Mac app which word or phrase was clicked, so its menu can offer "Flag … as a Word to Avoid".
 window.addEventListener("contextmenu", e => {
@@ -546,6 +820,7 @@ window.tell = { save, saveAll, openChapter, hasUnsaved: () => [...docs.values()]
   toggleAnalysis: () => toggleBox("show-analysis"),
   toggleLists: () => toggleBox("show-lists"),
   addMyWord: word => addMyWord(word),
+  undoChapter, chapterCommand, moveChapter, newChapter, addToBook, removeFromBook, trashChapter, renameChapter, setNumbering, isNumbered,
   view: () => view, ready: () => !!(view && current),
   setSpelling: on => { setSpelling(on); if (view) view.dispatch({ effects: [spellRefresh.of(null), refresh.of(null)] }); } };
 

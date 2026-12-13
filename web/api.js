@@ -1,6 +1,6 @@
 // How the page talks to whatever reads and writes the files: the Mac app when
 // it runs inside Tell.app, or the Python helper (tell.py) in a browser. Both
-// answer the same five questions, so the rest of the page doesn't care which.
+// answer the same questions, so the rest of the page doesn't care which.
 
 const native = window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.tell;
 
@@ -30,6 +30,13 @@ export const api = {
   hashes: paths => call("hashes", { paths }),
   // Resolves to {status: 200, hash} or {status: 409, hash} when the file changed on disk.
   write: (path, text, base) => call("write", { path, text, base }),
+  // Renames files in one step, all or nothing: pairs [[old, new], ...] of .md paths.
+  rename: pairs => call("rename", { pairs }),
+  // Moves a file to the Mac Trash.
+  trash: path => call("trash", { path }),
+  // Tell's own settings, kept outside any book (name: letters and dashes).
+  prefRead: name => call("prefRead", { name }),
+  prefWrite: (name, text) => call("prefWrite", { name, text }),
   // Tells the Mac app about unsaved edits (it shows a dot in the window's close button). Ignored in a browser.
   notify: (what, value) => {
     if (!native || (what === "unsaved" && value === lastUnsaved)) return;

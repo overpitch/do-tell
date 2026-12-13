@@ -10,6 +10,9 @@ Safety rules it follows:
   ("Review Patterns.md") when you edit the lists in Tell.
 - It reads .md files in the book folder and the folder above it (where the
   word lists may live), nothing else.
+- It renames chapter files and moves them to the Trash only inside the book
+  folder, when you ask in the Chapter table.
+- Tell's own settings (the word lists) live in ~/Library/Application Support/Tell.
 - A save is refused if the file on disk has changed since Tell last read it,
   so a newer version written by Typora or Obsidian is never silently replaced.
   The page then asks you what to do.
@@ -17,7 +20,7 @@ Safety rules it follows:
 The Mac app will do these same jobs itself; this helper is for using Tell in a
 browser until then (and stays useful for testing).
 """
-import argparse, hashlib, http.server, json, os, sys, threading, webbrowser
+import argparse, hashlib, http.server, json, os, re, sys, threading, time, webbrowser
 from urllib.parse import urlparse
 
 WEB = os.path.join(os.path.dirname(os.path.abspath(__file__)), "web")
@@ -27,8 +30,25 @@ def digest(data: bytes) -> str:
     return hashlib.sha1(data).hexdigest()
 
 
+PREFS = os.path.expanduser("~/Library/Application Support/Tell")
+
+
+def atomic_write(p, data, mode_from=None):
+    tmp = os.path.join(os.path.dirname(p), "." + os.path.basename(p) + ".tell-saving")
+    with open(tmp, "wb") as f:
+        f.write(data)
+        f.flush()
+        os.fsync(f.fileno())
+    try:
+        os.chmod(tmp, os.stat(mode_from or p).st_mode & 0o7777)
+    except FileNotFoundError:
+        pass
+    os.replace(tmp, p)  # all-or-nothing: the file is never left half written
+
+
 class Book:
-    def __init__(self, folder):
+    def __init__(self, folder, prefs=PREFS):
+        self.prefs = prefs
         self.folder = os.path.realpath(folder)
         self.parent = os.path.dirname(self.folder)
         self.cache = {}  # path -> (mtime_ns, size, hash)
@@ -92,19 +112,81 @@ class Book:
             current = self.hash_of(p) if os.path.exists(p) else None
             if current != base:
                 return 409, {"error": "changed on disk", "hash": current}
-            data = text.encode("utf-8")
-            tmp = os.path.join(os.path.dirname(p), "." + os.path.basename(p) + ".tell-saving")
-            with open(tmp, "wb") as f:
-                f.write(data)
-                f.flush()
-                os.fsync(f.fileno())
-            try:
-                os.chmod(tmp, os.stat(p).st_mode & 0o7777)
-            except FileNotFoundError:
-                pass
-            os.replace(tmp, p)  # all-or-nothing: the file is never left half written
+            atomic_write(p, text.encode("utf-8"))
             self.cache.pop(p, None)
             return 200, {"hash": self.hash_of(p)}
+
+    def chapter_path(self, rel):
+        """A chapter file inside the book folder (never the word lists file)."""
+        p = self.resolve(rel, for_write=True)
+        return p if p and (p.startswith(self.folder + os.sep)) else None
+
+    def rename(self, pairs):
+        """Renames files in one go: pairs [[old, new], ...]. All or nothing."""
+        if not isinstance(pairs, list) or not pairs:
+            return 400, {"error": "nothing to rename"}
+        moves = []
+        for pr in pairs:
+            if not (isinstance(pr, list) and len(pr) == 2):
+                return 400, {"error": "bad request"}
+            a, b = self.chapter_path(pr[0]), self.chapter_path(pr[1])
+            if not a or not b:
+                return 403, {"error": "Tell only renames files inside the book folder."}
+            moves.append((a, b))
+        sources = {a for a, _ in moves}
+        with self.lock:
+            for a, b in moves:
+                if not os.path.isfile(a):
+                    return 409, {"error": f"“{os.path.basename(a)}” isn't there any more"}
+                if os.path.exists(b) and b not in sources:
+                    return 409, {"error": f"“{os.path.basename(b)}” already exists"}
+            # Two steps through temporary names, so swaps like 04↔05 can't collide.
+            done = []
+            try:
+                for i, (a, _) in enumerate(moves):
+                    t = os.path.join(os.path.dirname(a), f".tell-renaming-{i}-{os.path.basename(a)}")
+                    os.rename(a, t); done.append((a, t))
+                for (a, t), (_, b) in zip(list(done), moves):
+                    os.rename(t, b); done[done.index((a, t))] = (a, b)
+            except OSError as e:
+                for a, cur in reversed(done):
+                    try: os.rename(cur, a)
+                    except OSError: pass
+                return 500, {"error": str(e)}
+            self.cache.clear()
+            return 200, {}
+
+    def trash(self, rel):
+        p = self.chapter_path(rel)
+        if not p or not os.path.isfile(p):
+            return 404, {"error": "not found"}
+        bin_ = os.path.expanduser("~/.Trash")
+        name = os.path.basename(p)
+        dest = os.path.join(bin_, name)
+        if os.path.exists(dest):
+            stem, ext = os.path.splitext(name)
+            dest = os.path.join(bin_, f"{stem} {time.strftime('%H.%M.%S')}{ext}")
+        os.rename(p, dest)
+        self.cache.pop(p, None)
+        return 200, {}
+
+    def pref_path(self, name):
+        return os.path.join(self.prefs, name + ".json") if isinstance(name, str) and re.fullmatch(r"[a-z-]{1,40}", name) else None
+
+    def pref_read(self, name):
+        p = self.pref_path(name)
+        if not p or not os.path.isfile(p):
+            return {"exists": False}
+        with open(p, encoding="utf-8") as f:
+            return {"exists": True, "text": f.read()}
+
+    def pref_write(self, name, text):
+        p = self.pref_path(name)
+        if not p or not isinstance(text, str):
+            return 400, {"error": "bad request"}
+        os.makedirs(self.prefs, exist_ok=True)
+        atomic_write(p, text.encode("utf-8"))
+        return 200, {}
 
 
 TYPES = {".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml"}
@@ -167,6 +249,14 @@ def make_handler(book, port):
             if path == "/api/write":
                 code, body = book.write(req.get("path"), req.get("text", ""), req.get("base"))
                 return self.send(code, body)
+            if path == "/api/rename":
+                return self.send(*book.rename(req.get("pairs")))
+            if path == "/api/trash":
+                return self.send(*book.trash(req.get("path")))
+            if path == "/api/prefRead":
+                return self.send(200, book.pref_read(req.get("name")))
+            if path == "/api/prefWrite":
+                return self.send(*book.pref_write(req.get("name"), req.get("text")))
             self.send(404, {"error": "not found"})
 
     return H
@@ -177,10 +267,11 @@ def main():
     ap.add_argument("folder")
     ap.add_argument("--port", type=int, default=8790)
     ap.add_argument("--no-browser", action="store_true")
+    ap.add_argument("--prefs", default=PREFS, help="where Tell keeps its settings (for testing)")
     a = ap.parse_args()
     if not os.path.isdir(a.folder):
         sys.exit("Not a folder: " + a.folder)
-    book = Book(a.folder)
+    book = Book(a.folder, a.prefs)
     srv = http.server.ThreadingHTTPServer(("127.0.0.1", a.port), make_handler(book, a.port))
     url = f"http://localhost:{a.port}/"
     print(f"Tell is open at {url} for “{book.info()['name']}”. Leave this window open; press Ctrl-C to stop.")

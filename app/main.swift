@@ -14,7 +14,10 @@ final class Book {
     let parent: URL
     private var cache: [String: (Date, Int, String)] = [:]
 
-    init(_ folder: URL) {
+    let prefs: URL   // Tell's own settings (word lists), outside any book
+
+    init(_ folder: URL, prefs: URL) {
+        self.prefs = prefs
         self.folder = folder.standardizedFileURL.resolvingSymlinksInPath()
         self.parent = self.folder.deletingLastPathComponent()
     }
@@ -85,9 +88,70 @@ final class Book {
             }
             cache[url.path] = nil
             return ["status": 200, "hash": hash(url) ?? NSNull()]
+        case "rename":
+            return rename(b["pairs"] as? [[String]] ?? [])
+        case "trash":
+            guard let url = chapterURL(b["path"]), FileManager.default.fileExists(atPath: url.path) else { return ["status": 404, "error": "not found"] }
+            do { try FileManager.default.trashItem(at: url, resultingItemURL: nil) } catch { return ["status": 500, "error": error.localizedDescription] }
+            cache[url.path] = nil
+            return ["status": 200]
+        case "prefRead":
+            guard let url = prefURL(b["name"]), let t = try? String(contentsOf: url, encoding: .utf8) else { return ["status": 200, "exists": false] }
+            return ["status": 200, "exists": true, "text": t]
+        case "prefWrite":
+            guard let url = prefURL(b["name"]), let t = b["text"] as? String else { return ["status": 400, "error": "bad request"] }
+            do {
+                try FileManager.default.createDirectory(at: prefs, withIntermediateDirectories: true)
+                try Data(t.utf8).write(to: url, options: .atomic)
+            } catch { return ["status": 500, "error": error.localizedDescription] }
+            return ["status": 200]
         default:
             return ["status": 404, "error": "unknown request"]
         }
+    }
+
+    /// A chapter file inside the book folder (never the word lists file beside it).
+    func chapterURL(_ rel: Any?) -> URL? {
+        guard let u = resolve(rel, forWrite: true), inside(u, folder), u != folder else { return nil }
+        return u
+    }
+
+    func prefURL(_ name: Any?) -> URL? {
+        guard let n = name as? String, n.range(of: "^[a-z-]{1,40}$", options: .regularExpression) != nil else { return nil }
+        return prefs.appendingPathComponent(n + ".json")
+    }
+
+    /// Renames files in one go, all or nothing. Goes through temporary names so swaps like 04↔05 can't collide.
+    func rename(_ pairs: [[String]]) -> [String: Any] {
+        let fm = FileManager.default
+        var moves: [(URL, URL)] = []
+        for p in pairs {
+            guard p.count == 2, let a = chapterURL(p[0]), let b = chapterURL(p[1]) else {
+                return ["status": 403, "error": "Tell only renames files inside the book folder."]
+            }
+            moves.append((a, b))
+        }
+        if moves.isEmpty { return ["status": 400, "error": "nothing to rename"] }
+        let sources = Set(moves.map { $0.0.path })
+        for (a, b) in moves {
+            if !fm.fileExists(atPath: a.path) { return ["status": 409, "error": "“\(a.lastPathComponent)” isn't there any more"] }
+            if fm.fileExists(atPath: b.path) && !sources.contains(b.path) { return ["status": 409, "error": "“\(b.lastPathComponent)” already exists"] }
+        }
+        var done: [(URL, URL)] = []   // (original, where it is now)
+        do {
+            for (i, (a, _)) in moves.enumerated() {
+                let t = a.deletingLastPathComponent().appendingPathComponent(".tell-renaming-\(i)-" + a.lastPathComponent)
+                try fm.moveItem(at: a, to: t); done.append((a, t))
+            }
+            for (i, (_, b)) in moves.enumerated() {
+                try fm.moveItem(at: done[i].1, to: b); done[i].1 = b
+            }
+        } catch {
+            for (a, cur) in done.reversed() { try? fm.moveItem(at: cur, to: a) }
+            return ["status": 500, "error": error.localizedDescription]
+        }
+        cache.removeAll()
+        return ["status": 200]
     }
 }
 
@@ -325,7 +389,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
     }
 
     func open(_ folder: URL) {
-        book = Book(folder)
+        // Automated checks keep Tell's settings in a scratch folder, apart from the real ones.
+        let prefs = testing ? FileManager.default.temporaryDirectory.appendingPathComponent("tell-test-prefs-\(ProcessInfo.processInfo.processIdentifier)")
+            : FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("Tell")
+        book = Book(folder, prefs: prefs)
         if !testing { UserDefaults.standard.set(book!.folder.path, forKey: lastFolderKey) }
         window.title = folder.lastPathComponent
         window.representedURL = folder
@@ -343,6 +410,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
         if name == "testRightClick", testing { return testRightClick(body, replyHandler) }
         if name == "notify" {
             if body["what"] as? String == "contextWord" { web.contextWord = body["value"] as? String ?? "" }
+            if body["what"] as? String == "numbered" { numbered = body["value"] as? Bool ?? false }
             if body["what"] as? String == "unsaved" {
                 hasUnsaved = body["value"] as? Bool ?? false
                 window.isDocumentEdited = hasUnsaved
@@ -406,16 +474,26 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
     @objc func toggleAnalysis(_ s: Any?) { js("tell.toggleAnalysis()") }
     @objc func toggleLists(_ s: Any?) { js("tell.toggleLists()") }
     @objc func addMyWord(_ s: Any?) { js("tell.addMyWord()") }
+    @objc func undoChapter(_ s: Any?) { js("tell.undoChapter()") }
+    @objc func newChapter(_ s: Any?) { js("tell.chapterCommand('new')") }
+    @objc func moveUp(_ s: Any?) { js("tell.chapterCommand('up')") }
+    @objc func moveDown(_ s: Any?) { js("tell.chapterCommand('down')") }
+    @objc func renameChapter(_ s: Any?) { js("tell.chapterCommand('rename')") }
+    @objc func removeChapter(_ s: Any?) { js("tell.chapterCommand('remove')") }
+    @objc func trashChapter(_ s: Any?) { js("tell.chapterCommand('trash')") }
+    @objc func toggleNumbering(_ s: Any?) { js("tell.chapterCommand('numbering')") }
     @objc func toggleSpelling(_ s: Any?) {
         spellingOn.toggle()
         js("tell.setSpelling(\(spellingOn))")
     }
+    var numbered = false   // the book's "Number the file names" switch, as the page last reported it
     var spellingOn: Bool {
         get { UserDefaults.standard.object(forKey: "spellingOn") as? Bool ?? true }
         set { UserDefaults.standard.set(newValue, forKey: "spellingOn") }
     }
     func validateMenuItem(_ item: NSMenuItem) -> Bool {
         if item.action == #selector(toggleSpelling(_:)) { item.state = spellingOn ? .on : .off }
+        if item.action == #selector(toggleNumbering(_:)) { item.state = numbered ? .on : .off }
         return true
     }
     @objc func reloadPage(_ s: Any?) { confirmUnsaved { [weak self] ok in if ok { self?.web.reload() } } }
@@ -503,7 +581,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
         spellItem.submenu = spelling
         _ = menu("Edit", [
             item("Undo", #selector(undoEdit(_:)), "z", target: self),
-            item("Redo", #selector(redoEdit(_:)), "z", [.command, .shift], target: self), sep(),
+            item("Redo", #selector(redoEdit(_:)), "z", [.command, .shift], target: self),
+            item("Undo Chapter Change", #selector(undoChapter(_:)), target: self), sep(),
             item("Cut", #selector(NSText.cut(_:)), "x"),
             item("Copy", #selector(NSText.copy(_:)), "c"),
             item("Paste", #selector(NSText.paste(_:)), "v"),
@@ -522,6 +601,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
             item("Chapter Table", #selector(toggleTable(_:)), "t", [.command, .option], target: self), sep(),
             item("Reload from Disk", #selector(reloadPage(_:)), "r", target: self),
             item("Enter Full Screen", #selector(NSWindow.toggleFullScreen(_:)), "f", [.command, .control]),
+        ])
+        let up = String(Character(UnicodeScalar(NSUpArrowFunctionKey)!)), down = String(Character(UnicodeScalar(NSDownArrowFunctionKey)!))
+        _ = menu("Chapter", [
+            item("New Chapter…", #selector(newChapter(_:)), "n", [.command, .shift], target: self), sep(),
+            item("Move Chapter Up", #selector(moveUp(_:)), up, [.command, .option], target: self),
+            item("Move Chapter Down", #selector(moveDown(_:)), down, [.command, .option], target: self), sep(),
+            item("Rename Chapter…", #selector(renameChapter(_:)), target: self),
+            item("Remove from Book", #selector(removeChapter(_:)), target: self),
+            item("Move to Trash…", #selector(trashChapter(_:)), target: self), sep(),
+            item("Number the File Names", #selector(toggleNumbering(_:)), target: self),
         ])
         let win = menu("Window", [
             item("Minimize", #selector(NSWindow.performMiniaturize(_:)), "m"),

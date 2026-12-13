@@ -1,0 +1,32 @@
+// Run like app-selftest.js, on a copy only. Moves, renames, adds and removes chapters in the Mac app,
+// and checks the files and Index.md after each step.
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+for (let i = 0; i < 50 && !(window.tell && tell.ready()); i++) await sleep(100);
+const native = window.webkit.messageHandlers.tell;
+const call = (name, body) => native.postMessage({ name, body });
+const files = async () => (await call("list", { path: "" })).files.sort();
+const click = async label => { for (let i = 0; i < 40; i++) { const b = [...document.querySelectorAll(".dlg button")].find(x => x.textContent.startsWith(label)); if (b) { b.click(); return; } await sleep(50); } throw new Error("no button " + label); };
+const out = [];
+const ok = (what, cond) => out.push((cond ? "ok   " : "FAIL ") + what);
+await tell.moveChapter(3, 4);
+let f = await files();
+ok("move renumbers 04 Deal → 05 Deal with its sheet", f.includes("05 Deal") && f.includes("05 Deal - cbs") && f.includes("04 Briefing-2 - cbs"));
+ok("Index.md follows", (await call("read", { path: "Index.md" })).text.includes("    - 04 Briefing-2\n    - 05 Deal\n"));
+await tell.undoChapter();
+f = await files();
+ok("undo puts names back", f.includes("04 Deal") && f.includes("05 Briefing-2 - cbs"));
+const p = tell.newChapter(1); await sleep(200);
+document.querySelector(".dlg-input").value = "Interlude"; await click("Create"); await p;
+f = await files();
+ok("new chapter after 02 is 03 Interlude, later ones shift", f.includes("03 Interlude") && f.includes("11 Wake") && f.includes("11 Wake - cbs"));
+await tell.undoChapter();
+f = await files();
+ok("undo removes the empty new chapter", !f.some(n => /Interlude/.test(n)) && f.includes("10 Wake"));
+await tell.addToBook("Satellite Imagery and Sensor Drift");
+ok("add to book takes it off ignoredFiles", (await call("read", { path: "Index.md" })).text.includes("ignoredFiles: []") && tell.chapters().at(-1) === "11 Satellite Imagery and Sensor Drift");
+await tell.removeFromBook("11 Satellite Imagery and Sensor Drift");
+ok("remove from book keeps the file", (await files()).includes("11 Satellite Imagery and Sensor Drift") && tell.book.outside.length === 1);
+const t = tell.trashChapter("11 Satellite Imagery and Sensor Drift"); await sleep(200); await click("Move to Trash"); await t;
+ok("move to trash", !(await files()).some(n => /Satellite/.test(n)));
+ok("refuses paths outside the book", (await call("rename", { pairs: [["../x.md", "y.md"]] })).status === 403);
+return out.join("\n");
