@@ -113,9 +113,8 @@ main>.panel{max-width:110rem}
 /* Chapter table: managing chapters */
 .panel .tools{display:flex;align-items:center;flex-wrap:wrap;gap:1.2rem;padding:.6rem 0 .2rem}
 .panel .tools label{margin:0}
-.panel button,.dlg button{font:14px -apple-system,Helvetica,Arial,sans-serif;border:1px solid #c9c6bf;background:#fff;color:var(--fg);border-radius:6px;padding:.2rem .75rem;box-shadow:0 1px 1px rgba(0,0,0,.06);cursor:pointer}
-.panel button.close{box-shadow:none}
-.panel button.link{border:0;background:none;box-shadow:none;color:#0a63d9;padding:0}
+.panel .tools button,.outside button,.modal button{font:14px -apple-system,Helvetica,Arial,sans-serif;border:1px solid #c9c6bf;background:#fff;color:var(--fg);border-radius:6px;padding:.2rem .75rem;box-shadow:0 1px 1px rgba(0,0,0,.06);cursor:pointer}
+.panel button.link,.panel .tools button.link{font:inherit;border:0;background:none;box-shadow:none;color:#0a63d9;padding:0;cursor:pointer}
 .switch{display:inline-flex !important;align-items:center;gap:.5rem;cursor:pointer}
 .switch input{position:absolute;opacity:0;pointer-events:none}
 .switch i{width:34px;height:20px;border-radius:10px;background:#d1d1d6;position:relative;display:inline-block;transition:background .15s}
@@ -140,24 +139,40 @@ tr.drop-after td{box-shadow:inset 0 -3px 0 #0a63d9}
 .pop hr{border:0;border-top:1px solid #e6e3dc;margin:4px 6px}
 .pop .k{float:right;color:#9a978f;margin-left:1.5rem}
 .pop div:hover:not(.off) .k{color:#dce8ff}
-.dlg-wrap{position:fixed;inset:0;z-index:40;background:rgba(0,0,0,.22);display:grid;place-items:start center}
-.dlg{margin-top:12vh;width:430px;background:#f4f3f0;border-radius:12px;box-shadow:0 20px 60px rgba(0,0,0,.35);padding:22px 22px 16px;font:13px/1.45 -apple-system,Helvetica,Arial,sans-serif;text-align:center;color:#1d1d1f}
-.dlg h4{font:700 14px -apple-system,Helvetica,Arial,sans-serif;margin:0 0 6px}
-.dlg p{margin:0 0 10px;color:#3a3a3c}
-.dlg ul{list-style:none;margin:0 0 12px;padding:6px 10px;background:#fff;border:1px solid #e0ded8;border-radius:8px;text-align:left;max-height:40vh;overflow:auto}
-.dlg li{padding:1px 0;white-space:nowrap}
-.dlg li b{font-weight:500;color:#1d7a35}
-.dlg .mut{color:#8a877f}
-.dlg-input{width:100%;box-sizing:border-box;font:14px -apple-system,Helvetica,Arial,sans-serif;padding:.35rem .5rem;border:1px solid #c9c6bf;border-radius:6px;margin:0 0 12px}
-.dlg-check{display:flex;gap:.5rem;text-align:left;align-items:flex-start;background:#fff;border:1px solid #e0ded8;border-radius:8px;padding:.5rem .6rem;margin:6px 0 14px;cursor:pointer}
-.dlg-btns{display:flex;gap:8px}
-.dlg-btns button{flex:1;padding:.35rem}
-.dlg button.primary{background:#0a63d9;border-color:#0a63d9;color:#fff}
-.dlg button.danger{background:#d93025;border-color:#d93025;color:#fff}
+.modal-wrap{position:fixed;inset:0;z-index:40;background:rgba(0,0,0,.22);display:grid;place-items:start center}
+.modal{margin-top:12vh;width:430px;background:#f4f3f0;border-radius:12px;box-shadow:0 20px 60px rgba(0,0,0,.35);padding:22px 22px 16px;font:13px/1.45 -apple-system,Helvetica,Arial,sans-serif;text-align:center;color:#1d1d1f}
+.modal h4{font:700 14px -apple-system,Helvetica,Arial,sans-serif;margin:0 0 6px}
+.modal p{margin:0 0 10px;color:#3a3a3c}
+.modal ul{list-style:none;margin:0 0 12px;padding:6px 10px;background:#fff;border:1px solid #e0ded8;border-radius:8px;text-align:left;max-height:40vh;overflow:auto}
+.modal li{padding:1px 0;white-space:nowrap}
+.modal li b{font-weight:500;color:#1d7a35}
+.modal .mut{color:#8a877f}
+.modal-input{width:100%;box-sizing:border-box;font:14px -apple-system,Helvetica,Arial,sans-serif;padding:.35rem .5rem;border:1px solid #c9c6bf;border-radius:6px;margin:0 0 12px}
+.modal-check{display:flex;gap:.5rem;text-align:left;align-items:flex-start;background:#fff;border:1px solid #e0ded8;border-radius:8px;padding:.5rem .6rem;margin:6px 0 14px;cursor:pointer}
+.modal-btns{display:flex;gap:8px}
+.modal-btns button{flex:1;padding:.35rem}
+.modal button.primary{background:#0a63d9;border-color:#0a63d9;color:#fff}
+.modal button.danger{background:#d93025;border-color:#d93025;color:#fff}
 @media (prefers-color-scheme:dark){
-  .panel button,.pop{background:#2c2c2e;border-color:#48484a;color:var(--fg)}
+  .panel .tools button,.outside button,.pop{background:#2c2c2e;border-color:#48484a;color:var(--fg)}
   .panel button.link,td.more button{background:none}
   td.more button:hover{background:#3a3a3c}
   tr.lift td{background:#2c2c2e}
   .pop hr{border-top-color:#48484a}
 }
+/* Word lists panel: list controls, color picker, the "-ly" switch */
+.lists .group{position:relative}
+.lists .group h3{display:flex;align-items:center;gap:.3rem}
+.lists .group h3 small{color:var(--mut);font-weight:normal}
+.lists .group h3 .act{margin-left:auto;display:flex;gap:.8rem;font-weight:normal}
+.lists .group h3 .act button{font-size:12px;color:var(--mut)}
+.lists .group h3 .act button:hover:not([disabled]){color:#0a63d9}
+.lists .group h3 .act button[disabled]{opacity:.3;cursor:default}
+.swatch.big{width:1.1em;height:1.1em;cursor:pointer;margin-right:.3em}
+.lists .lysw{margin:.6rem 0 .35rem;font-size:13px}
+.except .tag{font-size:12px}
+.tags button.link{font-size:13px}
+.colors{position:absolute;display:flex;gap:6px;background:#fff;border:1px solid #d8d5ce;border-radius:8px;padding:8px;box-shadow:0 8px 24px rgba(0,0,0,.16);z-index:9}
+.colors span{width:20px;height:20px;border-radius:5px;border:1px solid rgba(0,0,0,.12);cursor:pointer}
+.colors span.on{outline:2px solid #0a63d9;outline-offset:1px}
+@media (prefers-color-scheme:dark){.colors{background:#2c2c2e;border-color:#48484a}}

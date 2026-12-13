@@ -37,6 +37,8 @@ export const api = {
   // Tell's own settings, kept outside any book (name: letters and dashes).
   prefRead: name => call("prefRead", { name }),
   prefWrite: (name, text) => call("prefWrite", { name, text }),
+  // Mac app only: asks where to save a copy of some text (Export…).
+  exportText: (name, text) => call("exportText", { name, text }),
   // Tells the Mac app about unsaved edits (it shows a dot in the window's close button). Ignored in a browser.
   notify: (what, value) => {
     if (!native || (what === "unsaved" && value === lastUnsaved)) return;

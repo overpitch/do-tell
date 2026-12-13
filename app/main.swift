@@ -35,8 +35,8 @@ final class Book {
     func resolve(_ rel: Any?, forWrite: Bool = false) -> URL? {
         guard let rel = rel as? String, rel.hasSuffix(".md"), !rel.contains("\0") else { return nil }
         let url = folder.appendingPathComponent(rel).standardizedFileURL.resolvingSymlinksInPath()
-        // Saving: chapter files in the book folder, plus the word lists file (which may sit beside the book).
-        let root = (!forWrite || url.lastPathComponent == "Review Patterns.md") ? parent : folder
+        // Reading: the book folder and the folder above it (where an old word lists file may be). Saving: the book folder only.
+        let root = forWrite ? folder : parent
         return inside(url, root) ? url : nil
     }
 
@@ -72,7 +72,7 @@ final class Book {
             return ["status": 200, "hashes": out]
         case "write":
             guard let url = resolve(b["path"], forWrite: true) else {
-                return ["status": 403, "error": "Tell only saves chapter files in the book folder and the word lists file."]
+                return ["status": 403, "error": "Tell only saves chapter files in the book folder."]
             }
             let base = b["base"] as? String
             let current = FileManager.default.fileExists(atPath: url.path) ? hash(url) : nil
@@ -416,6 +416,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
                 window.isDocumentEdited = hasUnsaved
             }
             return replyHandler(["status": 200], nil)
+        }
+        if name == "exportText" {
+            // Export…: the person picks where the copy goes. Tell never writes it anywhere else.
+            let panel = NSSavePanel()
+            panel.nameFieldStringValue = body["name"] as? String ?? "Export.md"
+            panel.allowedContentTypes = [.init(filenameExtension: "md") ?? .plainText]
+            panel.beginSheetModal(for: window) { r in
+                guard r == .OK, let url = panel.url else { return replyHandler(["status": 204], nil) }
+                do { try Data((body["text"] as? String ?? "").utf8).write(to: url, options: .atomic); replyHandler(["status": 200], nil) }
+                catch { replyHandler(["status": 500, "error": error.localizedDescription], nil) }
+            }
+            return
         }
         if name == "spellingOn" { return replyHandler(["status": 200, "on": spellingOn], nil) }
         if name == "spell" { return replyHandler(spell.check(body), nil) }

@@ -1,37 +1,92 @@
-// The Word lists panel: every group in Review Patterns.md as a row of tags.
-// Click a tag to change it, × to delete it, type in the box to add.
-// Each change is saved straight to the file and the colors update at once.
+// The Word lists panel: Tell's own lists, shared by all your books, as rows of tags.
+// Click a tag to change it, × to delete it, type in the box to add. Lists can be
+// added, renamed, recolored, moved and deleted here too. Every change is saved at once.
 
-import { readLists, addWord, removeWord, renameWord, MY_WORDS } from "./wordlists.js";
+import * as L from "./lists.js";
+import { showDialog } from "./dialog.js";
 
-let ctx = null; // {el, text(), path(), edit(op)}
+let ctx = null; // {el, groups(), edit(op, opts), exportLists()}
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const SHOW = 40; // tags shown before "…and N more"
+const opened = new Set(); // lists whose every tag is shown
 
 export function initLists(c) {
   ctx = c;
   const el = ctx.el;
-  el.addEventListener("click", e => {
-    const del = e.target.closest("[data-del]");
-    if (del) { const t = del.closest("[data-g]"); return ctx.edit(x => removeWord(x, t.dataset.g, t.dataset.w)); }
-    const tag = e.target.closest(".tag[data-w]");
-    if (tag && !tag.querySelector("input")) return startEdit(tag);
+  el.addEventListener("click", async e => {
+    const t = e.target;
+    const gEl = t.closest("[data-list]"), g = gEl && gEl.dataset.list;
+    if (t.closest("#new-list")) {
+      const r = await showDialog({ title: "New list", text: "Pick a name; you can add words once it's made.", input: { placeholder: "List name" }, buttons: [{ label: "Create", value: "ok", kind: "primary" }] });
+      if (r.button && r.input) ctx.edit(x => L.newList(x, r.input));
+      return;
+    }
+    if (t.closest("#export-lists")) return ctx.exportLists();
+    const del = t.closest("[data-del]");
+    if (del) { const tag = del.closest(".tag"); return ctx.edit(x => (tag.dataset.ex ? L.removeExcept(x, g, tag.dataset.w) : L.removeWord(x, g, tag.dataset.w))); }
+    if (t.closest("[data-more-tags]")) { opened.add(g + (t.closest(".except") ? ":ex" : "")); return render(); }
+    const act = t.closest("[data-act]");
+    if (act) {
+      const a = act.dataset.act;
+      if (a === "up" || a === "down") return ctx.edit(x => L.moveList(x, g, a === "up" ? -1 : 1));
+      if (a === "rename") {
+        const r = await showDialog({ title: `Rename “${g}”`, input: { value: g }, buttons: [{ label: "Rename", value: "ok", kind: "primary" }] });
+        if (r.button && r.input) ctx.edit(x => L.renameList(x, g, r.input));
+        return;
+      }
+      if (a === "delete") {
+        const n = ctx.groups().find(x => x.name === g).words.length;
+        const r = await showDialog({ title: `Delete the list “${g}”?`,
+          text: (n ? `Its ${n} ${n === 1 ? "word goes" : "words go"} with it, and this can't be undone.` : "It has no words yet.") + " Export… first if you want to keep a copy.",
+          buttons: [{ label: "Delete List", value: "del", kind: "danger" }] });
+        if (r.button === "del") ctx.edit(x => L.deleteList(x, g));
+        return;
+      }
+    }
+    const sw = t.closest(".swatch.big");
+    if (sw) return colors(sw, g);
+    const tag = t.closest(".tag[data-w]");
+    if (tag && !tag.querySelector("input") && !tag.dataset.ex) return startEdit(tag, g);
+  });
+  el.addEventListener("change", e => {
+    const ly = e.target.closest("input[data-ly]");
+    if (ly) ctx.edit(x => L.setLy(x, ly.dataset.ly, ly.checked));
   });
   el.addEventListener("keydown", e => {
-    const add = e.target.closest("input[data-add]");
-    if (add && e.key === "Enter") {
-      e.preventDefault();
-      // Several at once is fine: "glanc*, peer*" adds two.
-      const words = add.value.split(",").map(w => w.trim()).filter(Boolean);
-      const g = add.dataset.add;
-      add.value = "";
-      ctx.edit(x => words.reduce((acc, w) => { const r = addWord(acc.text, g, w); return { text: r.text, changed: acc.changed || r.changed, note: r.note || acc.note }; },
-        { text: x, changed: false }));
-    }
+    const add = e.target.closest("input[data-add], input[data-add-ex]");
+    if (!add || e.key !== "Enter") return;
+    e.preventDefault();
+    // Several at once is fine: "glanc*, peer*" adds two.
+    const words = add.value.split(",").map(w => w.trim()).filter(Boolean);
+    const g = add.dataset.add || add.dataset.addEx, fn = add.dataset.add ? L.addWord : L.addExcept;
+    add.value = "";
+    ctx.edit(x => words.reduce((acc, w) => { const r = fn(acc.groups, g, w); return { groups: r.groups, changed: acc.changed || r.changed, note: r.note || acc.note }; },
+      { groups: x, changed: false }), { focus: (add.dataset.add ? "add:" : "ex:") + g });
   });
 }
 
-function startEdit(tag) {
-  const g = tag.dataset.g, old = tag.dataset.w;
+function colors(sw, g) {
+  document.querySelectorAll(".colors").forEach(c => c.remove());
+  const cur = ctx.groups().find(x => x.name === g).color.toLowerCase();
+  const box = document.createElement("div");
+  box.className = "colors";
+  box.innerHTML = L.SWATCHES.map(c => `<span data-c="${c}" class="${c === cur ? "on" : ""}" style="background:${c}" title="${c}"></span>`).join("");
+  const group = sw.closest(".group");
+  group.appendChild(box);
+  box.style.top = sw.getBoundingClientRect().bottom - group.getBoundingClientRect().top + 6 + "px";
+  box.style.left = sw.getBoundingClientRect().left - group.getBoundingClientRect().left - 4 + "px";
+  const close = ev => { if (!box.contains(ev.target)) { box.remove(); document.removeEventListener("pointerdown", close, true); } };
+  setTimeout(() => document.addEventListener("pointerdown", close, true));
+  box.addEventListener("click", ev => {
+    const c = ev.target.closest("[data-c]");
+    if (!c) return;
+    box.remove(); document.removeEventListener("pointerdown", close, true);
+    ctx.edit(x => L.setColor(x, g, c.dataset.c));
+  });
+}
+
+function startEdit(tag, g) {
+  const old = tag.dataset.w;
   tag.innerHTML = `<input value="${esc(old)}" size="${Math.max(4, old.length + 1)}">`;
   const input = tag.querySelector("input");
   input.focus(); input.select();
@@ -39,7 +94,7 @@ function startEdit(tag) {
   const finish = save => {
     if (done) return; done = true;
     const v = input.value.trim();
-    if (save && v !== old) ctx.edit(x => renameWord(x, g, old, v));
+    if (save && v !== old) ctx.edit(x => L.renameWord(x, g, old, v));
     else render();
   };
   input.addEventListener("keydown", e => {
@@ -49,24 +104,39 @@ function startEdit(tag) {
   input.addEventListener("blur", () => finish(true));
 }
 
-export function render() {
+function tags(words, key, ex) {
+  const all = opened.has(key) || words.length <= SHOW + 5;
+  const shown = all ? words : words.slice(0, SHOW);
+  return shown.map(w => `<span class="tag" data-w="${esc(w)}"${ex ? ' data-ex="1"' : ' title="Click to change"'}>${esc(w)}<button data-del title="Remove">×</button></span>`).join("") +
+    (all ? "" : `<button class="link" data-more-tags>…and ${words.length - SHOW} more</button>`);
+}
+
+export function render(focus) {
   if (!ctx || ctx.el.hidden) return;
-  const text = ctx.text();
-  const groups = text == null ? [] : readLists(text);
-  if (!groups.some(g => g.name === MY_WORDS)) groups.push({ name: MY_WORDS, color: "#b8ecf2", words: [], regex: [], isNew: true });
-  const path = ctx.path() || "Review Patterns.md";
-  const where = path.startsWith("../") ? " (in the folder above the book)" : path.includes("/") ? ` (in ${esc(path.split("/").slice(0, -1).join("/"))})` : " (in the book folder)";
-  let h = `<p class="hint">These are the lists in <b>Review Patterns.md</b>${where}. Pattern Review uses the same file. ` +
-    `Click a word to change it, × to remove it, or type in a box and press Return to add (a * at the end matches any ending, so hesitat* finds hesitate and hesitated). ` +
-    `To flag a word from the text, right-click it or press ⇧⌘M; it goes into “${MY_WORDS}”.</p><div class="groups">`;
-  for (const g of groups) {
-    h += `<div class="group"><h3><span class="swatch" style="background:${esc(g.color)}"></span>${esc(g.name)} <small>${g.words.length} ${g.words.length === 1 ? "entry" : "entries"}</small></h3><div class="tags">`;
-    h += g.words.map(w => `<span class="tag" data-g="${esc(g.name)}" data-w="${esc(w)}" title="Click to change">${esc(w)}<button data-del title="Remove">×</button></span>`).join("");
-    h += `<input data-add="${esc(g.name)}" placeholder="add a word…" size="14"></div>`;
-    if (g.regex.length) h += `<p class="hint">Also ${g.regex.length} advanced pattern${g.regex.length > 1 ? "s" : ""} (“regex:” lines), which you can change in the file itself.</p>`;
-    if (g.name === MY_WORDS) h += `<p class="hint">Your own words to catch and cut. Tell highlights them in every chapter. This is separate from the spelling dictionary.</p>`;
-    if (g.isNew) h += `<p class="hint">This list doesn't exist yet. Adding a word creates it at the end of the file.</p>`;
+  const groups = ctx.groups().slice();
+  if (!groups.some(g => g.name === L.MY_WORDS)) groups.push({ name: L.MY_WORDS, color: "#b8ecf2", words: [], ly: null, advanced: [], isNew: true });
+  let h = `<div class="tools"><button id="new-list">＋ New List</button><button id="export-lists" title="Save a copy of these lists as a Review Patterns.md file">Export…</button>` +
+    `<span class="hint">Click a word to change it, × to remove it, or type in a box and press Return. A * at the end matches any ending, so hesitat* finds hesitate and hesitated. ` +
+    `Right-click a word in the text (or press ⇧⌘M) to put it in “${L.MY_WORDS}”.</span></div><div class="groups">`;
+  groups.forEach((g, i) => {
+    const count = g.words.length + (g.ly ? " + every “-ly” word" : "");
+    h += `<div class="group" data-list="${esc(g.name)}"><h3><span class="swatch big" title="Change this list's color" style="background:${esc(g.color)}"></span>${esc(g.name)} <small>${count}</small>` +
+      (g.isNew ? "" : `<span class="act"><button class="link" data-act="up" title="Move this list up"${i === 0 ? " disabled" : ""}>↑</button><button class="link" data-act="down" title="Move this list down"${i === groups.length - 1 || groups[i + 1].isNew ? " disabled" : ""}>↓</button>` +
+      `<button class="link" data-act="rename">Rename</button><button class="link" data-act="delete">Delete</button></span>`) + `</h3>`;
+    h += `<div class="tags">${tags(g.words, g.name, false)}<input data-add="${esc(g.name)}" placeholder="add a word…" size="14"></div>`;
+    if (g.ly || g.name === "Adverbs") {
+      h += `<label class="switch lysw"><input type="checkbox" data-ly="${esc(g.name)}"${g.ly ? " checked" : ""}><i></i> Also every word ending in “-ly”${g.ly ? ", except these:" : ""}</label>`;
+      if (g.ly) h += `<div class="tags except">${tags(g.ly.except, g.name + ":ex", true)}<input data-add-ex="${esc(g.name)}" placeholder="add an exception…" size="16"></div>`;
+    }
+    if (g.advanced.length) h += `<p class="hint">Also ${g.advanced.length} advanced pattern${g.advanced.length > 1 ? "s" : ""}, kept as ${g.advanced.length > 1 ? "they were" : "it was"}. Export… shows ${g.advanced.length > 1 ? "them" : "it"} as “regex:” lines.</p>`;
+    if (g.name === L.MY_WORDS) h += `<p class="hint">Your own words to catch and cut. Separate from the spelling dictionary.</p>`;
+    if (g.isNew) h += `<p class="hint">Adding a word creates this list.</p>`;
     h += `</div>`;
-  }
+  });
   ctx.el.querySelector(".panel-body").innerHTML = h + `</div>`;
+  if (focus) {
+    const i = focus.indexOf(":"), kind = focus.slice(0, i), g = focus.slice(i + 1);
+    const inp = [...ctx.el.querySelectorAll(kind === "add" ? "input[data-add]" : "input[data-add-ex]")].find(x => (x.dataset.add || x.dataset.addEx) === g);
+    if (inp) inp.focus();
+  }
 }

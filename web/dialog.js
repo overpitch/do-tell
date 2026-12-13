@@ -8,16 +8,16 @@ const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;",
 export function showDialog(o) {
   return new Promise(resolve => {
     const wrap = document.createElement("div");
-    wrap.className = "dlg-wrap";
+    wrap.className = "modal-wrap";
     const buttons = o.buttons || [{ label: "OK", value: "ok", kind: "primary" }];
-    wrap.innerHTML = `<div class="dlg" role="dialog" aria-modal="true" aria-label="${esc(o.title)}">
+    wrap.innerHTML = `<div class="modal" role="dialog" aria-modal="true" aria-label="${esc(o.title)}">
       <h4>${esc(o.title)}</h4>${o.text ? `<p>${esc(o.text)}</p>` : ""}
       ${o.list ? `<ul>${o.list.map(l => `<li>${l}</li>`).join("")}</ul>` : ""}
-      ${o.input ? `<input class="dlg-input" value="${esc(o.input.value || "")}" placeholder="${esc(o.input.placeholder || "")}">` : ""}
-      ${o.check ? `<label class="dlg-check"><input type="checkbox"${o.check.checked ? " checked" : ""}> <span>${esc(o.check.label)}</span></label>` : ""}
-      <div class="dlg-btns"><button data-v="">Cancel</button>${buttons.map((b, i) => `<button data-i="${i}" class="${b.kind || ""}">${esc(b.label)}</button>`).join("")}</div></div>`;
+      ${o.input ? `<input class="modal-input" value="${esc(o.input.value || "")}" placeholder="${esc(o.input.placeholder || "")}">` : ""}
+      ${o.check ? `<label class="modal-check"><input type="checkbox"${o.check.checked ? " checked" : ""}> <span>${esc(o.check.label)}</span></label>` : ""}
+      <div class="modal-btns"><button data-v="">Cancel</button>${buttons.map((b, i) => `<button data-i="${i}" class="${b.kind || ""}">${esc(b.label)}</button>`).join("")}</div></div>`;
     document.body.appendChild(wrap);
-    const input = wrap.querySelector(".dlg-input"), check = wrap.querySelector(".dlg-check input");
+    const input = wrap.querySelector(".modal-input"), check = wrap.querySelector(".modal-check input");
     const done = b => {
       wrap.remove();
       document.removeEventListener("keydown", key, true);
@@ -30,11 +30,11 @@ export function showDialog(o) {
     };
     document.addEventListener("keydown", key, true);
     wrap.addEventListener("click", e => {
-      const btn = e.target.closest(".dlg-btns button");
+      const btn = e.target.closest(".modal-btns button");
       if (btn) done(btn.dataset.i == null ? null : buttons[+btn.dataset.i]);
       else if (e.target === wrap) done(null);
     });
-    (input || wrap.querySelector(".dlg-btns ." + (main.kind || "x")) || wrap.querySelector(".dlg-btns button:last-child")).focus();
+    (input || wrap.querySelector(".modal-btns ." + (main.kind || "x")) || wrap.querySelector(".modal-btns button:last-child")).focus();
     if (input) input.select();
   });
 }

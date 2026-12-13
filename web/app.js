@@ -10,16 +10,18 @@ import { setSpelling, spellRefresh } from "./spelling.js";
 import { sentences, rhythm, wordList } from "./analytics.js";
 import { initPanel, runAnalysis, setPanelOpen, resetFocus } from "./panel.js";
 import { initLists, render as renderLists } from "./listspanel.js";
-import { addWord, MY_WORDS } from "./wordlists.js";
+import * as L from "./lists.js";
 import { numbered, unnumbered, looksNumbered, titleOf, setScenes, unignore, newIndex, renamesFor, notInBook, sheetOf, isSheetText } from "./chapters.js";
 import { showDialog, popMenu } from "./dialog.js";
 
 const $ = id => document.getElementById(id);
 const POLL_MS = 1500;
+// Where an old "Review Patterns.md" may be, to copy the word lists from once (it is only read, never changed).
 const PATTERN_PLACES = ["Review Patterns.md", "QA/Review Patterns.md", "../Review Patterns.md", "../QA/Review Patterns.md"];
+const LISTS = "word-lists";
 
 const book = { name: "", title: "", folder: "", chapters: [], indexPath: null, indexHash: null,
-  patternsPath: null, patternsHash: null, fileList: "" };
+  lists: [], listsFrom: null, fileList: "" };
 const docs = new Map(); // chapter path -> chapter record
 let groups = [];
 let current = null;
@@ -82,20 +84,28 @@ async function loadChapterList() {
   return list;
 }
 
+// Tell's own word lists. The first time, they're copied from this book's Review Patterns.md
+// (or Tell's starter set if there is none); after that Tell keeps them itself.
 async function loadPatterns() {
-  for (const p of PATTERN_PLACES) {
-    const r = await api.read(p);
-    if (r.exists) {
-      book.patternsPath = p; book.patternsHash = r.hash; book.patternsText = r.text;
-      const parsed = parsePatterns(r.text);
-      groups = parsed.groups;
-      setGroups(groups);
-      return parsed.problems;
+  const r = await api.prefRead(LISTS);
+  let lists = r.exists ? L.parseStore(r.text) : null;
+  if (!lists) {
+    book.listsFrom = "starter";
+    for (const p of PATTERN_PLACES) {
+      const f = await api.read(p);
+      if (f.exists && L.fromMarkdown(f.text).length) { lists = L.fromMarkdown(f.text); book.listsFrom = p; break; }
     }
+    if (!lists) lists = L.STARTER;
+    await api.prefWrite(LISTS, L.toStore(lists));
   }
-  book.patternsPath = null; book.patternsHash = null; book.patternsText = null;
-  groups = []; setGroups(groups);
-  return [];
+  return useLists(lists);
+}
+function useLists(lists) {
+  book.lists = lists;
+  const parsed = parsePatterns(L.toMarkdown(lists));
+  groups = parsed.groups;
+  setGroups(groups);
+  return parsed.problems;
 }
 
 async function loadChapter(path) {
@@ -123,7 +133,7 @@ async function start() {
   renderTable();
   if (api.native) setSpelling((await api.spellingOn()).on !== false);
   view = makeView($("editor"));
-  initLists({ el: $("lists"), text: () => book.patternsText, path: () => book.patternsPath, edit: editLists });
+  initLists({ el: $("lists"), groups: () => book.lists, edit: editLists, exportLists });
   $("lists").hidden = store.get("show-lists") !== "1";
   renderLists();
   initPanel({ el: $("analysis"), view: () => view, store, addWord: w => addMyWord(w),
@@ -134,10 +144,12 @@ async function start() {
   setInterval(watch, POLL_MS);
 }
 
-function setNote(list, problems = []) {
+function setNote(list = { usedIndex: !!book.indexPath }, problems = []) {
   const where = list.usedIndex ? `in the order from ${book.indexPath}` : "in file-name order (no Longform Index.md found)";
-  const pat = book.patternsPath ? `The word lists come from “${book.patternsPath.split("/").pop()}”${book.patternsPath.startsWith("../") ? " in the folder above the book" : ""}.`
-    : "No “Review Patterns.md” was found next to this book, so only dialog can be highlighted.";
+  const from = book.listsFrom;
+  const pat = !from ? "The word lists are Tell's own, shared by all your books (View ▸ Word Lists)."
+    : from === "starter" ? "Tell started you off with its own word lists (View ▸ Word Lists); they're shared by all your books."
+    : `Tell copied your word lists from “Review Patterns.md”${from.startsWith("../") ? " in the folder above the book" : ""} and keeps them itself from now on; that file is no longer read or changed.`;
   lastNote = `“${book.title}”: ${book.chapters.length} chapters, ${where}. ${pat} ` +
     "Tick a box to show that color. ⌘S saves. In the table, the number in brackets is per 1,000 words; the reading grade is the approximate Flesch-Kincaid estimate.";
   $("note").textContent = lastNote + (problems.length ? " " + problems.join(" ") : "");
@@ -384,30 +396,44 @@ async function keepMine(d) {
   await save(d.path);
 }
 
-async function reloadPatterns() {
+async function reloadPatterns(focus) {
   const problems = await loadPatterns();
   for (const d of docs.values()) d.stats = statsFor(bodyOf(d));
   buildToggles();
   if (view) view.dispatch({ effects: refresh.of(null) });
   renderTable();
-  renderLists();
+  renderLists(focus);
   runAnalysis();
   $("note").textContent = lastNote + (problems.length ? " " + problems.join(" ") : "");
 }
 
-// Change the word lists file. `op` gets the file's current text and returns {text, changed, note}.
-// If Obsidian or Typora saved the file a moment ago, the change is simply redone on the newer text.
-async function editLists(op) {
-  for (let attempt = 0; attempt < 3; attempt++) {
-    const path = book.patternsPath || "Review Patterns.md";
-    const cur = await api.read(path);
-    const r = op(cur.exists ? cur.text : "# Review Patterns\n");
-    if (!r.changed) { if (r.note) showStatus(r.note); renderLists(); return false; }
-    const w = await api.write(path, r.text, cur.exists ? cur.hash : null);
-    if (w.status === 200) { await reloadPatterns(); showStatus("Word lists saved " + clock()); return true; }
-    if (w.status !== 409) { alert("Tell couldn't save the word lists: " + (w.error || "unknown problem")); renderLists(); return false; }
+// Change the word lists. `op` gets the lists as saved and returns {groups, changed, note}.
+async function editLists(op, { focus } = {}) {
+  const cur = await api.prefRead(LISTS);
+  const r = op((cur.exists && L.parseStore(cur.text)) || book.lists);
+  if (!r.changed) { if (r.note) showStatus(r.note); renderLists(focus); return false; }
+  const w = await api.prefWrite(LISTS, L.toStore(r.groups));
+  if (w.status !== 200) { alert("Tell couldn't save the word lists: " + (w.error || "unknown problem")); renderLists(focus); return false; }
+  book.listsFrom = null;
+  await reloadPatterns(focus);
+  setNote({ usedIndex: !!book.indexPath });
+  showStatus("Word lists saved " + clock());
+  return true;
+}
+
+// Export…: a copy of the lists in the old Review Patterns.md layout, for keeping or sharing.
+async function exportLists() {
+  const text = L.toMarkdown(book.lists);
+  if (api.native) {
+    const r = await api.exportText("Review Patterns.md", text);
+    if (r.status === 200) showStatus("Exported the word lists " + clock());
+  } else {
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([text], { type: "text/markdown" }));
+    a.download = "Review Patterns.md";
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   }
-  alert("The word lists file keeps changing in another app, so Tell left it alone. Try again in a moment.");
 }
 
 // ⇧⌘M: add the selected text (or the word at the cursor) to "Words to avoid".
@@ -420,7 +446,7 @@ function addMyWord(word) {
   word = (word || "").replace(/[*_“”"]/g, "").trim();
   if (!word) { showStatus("Select a word or phrase first, then press ⇧⌘M"); return; }
   if (word.length > 60) { showStatus("That selection is too long for a word list"); return; }
-  editLists(x => addWord(x, MY_WORDS, word)).then(saved => { if (saved) showStatus(`Added “${word}” to ${MY_WORDS}`); });
+  editLists(x => L.addWord(x, L.MY_WORDS, word)).then(saved => { if (saved) showStatus(`Added “${word}” to ${L.MY_WORDS}`); });
 }
 
 async function watch() {
@@ -428,30 +454,14 @@ async function watch() {
   try {
     const paths = book.chapters.map(file);
     if (book.indexPath) paths.push(book.indexPath);
-    if (book.patternsPath) paths.push(book.patternsPath);
     const { hashes } = await api.hashes(paths);
     if (busy) return;
 
-    // Word lists changed: recolor everything.
-    if (book.patternsPath && hashes[book.patternsPath] !== book.patternsHash) {
-      await reloadPatterns();
-      showStatus("Word lists reloaded " + clock());
-    }
-
-    // Chapter order or file list changed.
+    // Chapter order or the files in the folder changed (in Obsidian, Finder…).
     let listChanged = book.indexPath && hashes[book.indexPath] !== book.indexHash;
-    if (!book.indexPath || !book.patternsPath) {
-      const root = (await api.list("")).files.slice().sort().join("\n");
-      if (root !== book.fileList) listChanged = true;
-    }
-    if (listChanged) {
-      const list = await loadChapterList();
-      if (!book.patternsPath) await loadPatterns().then(() => { buildToggles(); view.dispatch({ effects: refresh.of(null) }); });
-      for (const p of book.chapters) if (!docs.has(p)) await loadChapter(p);
-      setNote(list);
-      fillChapterMenu();
-      renderTable();
-    }
+    const root = (await api.list("")).files.slice().sort().join("\n");
+    if (root !== book.fileList) listChanged = true;
+    if (listChanged && !busy) await refreshBook();
 
     // Chapters changed on disk.
     for (const p of book.chapters) {
@@ -554,8 +564,12 @@ async function refreshBook() {
   await findOutside();
   setNote(list);
   fillChapterMenu();
-  if (!book.chapters.includes(current)) await openChapter(book.chapters[0]);
-  else { $("chapter").value = current; $("title").textContent = $("analysis-chapter").textContent = nameOf(current); }
+  const cur = docs.get(current);
+  if (!book.chapters.includes(current)) {
+    // The chapter you're in went away (renamed or deleted elsewhere). With unsaved edits, stay and ask; otherwise move on.
+    if (cur && (isDirty(cur) || cur.conflict)) { if (!cur.conflict) await enterConflict(cur); }
+    else await openChapter(book.chapters[0]);
+  } else { $("chapter").value = current; $("title").textContent = $("analysis-chapter").textContent = nameOf(current); }
   renderTable();
 }
 

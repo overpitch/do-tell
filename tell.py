@@ -6,10 +6,10 @@ Usage:  python3 tell.py "<book folder>"  [--port 8790] [--no-browser]
 
 Safety rules it follows:
 - It only answers this computer (not the network), and only the Tell page.
-- It saves only .md files inside the book folder, plus the word lists file
-  ("Review Patterns.md") when you edit the lists in Tell.
-- It reads .md files in the book folder and the folder above it (where the
-  word lists may live), nothing else.
+- It saves only .md files inside the book folder. It never changes an old
+  "Review Patterns.md": Tell copies the word lists from it once and then keeps
+  its own.
+- It reads .md files in the book folder and the folder above it, nothing else.
 - It renames chapter files and moves them to the Trash only inside the book
   folder, when you ask in the Chapter table.
 - Tell's own settings (the word lists) live in ~/Library/Application Support/Tell.
@@ -59,8 +59,8 @@ class Book:
         if not isinstance(rel, str) or not rel.endswith(".md") or "\0" in rel:
             return None
         p = os.path.realpath(os.path.join(self.folder, rel))
-        # Saving: chapter files in the book folder, plus the word lists file (which may sit beside the book).
-        root = self.parent if (not for_write or os.path.basename(p) == "Review Patterns.md") else self.folder
+        # Reading: the book folder and the folder above it (where an old word lists file may be). Saving: the book folder only.
+        root = self.folder if for_write else self.parent
         if not (p == root or p.startswith(root + os.sep)):
             return None
         return p
@@ -107,7 +107,7 @@ class Book:
     def write(self, rel, text, base):
         p = self.resolve(rel, for_write=True)
         if not p:
-            return 403, {"error": "Tell only saves chapter files in the book folder and the word lists file."}
+            return 403, {"error": "Tell only saves chapter files in the book folder."}
         with self.lock:
             current = self.hash_of(p) if os.path.exists(p) else None
             if current != base:

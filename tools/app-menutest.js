@@ -4,7 +4,6 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 for (let i = 0; i < 50 && !(window.tell && tell.ready()); i++) await sleep(100);
 await tell.openChapter(tell.chapters()[0]); await sleep(500);
 const { api } = await import("./api.js");
-const { readLists } = await import("./wordlists.js");
 const v = tell.view(), out = [];
 const click = async (x, y) => {
   const r = await Promise.race([window.webkit.messageHandlers.tell.postMessage({ name: "testRightClick", body: { x, y } }), sleep(5000).then(() => ({ titles: ["NO MENU"] }))]);
@@ -26,6 +25,6 @@ const q = v.state.doc.toString().indexOf("clipped and precise.") + 20;
 v.dispatch({ changes: { from: q, insert: " Wordz here." } }); await sleep(900);
 c = at("Wordz here");
 out.push("misspelled word: " + await click(c.left + 2, c.top + 8));
-const f = await api.read(tell.book.patternsPath);
-out.push("Words to avoid in file: " + JSON.stringify(readLists(f.text).find(g => g.name === "Words to avoid")?.words));
+const f = await api.prefRead("word-lists");
+out.push("Words to avoid in Tell's lists: " + JSON.stringify(JSON.parse(f.text).groups.find(g => g.name === "Words to avoid")?.words));
 return out.join("\n");
