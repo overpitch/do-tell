@@ -1,0 +1,27 @@
+<!doctype html><meta charset="utf-8"><title>Do Tell icons, round 2</title>
+<style>
+body{margin:0;background:#e4e3df;font:15px -apple-system,Helvetica,Arial,sans-serif;color:#1d1d1f}
+.wrap{display:grid;grid-template-columns:repeat(3,260px);gap:44px;padding:34px 40px 28px;justify-content:center}
+.opt{text-align:center}
+.opt h3{margin:10px 0 2px;font-size:16px}
+.opt p{margin:0;color:#55554f;font-size:13px;line-height:1.35}
+.dock{background:rgba(255,255,255,.5);border-radius:12px;padding:8px 12px;display:flex;gap:10px;align-items:end;justify-content:center;margin-top:10px}
+</style>
+<script>
+// A bigger round bubble that fills most of the icon, tail at lower left.
+const BUBBLE = "M520 150 C 790 150, 900 290, 900 450 C 900 620, 760 735, 540 742 C 480 744, 425 737, 380 727 L 190 870 L 250 680 C 165 630, 124 545, 124 450 C 124 290, 250 150, 520 150 Z";
+const opts = [
+  ["A. Stacked", "“Do” over “tell!”, much larger, with the same outline as before.", 26],
+  ["B. Thicker outline", "The same, with a bolder black edge, closer to a comic strip.", 46],
+  ["C. Heaviest outline", "An extra-heavy edge that stays clear even at the smallest size.", 66],
+];
+const icon = (w, s) => `<svg width="${s}" height="${s}" viewBox="0 0 1024 1024">
+  <rect x="92" y="92" width="840" height="840" rx="190" fill="#fff" stroke="#d9d6cf" stroke-width="6"/>
+  <path d="${BUBBLE}" fill="#ffe14d" stroke="#1d1d1f" stroke-width="${w}" stroke-linejoin="round"/>
+  <g font-family="Marker Felt" font-weight="bold" fill="#1d1d1f" text-anchor="middle" transform="rotate(-4 512 450)">
+    <text x="500" y="420" font-size="235">Do</text>
+    <text x="525" y="640" font-size="235">tell!</text>
+  </g></svg>`;
+document.write(`<div class="wrap">${opts.map(([n, t, w]) => `<div class="opt">${icon(w, 260)}<h3>${n}</h3><p>${t}</p>
+  <div class="dock">${icon(w, 64)}${icon(w, 32)}${icon(w, 16)}</div></div>`).join("")}</div>`);
+</script>

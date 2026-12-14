@@ -151,6 +151,7 @@ tr.drop-after td{box-shadow:inset 0 -3px 0 #0a63d9}
 .modal-check{display:flex;gap:.5rem;text-align:left;align-items:flex-start;background:#fff;border:1px solid #e0ded8;border-radius:8px;padding:.5rem .6rem;margin:6px 0 14px;cursor:pointer}
 .modal-btns{display:flex;gap:8px}
 .modal-btns button{flex:1;padding:.35rem}
+.modal button{color:#1d1d1f;background:#fff;border-color:#c9c6bf}
 .modal button.primary{background:#0a63d9;border-color:#0a63d9;color:#fff}
 .modal button.danger{background:#d93025;border-color:#d93025;color:#fff}
 @media (prefers-color-scheme:dark){
