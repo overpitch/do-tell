@@ -201,7 +201,7 @@ function refreshMenuLabels() {
 
 function row(name, st, cls, link, i) {
   const per = c => (1000 * c / Math.max(1, st.words)).toFixed(1);
-  return `<tr class="${cls}"${i == null ? "" : ` data-i="${i}"`}><td class="grip"${i == null ? "" : ' title="Drag to move this chapter"'}>${i == null ? "" : "⠿"}</td>` +
+  return `<tr class="${cls}"${i == null ? "" : ` data-i="${i}"`}><td class="grip"${i == null ? "" : ' title="Drag to move this chapter"'}>${i == null ? "" : "⠿"}</td><td class="num">${i == null ? "" : i + 1}</td>` +
     `<td>${link ? `<a href="#" data-open="${esc(link)}">${esc(name)}</a>` : esc(name)}</td>` +
     `<td>${st.words.toLocaleString("en-US")}</td><td>${st.grade.toFixed(1)}</td>` +
     `<td>${st.sentMean.toFixed(1)}</td><td>${st.sentSd == null ? "" : "±" + st.sentSd.toFixed(1)}</td>` +
@@ -219,7 +219,7 @@ function renderTable() {
     `<label class="switch" title="Keep a number in front of every chapter's file name, matching its place in the book"><input type="checkbox" id="numbered"${isNumbered() ? " checked" : ""}><i></i> Number the file names</label>` +
     `<span class="hint">Drag ⠿ to move a chapter${isNumbered() ? "; the numbers update by themselves" : ""}.</span>` +
     (u ? `<button id="undo-chapter" class="link" title="Edit ▸ Undo Chapter Change">Undo: ${esc(u.label.replace(/\.$/, ""))}</button>` : "") + `</div>`;
-  h += "<table><tr><th class=\"grip\"></th><th>Chapter</th><th>Words</th><th>Reading grade</th><th>Average sentence</th><th>Variety</th>" +
+  h += "<table><tr><th class=\"grip\"></th><th class=\"num\">No.</th><th>Chapter</th><th>Words</th><th>Reading grade</th><th>Average sentence</th><th>Variety</th>" +
     groups.map(g => `<th>${esc(g.name)}</th>`).join("") + "<th></th></tr>";
   const tot = { words: 0, counts: groups.map(() => 0), gradeW: 0, sents: 0, sentWords: 0 };
   for (const [i, p] of book.chapters.entries()) {
