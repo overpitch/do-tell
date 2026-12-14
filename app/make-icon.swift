@@ -1,16 +1,16 @@
 // Draws Do Tell's Dock icon: a yellow comic-book speech bubble with a heavy black
-// outline, saying "Do" over "tell!", on a white card.
+// outline, saying "do" over "tell". The bubble is the whole icon (no square behind it).
 // Usage: swift make-icon.swift <output.iconset folder>
 import Cocoa
 
 let out = CommandLine.arguments[1]
 // Sizes, in a 1024-unit square. ICON_* settings let a mockup try other sizes without changing this file.
 let env = ProcessInfo.processInfo.environment
-let grow = CGFloat(Double(env["ICON_GROW"] ?? "") ?? 1.0)       // the bubble's size, around the middle
-let textSize = CGFloat(Double(env["ICON_TEXT"] ?? "") ?? 255)  // letter size
-let lineGap = CGFloat(Double(env["ICON_GAP"] ?? "") ?? 220)    // baseline to baseline
-let withCard = (env["ICON_CARD"] ?? "1") != "0"                // the white rounded square behind the bubble
-let outline = CGFloat(Double(env["ICON_LINE"] ?? "") ?? 46)
+let grow = CGFloat(Double(env["ICON_GROW"] ?? "") ?? 1.15)      // the bubble's size, around the middle
+let textSize = CGFloat(Double(env["ICON_TEXT"] ?? "") ?? 330)  // letter size
+let lineGap = CGFloat(Double(env["ICON_GAP"] ?? "") ?? 280)    // baseline to baseline
+let withCard = (env["ICON_CARD"] ?? "0") != "0"                // the white rounded square behind the bubble
+let outline = CGFloat(Double(env["ICON_LINE"] ?? "") ?? 50)
 try? FileManager.default.createDirectory(atPath: out, withIntermediateDirectories: true)
 
 // The bubble, in a 1024-unit square measured from the top-left (as in mockups/icons-dotell-b.html).
@@ -79,7 +79,7 @@ func draw(_ px: Int) -> Data {
     // The two lines sit around the middle of the bubble's body.
     let cy = 500 + (438 - 500) * grow
     let first = cy + 0.36 * textSize - lineGap / 2
-    for (word, cx, baseline) in [("Do", 512 - 12 * grow, first), ("tell!", 512 + 13 * grow, first + lineGap)] {
+    for (word, cx, baseline) in [("do", 512, first), ("tell", 512, first + lineGap)] {
         let str = NSAttributedString(string: word, attributes: attrs)
         let w = str.size().width
         cg.saveGState()
