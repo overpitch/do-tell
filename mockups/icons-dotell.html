@@ -1,0 +1,39 @@
+<!doctype html><meta charset="utf-8"><title>Do Tell icons</title>
+<style>
+body{margin:0;background:#e4e3df;font:15px -apple-system,Helvetica,Arial,sans-serif;color:#1d1d1f}
+.wrap{display:grid;grid-template-columns:repeat(4,240px);gap:36px;padding:34px 40px 28px;justify-content:center}
+.opt{text-align:center}
+.opt h3{margin:10px 0 2px;font-size:16px}
+.opt p{margin:0;color:#55554f;font-size:13px;line-height:1.35}
+.dock{background:rgba(255,255,255,.5);border-radius:12px;padding:8px 12px;display:flex;gap:10px;align-items:end;justify-content:center;margin-top:10px}
+</style>
+<script>
+const BUBBLE = "M230 250 h564 a90 90 0 0 1 90 90 v250 a90 90 0 0 1 -90 90 h-330 l-150 120 l30 -120 h-114 a90 90 0 0 1 -90 -90 v-250 a90 90 0 0 1 90 -90z";
+const ROUND = "M512 215 C 760 215, 880 330, 880 460 C 880 600, 740 700, 520 705 C 470 706, 420 700, 380 692 L 230 800 L 275 650 C 190 605, 144 535, 144 460 C 144 330, 264 215, 512 215 Z";
+const card = bg => `<rect x="92" y="92" width="840" height="840" rx="190" fill="${bg}"/>`;
+const icons = [
+ { name: "A. Do tell…", text: "A white speech bubble on sunny yellow, in Georgia italic, like Tell's own page.",
+   svg: `${card("url(#yel)")}<path d="${BUBBLE}" fill="#fff" stroke="#1d1d1f" stroke-width="22" stroke-linejoin="round"/>
+    <text x="512" y="500" text-anchor="middle" font-family="Georgia" font-style="italic" font-weight="bold" font-size="132" fill="#1d1d1f">Do tell…</text>` },
+ { name: "B. Do tell!", text: "A comic-book bubble with a thick outline and hand-lettered words.",
+   svg: `${card("#ffffff")}<rect x="92" y="92" width="840" height="840" rx="190" fill="none" stroke="#d9d6cf" stroke-width="6"/>
+    <path d="${ROUND}" fill="#ffe14d" stroke="#1d1d1f" stroke-width="26" stroke-linejoin="round"/>
+    <text x="512" y="520" text-anchor="middle" font-family="Marker Felt" font-weight="bold" font-size="165" fill="#1d1d1f" transform="rotate(-4 512 470)">Do tell!</text>` },
+ { name: "C. Highlighted tell", text: "Cream bubble on ink blue; “tell” sits on a highlighter stroke, as in the editor.",
+   svg: `${card("url(#ink)")}<path d="${BUBBLE}" fill="#fbf6ec"/>
+    <rect x="455" y="385" width="345" height="150" rx="22" fill="#ffe58a" transform="rotate(-2 620 460)"/>
+    <text x="512" y="510" text-anchor="middle" font-family="Georgia" font-weight="bold" font-size="150" fill="#1d1d1f">Do tell</text>` },
+ { name: "D. Two voices", text: "Two overlapping bubbles, a question and an answer: “Do tell…” and a story begins.",
+   svg: `${card("url(#coral)")}
+    <path d="M300 190 h420 a80 80 0 0 1 80 80 v150 a80 80 0 0 1 -80 80 h-90 l30 90 l-130 -90 h-230 a80 80 0 0 1 -80 -80 v-150 a80 80 0 0 1 80 -80z" fill="#fff"/>
+    <text x="510" y="400" text-anchor="middle" font-family="Georgia" font-style="italic" font-weight="bold" font-size="112" fill="#1d1d1f">Do tell…</text>
+    <path d="M300 610 h330 a70 70 0 0 1 70 70 v90 a70 70 0 0 1 -70 70 h-230 l-110 70 l20 -70 h-10 a70 70 0 0 1 -70 -70 v-90 a70 70 0 0 1 70 -70z" fill="#ffe58a"/>
+    <g fill="#1d1d1f">${[0,1,2].map(i => `<rect x="${290 + i*0}" y="${655 + i*55}" width="${[330,300,220][i]}" height="26" rx="13" opacity=".75"/>`).join("")}</g>` },
+];
+const defs = `<defs><linearGradient id="yel" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffd84a"/><stop offset="1" stop-color="#f5b922"/></linearGradient>
+ <linearGradient id="ink" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#25406b"/><stop offset="1" stop-color="#15243f"/></linearGradient>
+ <linearGradient id="coral" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f07a5a"/><stop offset="1" stop-color="#d4553a"/></linearGradient></defs>`;
+const icon = (i, s) => `<svg width="${s}" height="${s}" viewBox="0 0 1024 1024">${defs}${i.svg}</svg>`;
+document.write(`<div class="wrap">${icons.map(i => `<div class="opt">${icon(i, 240)}<h3>${i.name}</h3><p>${i.text}</p>
+  <div class="dock">${icon(i, 64)}${icon(i, 32)}${icon(i, 16)}</div></div>`).join("")}</div>`);
+</script>
