@@ -79,7 +79,7 @@ func draw(_ px: Int) -> Data {
     // The two lines sit around the middle of the bubble's body.
     let cy = 500 + (438 - 500) * grow
     let first = cy + 0.36 * textSize - lineGap / 2
-    for (word, cx, baseline) in [("do", 512, first), ("tell", 512, first + lineGap)] {
+    for (word, cx, baseline) in [("do", 440, first), ("tell", 530, first + lineGap)] {
         let str = NSAttributedString(string: word, attributes: attrs)
         let w = str.size().width
         cg.saveGState()
