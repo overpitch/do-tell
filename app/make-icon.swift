@@ -1,5 +1,6 @@
 // Draws Do Tell's Dock icon: a yellow comic-book speech bubble with a heavy black
-// outline, saying "do" over "tell". The bubble is the whole icon (no square behind it).
+// outline, saying "do" over "tell", on white. The white fills the whole square: macOS rounds
+// the corners itself, and would otherwise shrink the icon onto a gray tile.
 // Usage: swift make-icon.swift <output.iconset folder>
 import Cocoa
 
@@ -10,6 +11,8 @@ let grow = CGFloat(Double(env["ICON_GROW"] ?? "") ?? 1.15)      // the bubble's 
 let textSize = CGFloat(Double(env["ICON_TEXT"] ?? "") ?? 330)  // letter size
 let lineGap = CGFloat(Double(env["ICON_GAP"] ?? "") ?? 280)    // baseline to baseline
 let withCard = (env["ICON_CARD"] ?? "0") != "0"                // the white rounded square behind the bubble
+let tile = env["ICON_TILE"] ?? "full"   // "full": a background filling the whole square; "std": Apple's rounded square
+let tileColor = env["ICON_TILE_COLOR"] ?? "ffffff"
 let outline = CGFloat(Double(env["ICON_LINE"] ?? "") ?? 50)
 try? FileManager.default.createDirectory(atPath: out, withIntermediateDirectories: true)
 
@@ -42,6 +45,12 @@ func draw(_ px: Int) -> Data {
     cg.translateBy(x: 0, y: CGFloat(px))
     cg.scaleBy(x: k, y: -k)
 
+    if !tile.isEmpty {
+        let v = Int(tileColor, radix: 16) ?? 0xffffff
+        cg.setFillColor(CGColor(red: CGFloat((v >> 16) & 255) / 255, green: CGFloat((v >> 8) & 255) / 255, blue: CGFloat(v & 255) / 255, alpha: 1))
+        if tile == "full" { cg.fill(CGRect(x: 0, y: 0, width: 1024, height: 1024)) }
+        else { cg.addPath(CGPath(roundedRect: CGRect(x: 100, y: 100, width: 824, height: 824), cornerWidth: 185, cornerHeight: 185, transform: nil)); cg.fillPath() }
+    }
     // White card with a light edge.
     if withCard {
     let card = CGPath(roundedRect: CGRect(x: 92, y: 92, width: 840, height: 840), cornerWidth: 190, cornerHeight: 190, transform: nil)
