@@ -1,0 +1,43 @@
+<!doctype html><meta charset="utf-8"><title>Tell apple icons</title>
+<style>
+body{margin:0;background:#e4e3df;font:15px -apple-system,Helvetica,Arial,sans-serif;color:#1d1d1f}
+.wrap{display:grid;grid-template-columns:repeat(4,240px);gap:36px;padding:34px 40px 28px;justify-content:center}
+.opt{text-align:center}
+.opt h3{margin:10px 0 2px;font-size:16px}
+.opt p{margin:0;color:#55554f;font-size:13px;line-height:1.35}
+.dock{background:rgba(255,255,255,.5);border-radius:12px;padding:8px 12px;display:flex;gap:10px;align-items:end;justify-content:center;margin-top:10px}
+</style>
+<svg width="0" height="0" style="position:absolute"><defs>
+<radialGradient id="red" cx=".38" cy=".32" r=".75"><stop offset="0" stop-color="#ff6b5e"/><stop offset=".55" stop-color="#d6262a"/><stop offset="1" stop-color="#8f1218"/></radialGradient>
+<radialGradient id="green" cx=".38" cy=".32" r=".75"><stop offset="0" stop-color="#c9ec7a"/><stop offset=".55" stop-color="#7cbf35"/><stop offset="1" stop-color="#3f7a1c"/></radialGradient>
+<linearGradient id="paper" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#f1efea"/></linearGradient>
+<radialGradient id="shine" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#fff" stop-opacity=".75"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>
+<g id="card"><rect x="92" y="92" width="840" height="840" rx="190" fill="url(#paper)" stroke="#d9d6cf" stroke-width="6"/></g>
+<!-- whole apple: round body with a dimple at the top, no bite -->
+<path id="body" d="M512 330 C 450 280, 300 270, 240 390 C 180 510, 230 690, 330 770 C 390 818, 450 800, 512 780 C 574 800, 634 818, 694 770 C 794 690, 844 510, 784 390 C 724 270, 574 280, 512 330 Z"/>
+<g id="stemleaf">
+  <path d="M512 340 C 512 290, 520 250, 545 215" stroke="#5a3a1e" stroke-width="26" fill="none" stroke-linecap="round"/>
+  <path d="M548 262 C 600 200, 690 195, 730 225 C 690 285, 600 300, 548 262 Z" fill="#4f9a2c"/>
+  <path d="M552 262 C 610 240, 670 230, 722 228" stroke="#3a7a1e" stroke-width="7" fill="none" stroke-linecap="round"/>
+</g>
+<g id="arrow">
+  <line x1="215" y1="470" x2="840" y2="470" stroke="#6b4a2b" stroke-width="22" stroke-linecap="round"/>
+  <path d="M850 470 l-70 -38 l12 38 l-12 38 z" fill="#4a4a4f"/>
+  <path d="M215 470 l-40 -44 h50 l38 44 l-38 44 h-55 z" fill="#f4f0e6" stroke="#b8b0a0" stroke-width="5"/>
+  <path d="M260 470 l-40 -44 h40 l38 44 l-38 44 h-40 z" fill="#f4f0e6" stroke="#b8b0a0" stroke-width="5"/>
+</g>
+</defs></svg>
+<script>
+const opts = [
+ ["red", false, "Red apple", "A ripe red apple with a leaf, on white."],
+ ["green", false, "Green apple", "The same apple, green."],
+ ["red", true, "Red apple and arrow", "William Tell's arrow through it."],
+ ["green", true, "Green apple and arrow", "The arrow version, green."],
+];
+const icon = ([c, arrow], size, id) => `<svg width="${size}" height="${size}" viewBox="0 0 1024 1024"><use href="#card"/>
+  <g transform="translate(0,40)">${arrow ? "" : ""}<use href="#body" fill="url(#${c})"/>
+  <ellipse cx="380" cy="430" rx="70" ry="45" fill="url(#shine)" transform="rotate(-30 380 430)"/>
+  <use href="#stemleaf"/>${arrow ? `<use href="#arrow"/>` : ""}</g></svg>`;
+document.write(`<div class="wrap">${opts.map((o, i) => `<div class="opt">${icon(o, 240)}<h3>${"ABCD"[i]}. ${o[2]}</h3><p>${o[3]}</p>
+ <div class="dock">${icon(o, 64)}${icon(o, 32)}${icon(o, 16)}</div></div>`).join("")}</div>`);
+</script>
