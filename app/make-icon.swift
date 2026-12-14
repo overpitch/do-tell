@@ -4,6 +4,13 @@
 import Cocoa
 
 let out = CommandLine.arguments[1]
+// Sizes, in a 1024-unit square. ICON_* settings let a mockup try other sizes without changing this file.
+let env = ProcessInfo.processInfo.environment
+let grow = CGFloat(Double(env["ICON_GROW"] ?? "") ?? 1.0)       // the bubble's size, around the middle
+let textSize = CGFloat(Double(env["ICON_TEXT"] ?? "") ?? 255)  // letter size
+let lineGap = CGFloat(Double(env["ICON_GAP"] ?? "") ?? 220)    // baseline to baseline
+let withCard = (env["ICON_CARD"] ?? "1") != "0"                // the white rounded square behind the bubble
+let outline = CGFloat(Double(env["ICON_LINE"] ?? "") ?? 46)
 try? FileManager.default.createDirectory(atPath: out, withIntermediateDirectories: true)
 
 // The bubble, in a 1024-unit square measured from the top-left (as in mockups/icons-dotell-b.html).
@@ -36,6 +43,7 @@ func draw(_ px: Int) -> Data {
     cg.scaleBy(x: k, y: -k)
 
     // White card with a light edge.
+    if withCard {
     let card = CGPath(roundedRect: CGRect(x: 92, y: 92, width: 840, height: 840), cornerWidth: 190, cornerHeight: 190, transform: nil)
     cg.addPath(card)
     cg.setFillColor(NSColor.white.cgColor)
@@ -44,25 +52,34 @@ func draw(_ px: Int) -> Data {
     cg.setStrokeColor(NSColor(calibratedRed: 0.85, green: 0.84, blue: 0.81, alpha: 1).cgColor)
     cg.setLineWidth(6)
     cg.strokePath()
+    }
 
     // The bubble: yellow, heavy black outline.
+    cg.saveGState()
+    cg.translateBy(x: 512, y: 500)
+    cg.scaleBy(x: grow, y: grow)
+    cg.translateBy(x: -512, y: -500)
     cg.addPath(bubble())
     cg.setFillColor(NSColor(calibratedRed: 1.0, green: 0.882, blue: 0.302, alpha: 1).cgColor)
     cg.fillPath()
     cg.addPath(bubble())
     cg.setStrokeColor(NSColor(calibratedWhite: 0.114, alpha: 1).cgColor)
-    cg.setLineWidth(46)
+    cg.setLineWidth(outline / grow)
     cg.setLineJoin(.round)
     cg.strokePath()
+    cg.restoreGState()
 
     // The words, tipped slightly, as in a comic. Text is drawn the right way up, so flip back around each line.
-    let font = NSFont(name: "MarkerFelt-Wide", size: 255) ?? NSFont.boldSystemFont(ofSize: 215)
+    let font = NSFont(name: "MarkerFelt-Wide", size: textSize) ?? NSFont.boldSystemFont(ofSize: textSize * 0.85)
     let attrs: [NSAttributedString.Key: Any] = [.font: font, .foregroundColor: NSColor(calibratedWhite: 0.114, alpha: 1)]
     cg.saveGState()
     cg.translateBy(x: 512, y: 450)
     cg.rotate(by: -7 * .pi / 180)
     cg.translateBy(x: -512, y: -450)
-    for (word, cx, baseline) in [("Do", 500.0, 420.0), ("tell!", 525.0, 640.0)] {
+    // The two lines sit around the middle of the bubble's body.
+    let cy = 500 + (438 - 500) * grow
+    let first = cy + 0.36 * textSize - lineGap / 2
+    for (word, cx, baseline) in [("Do", 512 - 12 * grow, first), ("tell!", 512 + 13 * grow, first + lineGap)] {
         let str = NSAttributedString(string: word, attributes: attrs)
         let w = str.size().width
         cg.saveGState()
