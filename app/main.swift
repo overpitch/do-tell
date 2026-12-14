@@ -72,7 +72,7 @@ final class Book {
             return ["status": 200, "hashes": out]
         case "write":
             guard let url = resolve(b["path"], forWrite: true) else {
-                return ["status": 403, "error": "Tell only saves chapter files in the book folder."]
+                return ["status": 403, "error": "Do Tell only saves chapter files in the book folder."]
             }
             let base = b["base"] as? String
             let current = FileManager.default.fileExists(atPath: url.path) ? hash(url) : nil
@@ -127,7 +127,7 @@ final class Book {
         var moves: [(URL, URL)] = []
         for p in pairs {
             guard p.count == 2, let a = chapterURL(p[0]), let b = chapterURL(p[1]) else {
-                return ["status": 403, "error": "Tell only renames files inside the book folder."]
+                return ["status": 403, "error": "Do Tell only renames files inside the book folder."]
             }
             moves.append((a, b))
         }
@@ -373,7 +373,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
         window.delegate = self
         if !testing { window.setFrameAutosaveName("TellMain") }
         if !window.setFrameUsingName("TellMain") { window.center() }
-        window.title = "Tell"
+        window.title = "Do Tell"
         window.makeKeyAndOrderFront(nil)
         NSApp.activate(ignoringOtherApps: true)
 
@@ -470,7 +470,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
             p.prompt = "Open Book"
             p.message = "Choose the folder that holds the book's chapter files."
             if p.runModal() == .OK, let url = p.url { self.open(url) }
-            else if self.book == nil { self.window.title = "Tell: no book open (File ▸ Open Book Folder…)" }
+            else if self.book == nil { self.window.title = "Do Tell: no book open (File ▸ Open Book Folder…)" }
         }
     }
     @objc func save(_ s: Any?) { js("tell.save()") }
@@ -574,12 +574,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
         }
         let sep = { NSMenuItem.separator() }
 
-        _ = menu("Tell", [
-            item("About Tell", #selector(NSApplication.orderFrontStandardAboutPanel(_:))), sep(),
-            item("Hide Tell", #selector(NSApplication.hide(_:)), "h"),
+        _ = menu("Do Tell", [
+            item("About Do Tell", #selector(NSApplication.orderFrontStandardAboutPanel(_:))), sep(),
+            item("Hide Do Tell", #selector(NSApplication.hide(_:)), "h"),
             item("Hide Others", #selector(NSApplication.hideOtherApplications(_:)), "h", [.command, .option]),
             item("Show All", #selector(NSApplication.unhideAllApplications(_:))), sep(),
-            item("Quit Tell", #selector(NSApplication.terminate(_:)), "q"),
+            item("Quit Do Tell", #selector(NSApplication.terminate(_:)), "q"),
         ])
         _ = menu("File", [
             item("Open Book Folder…", #selector(openFolder(_:)), "o", target: self), sep(),

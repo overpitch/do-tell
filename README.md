@@ -1,4 +1,4 @@
-# Tell
+# Do Tell
 
 An editor for a novel's markdown chapters that colors writing patterns as you type.
 It does everything Pattern Review did, in a page you can also edit, and keeps its own word lists.
@@ -12,7 +12,7 @@ Build it (Xcode isn't needed; Apple's command-line tools are enough):
 zsh app/build.sh
 ```
 
-That makes `build/Tell.app`. Drag it to Applications if you like.
+That makes `build/Do Tell.app`. Drag it to Applications if you like.
 The first time it opens, it asks for a book folder, and after that it reopens the last one. Use File ▸ Open Book Folder… (⌘O) to switch books.
 
 - ⌘S saves the chapter, and ⌥⌘S saves every chapter with changes.
@@ -21,7 +21,7 @@ The first time it opens, it asks for a book folder, and after that it reopens th
 - Misspelled words get a red dotted underline from the Mac spell checker. Tell draws the underline itself, so it shows as soon as a chapter opens. Right-click an underlined word for suggestions, to add it to the spelling dictionary, or to ignore it for this session (until you quit). The same menu can flag it as a word to avoid, under its own Style heading. Turn it off under Edit ▸ Spelling.
 
 To check the app on a copy of a book (never on the real one), run it with one of the test scripts in `tools/` (`app-selftest.js` for saving, `app-chaptertest.js` for chapter changes, `app-liststest.js` for the word lists, `app-menutest.js`, `app-paneltest.js`). Test runs keep their settings in a scratch folder, apart from yours:
-`build/Tell.app/Contents/MacOS/Tell "<copy of book folder>" --test-script tools/app-selftest.js`
+`"build/Do Tell.app/Contents/MacOS/Tell" "<copy of book folder>" --test-script tools/app-selftest.js`
 
 ## Managing chapters (in the Chapter table, or the Chapter menu)
 

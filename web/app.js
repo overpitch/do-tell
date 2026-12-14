@@ -1,4 +1,4 @@
-// Tell: the page that ties everything together. It finds the chapters, keeps
+// Do Tell: the page that ties everything together. It finds the chapters, keeps
 // one editor per open chapter, saves safely, and watches for changes made in
 // other apps.
 
@@ -84,8 +84,8 @@ async function loadChapterList() {
   return list;
 }
 
-// Tell's own word lists. The first time, they're copied from this book's Review Patterns.md
-// (or Tell's starter set if there is none); after that Tell keeps them itself.
+// Do Tell's own word lists. The first time, they're copied from this book's Review Patterns.md
+// (or Do Tell's starter set if there is none); after that Do Tell keeps them itself.
 async function loadPatterns() {
   const r = await api.prefRead(LISTS);
   let lists = r.exists ? L.parseStore(r.text) : null;
@@ -126,7 +126,7 @@ async function start() {
   const problems = await loadPatterns();
   await Promise.all(book.chapters.map(loadChapter));
   await findOutside();
-  document.title = book.title + " · Tell";
+  document.title = book.title + " · Do Tell";
   setNote(list, problems);
   buildToggles();
   fillChapterMenu();
@@ -147,9 +147,9 @@ async function start() {
 function setNote(list = { usedIndex: !!book.indexPath }, problems = []) {
   const where = list.usedIndex ? `in the order from ${book.indexPath}` : "in file-name order (no Longform Index.md found)";
   const from = book.listsFrom;
-  const pat = !from ? "The word lists are Tell's own, shared by all your books (View ▸ Word Lists)."
-    : from === "starter" ? "Tell started you off with its own word lists (View ▸ Word Lists); they're shared by all your books."
-    : `Tell copied your word lists from “Review Patterns.md”${from.startsWith("../") ? " in the folder above the book" : ""} and keeps them itself from now on; that file is no longer read or changed.`;
+  const pat = !from ? "The word lists are Do Tell's own, shared by all your books (View ▸ Word Lists)."
+    : from === "starter" ? "Do Tell started you off with its own word lists (View ▸ Word Lists); they're shared by all your books."
+    : `Do Tell copied your word lists from “Review Patterns.md”${from.startsWith("../") ? " in the folder above the book" : ""} and keeps them itself from now on; that file is no longer read or changed.`;
   lastNote = `“${book.title}”: ${book.chapters.length} chapters, ${where}. ${pat} ` +
     "Tick a box to show that color. ⌘S saves. In the table, the number in brackets is per 1,000 words; the reading grade is the approximate Flesch-Kincaid estimate.";
   $("note").textContent = lastNote + (problems.length ? " " + problems.join(" ") : "");
@@ -312,11 +312,11 @@ async function save(path = current) {
     } else if (r.status === 409) {
       await enterConflict(d);
     } else {
-      alert("Tell couldn't save “" + nameOf(path) + "”: " + (r.error || "unknown problem") + "\nYour text is still here, unsaved.");
+      alert("Do Tell couldn't save “" + nameOf(path) + "”: " + (r.error || "unknown problem") + "\nYour text is still here, unsaved.");
       showStatus("Not saved");
     }
   } catch (e) {
-    alert("Tell couldn't reach the helper to save. Is the Tell window (python3 tell.py) still running?\nYour text is still here, unsaved.");
+    alert("Do Tell couldn't reach the helper to save. Is the Do Tell window (python3 tell.py) still running?\nYour text is still here, unsaved.");
     showStatus("Not saved");
   } finally {
     busy = false;
@@ -385,7 +385,7 @@ function showBanner() {
 }
 
 async function keepMine(d) {
-  // Keep my text, but take the frontmatter and [NOTES] from the newer file, since Tell never edits those.
+  // Keep my text, but take the frontmatter and [NOTES] from the newer file, since Do Tell never edits those.
   const r = await api.read(file(d.path));
   if (r.exists) d.parts = splitChapter(r.text);
   d.hash = r.exists ? r.hash : null;
@@ -413,7 +413,7 @@ async function editLists(op, { focus } = {}) {
   const r = op((cur.exists && L.parseStore(cur.text)) || book.lists);
   if (!r.changed) { if (r.note) showStatus(r.note); renderLists(focus); return false; }
   const w = await api.prefWrite(LISTS, L.toStore(r.groups));
-  if (w.status !== 200) { alert("Tell couldn't save the word lists: " + (w.error || "unknown problem")); renderLists(focus); return false; }
+  if (w.status !== 200) { alert("Do Tell couldn't save the word lists: " + (w.error || "unknown problem")); renderLists(focus); return false; }
   book.listsFrom = null;
   await reloadPatterns(focus);
   setNote({ usedIndex: !!book.indexPath });
@@ -486,7 +486,7 @@ async function watch() {
       renderTable();
     }
   } catch (e) {
-    showStatus("Can't reach the Tell helper. Is it still running?");
+    showStatus("Can't reach the Do Tell helper. Is it still running?");
   }
 }
 
@@ -512,11 +512,11 @@ async function applyChapters(order, { label, renameTo = new Map(), numberedNow =
     if (numberedNow) names = numbered(names);
     const files = await folderFiles();
     const { pairs, problem } = renamesFor(order, names, files);
-    if (problem) { await showDialog({ title: "Tell can't do that", text: `Renaming would go wrong: ${problem}. Nothing was changed.`, buttons: [{ label: "OK", value: "ok", kind: "primary" }] }); return false; }
+    if (problem) { await showDialog({ title: "Do Tell can't do that", text: `Renaming would go wrong: ${problem}. Nothing was changed.`, buttons: [{ label: "OK", value: "ok", kind: "primary" }] }); return false; }
     const md = n => dirPrefix() + n + ".md";
     if (pairs.length) {
       const r = await api.rename(pairs.map(([a, b]) => [md(a), md(b)]));
-      if (r.status !== 200) { alert("Tell couldn't rename the chapter files: " + (r.error || "unknown problem") + "\nNothing was changed."); return false; }
+      if (r.status !== 200) { alert("Do Tell couldn't rename the chapter files: " + (r.error || "unknown problem") + "\nNothing was changed."); return false; }
     }
     // Index.md: only its scenes list changes. If another app saved it a moment ago, redo the change on the newer text.
     const old = new Set(before);
@@ -532,7 +532,7 @@ async function applyChapters(order, { label, renameTo = new Map(), numberedNow =
     }
     if (!wrote) {
       if (pairs.length) await api.rename(pairs.map(([a, b]) => [md(b), md(a)]));
-      alert("Tell couldn't update " + indexPath + ", so it put everything back as it was.");
+      alert("Do Tell couldn't update " + indexPath + ", so it put everything back as it was.");
       return false;
     }
     // Open chapters follow their files to the new names.
@@ -611,7 +611,7 @@ async function newChapter(after) {
   const files = await folderFiles();
   if (files.includes(name)) { await showDialog({ title: `“${name}” already exists`, text: "Pick another name.", buttons: [{ label: "OK", value: "ok", kind: "primary" }] }); return; }
   const w = await api.write(dirPrefix() + name + ".md", "", null);
-  if (w.status !== 200) { alert("Tell couldn't create the chapter: " + (w.error || "unknown problem")); return; }
+  if (w.status !== 200) { alert("Do Tell couldn't create the chapter: " + (w.error || "unknown problem")); return; }
   order.splice(pos, 0, name);
   if (await applyChapters(order, { label: `Added “${title}”.`, created: [name] })) {
     if (docs.has(dirPrefix() + name)) openChapter(dirPrefix() + name);
@@ -636,10 +636,10 @@ async function trashChapter(name) {
     buttons: [{ label: "Move to Trash", value: "trash", kind: "danger" }] });
   if (r.button !== "trash") return;
   const t = await api.trash(dirPrefix() + name + ".md");
-  if (t.status !== 200) { alert("Tell couldn't move it to the Trash: " + (t.error || "unknown problem")); return; }
+  if (t.status !== 200) { alert("Do Tell couldn't move it to the Trash: " + (t.error || "unknown problem")); return; }
   if (hasSheet && r.check) await api.trash(dirPrefix() + sheet + ".md");
   docs.delete(dirPrefix() + name);
-  // Not undoable from Tell (Finder puts it back), so it isn't on the Undo list.
+  // Not undoable from Do Tell (Finder puts it back), so it isn't on the Undo list.
   await applyChapters(chapterNames().filter(n => n !== name), { label: `Moved “${titleOf(name)}” to the Trash${hasSheet && r.check ? ", with its breakdown sheet" : ""}.`, record: false });
 }
 
@@ -658,7 +658,7 @@ async function setNumbering(on) {
     const shown = pairs.slice(0, 8).map(([a, b]) => `${esc(a)} → <b>${esc(b)}</b>`);
     if (pairs.length > 8) shown.push(`<span class="mut">…and ${pairs.length - 8} more</span>`);
     const r = await showDialog({ title: on ? `Number ${pairs.length} chapter files?` : `Take the numbers off ${pairs.length} chapter files?`,
-      text: "Tell renames these files and their breakdown sheets, and updates Index.md to match. Undo puts the old names back.",
+      text: "Do Tell renames these files and their breakdown sheets, and updates Index.md to match. Undo puts the old names back.",
       list: shown, buttons: [{ label: `Rename ${pairs.length} Chapter${pairs.length > 1 ? "s" : ""}`, value: "ok", kind: "primary" }] });
     if (r.button !== "ok") { renderTable(); return; }
   }
@@ -839,6 +839,6 @@ window.tell = { save, saveAll, openChapter, hasUnsaved: () => [...docs.values()]
   setSpelling: on => { setSpelling(on); if (view) view.dispatch({ effects: [spellRefresh.of(null), refresh.of(null)] }); } };
 
 start().catch(e => {
-  $("note").textContent = "Tell couldn't open this book: " + e.message;
+  $("note").textContent = "Do Tell couldn't open this book: " + e.message;
   console.error(e);
 });

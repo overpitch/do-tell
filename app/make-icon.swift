@@ -1,32 +1,80 @@
-// Draws Tell's Dock icon: a serif "T" on warm paper, with a highlighter stroke.
+// Draws Do Tell's Dock icon: a yellow comic-book speech bubble with a heavy black
+// outline, saying "Do" over "tell!", on a white card.
 // Usage: swift make-icon.swift <output.iconset folder>
 import Cocoa
 
 let out = CommandLine.arguments[1]
 try? FileManager.default.createDirectory(atPath: out, withIntermediateDirectories: true)
 
+// The bubble, in a 1024-unit square measured from the top-left (as in mockups/icons-dotell-b.html).
+func bubble() -> CGPath {
+    let p = CGMutablePath()
+    p.move(to: CGPoint(x: 520, y: 150))
+    p.addCurve(to: CGPoint(x: 900, y: 450), control1: CGPoint(x: 790, y: 150), control2: CGPoint(x: 900, y: 290))
+    p.addCurve(to: CGPoint(x: 540, y: 742), control1: CGPoint(x: 900, y: 620), control2: CGPoint(x: 760, y: 735))
+    p.addCurve(to: CGPoint(x: 380, y: 727), control1: CGPoint(x: 480, y: 744), control2: CGPoint(x: 425, y: 737))
+    p.addLine(to: CGPoint(x: 190, y: 870))
+    p.addLine(to: CGPoint(x: 250, y: 680))
+    p.addCurve(to: CGPoint(x: 124, y: 450), control1: CGPoint(x: 165, y: 630), control2: CGPoint(x: 124, y: 545))
+    p.addCurve(to: CGPoint(x: 520, y: 150), control1: CGPoint(x: 124, y: 290), control2: CGPoint(x: 250, y: 150))
+    p.closeSubpath()
+    return p
+}
+
 func draw(_ px: Int) -> Data {
     let rep = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: px, pixelsHigh: px, bitsPerSample: 8,
                                samplesPerPixel: 4, hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB,
                                bytesPerRow: 0, bitsPerPixel: 0)!
     NSGraphicsContext.saveGraphicsState()
-    NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: rep)
-    let s = CGFloat(px)
-    let inset = s * 0.09
-    let card = NSRect(x: inset, y: inset, width: s - 2 * inset, height: s - 2 * inset)
-    let path = NSBezierPath(roundedRect: card, xRadius: s * 0.18, yRadius: s * 0.18)
-    NSColor(calibratedRed: 0.984, green: 0.980, blue: 0.969, alpha: 1).setFill()
-    path.fill()
-    NSColor(calibratedWhite: 0.80, alpha: 1).setStroke()
-    path.lineWidth = max(1, s * 0.008)
-    path.stroke()
-    // highlighter stroke
-    NSColor(calibratedRed: 1.0, green: 0.898, blue: 0.541, alpha: 1).setFill()
-    NSBezierPath(roundedRect: NSRect(x: s * 0.22, y: s * 0.30, width: s * 0.56, height: s * 0.16), xRadius: s * 0.03, yRadius: s * 0.03).fill()
-    let font = NSFont(name: "Georgia-Bold", size: s * 0.58) ?? NSFont.boldSystemFont(ofSize: s * 0.58)
-    let str = NSAttributedString(string: "T", attributes: [.font: font, .foregroundColor: NSColor(calibratedWhite: 0.11, alpha: 1)])
-    let sz = str.size()
-    str.draw(at: NSPoint(x: (s - sz.width) / 2, y: (s - sz.height) / 2 + s * 0.02))
+    let ctx = NSGraphicsContext(bitmapImageRep: rep)!
+    NSGraphicsContext.current = ctx
+    let cg = ctx.cgContext
+    let k = CGFloat(px) / 1024
+
+    // Work in the 1024 square, top-left origin, like the mockup.
+    cg.translateBy(x: 0, y: CGFloat(px))
+    cg.scaleBy(x: k, y: -k)
+
+    // White card with a light edge.
+    let card = CGPath(roundedRect: CGRect(x: 92, y: 92, width: 840, height: 840), cornerWidth: 190, cornerHeight: 190, transform: nil)
+    cg.addPath(card)
+    cg.setFillColor(NSColor.white.cgColor)
+    cg.fillPath()
+    cg.addPath(card)
+    cg.setStrokeColor(NSColor(calibratedRed: 0.85, green: 0.84, blue: 0.81, alpha: 1).cgColor)
+    cg.setLineWidth(6)
+    cg.strokePath()
+
+    // The bubble: yellow, heavy black outline.
+    cg.addPath(bubble())
+    cg.setFillColor(NSColor(calibratedRed: 1.0, green: 0.882, blue: 0.302, alpha: 1).cgColor)
+    cg.fillPath()
+    cg.addPath(bubble())
+    cg.setStrokeColor(NSColor(calibratedWhite: 0.114, alpha: 1).cgColor)
+    cg.setLineWidth(46)
+    cg.setLineJoin(.round)
+    cg.strokePath()
+
+    // The words, tipped slightly, as in a comic. Text is drawn the right way up, so flip back around each line.
+    let font = NSFont(name: "MarkerFelt-Wide", size: 255) ?? NSFont.boldSystemFont(ofSize: 215)
+    let attrs: [NSAttributedString.Key: Any] = [.font: font, .foregroundColor: NSColor(calibratedWhite: 0.114, alpha: 1)]
+    cg.saveGState()
+    cg.translateBy(x: 512, y: 450)
+    cg.rotate(by: -7 * .pi / 180)
+    cg.translateBy(x: -512, y: -450)
+    for (word, cx, baseline) in [("Do", 500.0, 420.0), ("tell!", 525.0, 640.0)] {
+        let str = NSAttributedString(string: word, attributes: attrs)
+        let w = str.size().width
+        cg.saveGState()
+        cg.translateBy(x: CGFloat(cx) - w / 2, y: CGFloat(baseline))
+        cg.scaleBy(x: 1, y: -1)
+        let line = CTLineCreateWithAttributedString(str)
+        cg.textPosition = .zero
+        CTLineDraw(line, cg)
+        cg.restoreGState()
+    }
+    cg.restoreGState()
+
     NSGraphicsContext.restoreGraphicsState()
     return rep.representation(using: .png, properties: [:])!
 }

@@ -1,6 +1,6 @@
-// Spelling underlines drawn by Tell itself (Mac app only). The page sends the
-// visible lines to the app, which asks the Mac's spell checker; Tell then
-// draws a red dotted underline under each misspelled word. Because Tell draws
+// Spelling underlines drawn by Do Tell itself (Mac app only). The page sends the
+// visible lines to the app, which asks the Mac's spell checker; Do Tell then
+// draws a red dotted underline under each misspelled word. Because Do Tell draws
 // them, they show as soon as a chapter opens and stay put while the pattern
 // colors are redrawn. In a plain browser, the browser's own checker is used.
 

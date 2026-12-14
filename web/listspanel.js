@@ -1,4 +1,4 @@
-// The Word lists panel: Tell's own lists, shared by all your books, as rows of tags.
+// The Word lists panel: Do Tell's own lists, shared by all your books, as rows of tags.
 // Click a tag to change it, × to delete it, type in the box to add. Lists can be
 // added, renamed, recolored, moved and deleted here too. Every change is saved at once.
 

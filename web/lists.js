@@ -1,4 +1,4 @@
-// Tell's own word lists: one set shared by every book, kept by Tell itself
+// Do Tell's own word lists: one set shared by every book, kept by Do Tell itself
 // (in ~/Library/Application Support/Tell/word-lists.json), not inside any book.
 //
 // Stored as plain data: [{name, color, words: [...], ly: {except: [...]} | null, advanced: [...]}].
@@ -39,7 +39,7 @@ export function fromMarkdown(text) {
 const escRe = s => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 export function toMarkdown(groups) {
   const out = ["# Review Patterns", "",
-    "> Exported from Tell. Tell keeps its own copy of these lists and does not read this file.",
+    "> Exported from Do Tell. Do Tell keeps its own copy of these lists and does not read this file.",
     "> A line \"## Name | color\" starts a group. Words are separated by commas; a * at the end matches any ending. \"regex:\" lines are raw patterns.", ""];
   for (const g of groups) {
     out.push(`## ${g.name} | ${g.color}`);
@@ -61,7 +61,7 @@ export function parseStore(text) {
   } catch {}
   return null;
 }
-export const toStore = groups => JSON.stringify({ about: "Tell's word lists, shared by all your books. Edit them in Tell's Word lists panel.", version: 1, groups }, null, 2) + "\n";
+export const toStore = groups => JSON.stringify({ about: "Do Tell's word lists, shared by all your books. Edit them in Do Tell's Word lists panel.", version: 1, groups }, null, 2) + "\n";
 
 // ---------- changes (each returns {groups, changed, note}) ----------
 const find = (groups, name) => groups.find(g => g.name === name);
