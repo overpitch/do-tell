@@ -44,9 +44,15 @@ const blankLine = Decoration.line({ class: "blank" });
 
 // Decorations for one line. Markdown markers (* ** [[ ]]) are hidden unless
 // the cursor is on that line, where they show faintly, the way Typora does.
-function decorateLine(line, showMarks, b) {
+// The one blank line markdown needs between paragraphs is drawn thin (manuscript pages have no
+// gap there). Any further blank lines are ones you added, and show at full height.
+function isSeparator(doc, line) {
+  return !line.text.trim() && line.number > 1 && !!doc.line(line.number - 1).text.trim();
+}
+
+function decorateLine(line, showMarks, b, doc) {
   const raw = line.text;
-  if (!raw.trim()) { if (!showMarks) b.add(line.from, line.from, blankLine); return; }
+  if (!raw.trim()) { if (!showMarks && isSeparator(doc, line)) b.add(line.from, line.from, blankLine); return; }
   const { text, map } = unwiki(raw);
   const lead = text.length - text.trimStart().length;
   const par = text.trim();
@@ -99,7 +105,7 @@ function build(view) {
     let pos = from;
     while (pos <= to) {
       const line = doc.lineAt(pos);
-      decorateLine(line, active.has(line.number), b);
+      decorateLine(line, active.has(line.number), b, doc);
       pos = line.to + 1;
     }
   }
@@ -118,9 +124,9 @@ const highlighter = ViewPlugin.fromClass(class {
 // Paragraphs, the way Typora treats them. In markdown a blank line separates paragraphs;
 // on screen it's drawn thin, so the arrow keys step over it instead of stopping there,
 // and Return starts a new paragraph (adding the blank line itself). ⇧Return adds a plain line break.
-// The arrow keys: do the usual move, and if it lands on a blank line, move again.
+// The arrow keys: do the usual move, and if it lands on a thin separator line, move again.
 const ARROWS = new Set(["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"]);
-const onBlank = st => st.selection.ranges.length === 1 && st.selection.main.empty && !st.doc.lineAt(st.selection.main.head).text.trim();
+const onBlank = st => st.selection.ranges.length === 1 && st.selection.main.empty && isSeparator(st.doc, st.doc.lineAt(st.selection.main.head));
 const skipBlankKeys = defaultKeymap.filter(k => ARROWS.has(k.key) && k.run).map(k => ({
   key: k.key,
   run: view => {
