@@ -46,7 +46,7 @@ const blankLine = Decoration.line({ class: "blank" });
 // the cursor is on that line, where they show faintly, the way Typora does.
 function decorateLine(line, showMarks, b) {
   const raw = line.text;
-  if (!raw.trim()) { b.add(line.from, line.from, blankLine); return; }
+  if (!raw.trim()) { if (!showMarks) b.add(line.from, line.from, blankLine); return; }
   const { text, map } = unwiki(raw);
   const lead = text.length - text.trimStart().length;
   const par = text.trim();
@@ -115,6 +115,35 @@ const highlighter = ViewPlugin.fromClass(class {
   }
 }, { decorations: v => v.decorations });
 
+// Paragraphs, the way Typora treats them. In markdown a blank line separates paragraphs;
+// on screen it's drawn thin, so the arrow keys step over it instead of stopping there,
+// and Return starts a new paragraph (adding the blank line itself). ⇧Return adds a plain line break.
+// The arrow keys: do the usual move, and if it lands on a blank line, move again.
+const ARROWS = new Set(["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"]);
+const onBlank = st => st.selection.ranges.length === 1 && st.selection.main.empty && !st.doc.lineAt(st.selection.main.head).text.trim();
+const skipBlankKeys = defaultKeymap.filter(k => ARROWS.has(k.key) && k.run).map(k => ({
+  key: k.key,
+  run: view => {
+    const start = view.state.selection;
+    if (!k.run(view)) return false;
+    for (let n = 0; n < 50 && onBlank(view.state); n++) {
+      const before = view.state.selection.main.head;
+      k.run(view);
+      if (view.state.selection.main.head === before) break;  // the start or end of the chapter
+    }
+    if (onBlank(view.state)) view.dispatch({ selection: start });  // only blank lines that way: stay put
+    return true;
+  },
+}));
+function newParagraph(view) {
+  const { state } = view;
+  if (state.selection.ranges.length > 1) return false;
+  const r = state.selection.main;
+  if (!state.doc.lineAt(r.from).text.trim()) return false;  // on a blank line: an ordinary Return
+  view.dispatch({ changes: { from: r.from, to: r.to, insert: "\n\n" }, selection: { anchor: r.from + 2 }, scrollIntoView: true, userEvent: "input" });
+  return true;
+}
+
 // Builds a fresh editor state for one chapter's text.
 export function makeState(text, { eol = "\n", onSave, onChange }) {
   return EditorState.create({
@@ -126,6 +155,9 @@ export function makeState(text, { eol = "\n", onSave, onChange }) {
       search({ top: true }),
       keymap.of([
         { key: "Mod-s", preventDefault: true, run: () => { onSave(); return true; } },
+        { key: "Enter", run: newParagraph },
+        ...skipBlankKeys,
+        { key: "Shift-Enter", run: v => { v.dispatch(v.state.replaceSelection("\n"), { scrollIntoView: true, userEvent: "input" }); return true; } },
         // The Format menu's shortcuts, as in Typora.
         ...KEYS.map(k => ({ key: k.key, preventDefault: true, run: v => format(v, k.run) })),
         ...searchKeymap, ...historyKeymap, ...defaultKeymap,
