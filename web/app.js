@@ -103,7 +103,10 @@ async function loadPatterns() {
 }
 function useLists(lists) {
   book.lists = lists;
-  const parsed = parsePatterns(L.toMarkdown(lists));
+  // "Words to avoid" always gets a tick box, even before its first word (it's saved with that word).
+  const shown = lists.some(g => g.name === L.MY_WORDS) ? lists
+    : [...lists, { name: L.MY_WORDS, color: "#b8ecf2", words: [], ly: null, advanced: [] }];
+  const parsed = parsePatterns(L.toMarkdown(shown));
   groups = parsed.groups;
   setGroups(groups);
   return parsed.problems;
