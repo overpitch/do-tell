@@ -287,7 +287,7 @@ async function openChapter(path) {
   view.setState(d.state);
   store.set("last:" + book.folder, path);
   $("chapter").value = path;
-  $("title").textContent = $("analysis-chapter").textContent = nameOf(path);
+  setTitle(path);
   place = null;
   showNotes(d);
   renderTable();
@@ -573,7 +573,7 @@ async function refreshBook() {
     // The chapter you're in went away (renamed or deleted elsewhere). With unsaved edits, stay and ask; otherwise move on.
     if (cur && (isDirty(cur) || cur.conflict)) { if (!cur.conflict) await enterConflict(cur); }
     else await openChapter(book.chapters[0]);
-  } else { $("chapter").value = current; $("title").textContent = $("analysis-chapter").textContent = nameOf(current); }
+  } else { $("chapter").value = current; setTitle(current); }
   renderTable();
 }
 
@@ -819,6 +819,13 @@ window.addEventListener("contextmenu", e => {
 window.addEventListener("beforeunload", e => {
   if ([...docs.values()].some(isDirty)) { e.preventDefault(); e.returnValue = ""; }
 });
+
+// The chapter's heading: its file name, or in manuscript format "Chapter N" as the export writes it.
+function setTitle(p) {
+  const n = book.chapters.indexOf(p) + 1;
+  $("title").innerHTML = `<span class="file">${esc(nameOf(p))}</span><span class="chap">${n ? "Chapter " + n : esc(nameOf(p))}</span>`;
+  $("analysis-chapter").textContent = nameOf(p);
+}
 
 // ---------- page settings: manuscript format, its font, smart quotes ----------
 // Each is remembered on this Mac and shown as a checkmark in the app's menus.

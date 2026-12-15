@@ -212,3 +212,19 @@ body.ms #editor .cm-line.blank{line-height:2px;font-size:2px}
 #zoombox .pct{min-width:3.2em;margin-right:.3rem}
 #zoombox button{font:inherit;font-size:17px;line-height:1;background:none;border:0;color:var(--fg);padding:.1rem .4rem;cursor:pointer}
 #zoombox button.reset{font-size:14px;color:var(--link);border-left:1px solid var(--line);margin-left:.2rem;padding-left:.6rem}
+/* As the manuscript export lays a chapter out (100_Manuscript/Smooth/export/build.py):
+   "Chapter N" about three inches down the page, the dateline lines under it centered and not bold,
+   one empty line, then the text; a scene break (two or more blank lines) is a centered "#";
+   the first paragraph of the chapter and after a break isn't indented. */
+#title .chap{display:none}
+body.ms #title .file{display:none}
+body.ms #title .chap{display:inline;font-weight:normal}
+body.ms #title{padding-top:calc(1in + 3in - 2em);padding-bottom:0}
+body.ms #editor .cm-line.top{font-weight:normal}
+body.ms #editor .cm-line.dateline:not(.top){text-align:left;text-indent:.5in}
+body.ms #editor .cm-line.first{text-indent:0}
+body.ms #editor .cm-line.blank-extra,body.ms #editor .cm-line.blank-edge{line-height:2px;font-size:2px}
+body.ms #editor .cm-line.blank-break{text-indent:0;text-align:center}
+body.ms #editor .cm-line.blank-break::before{content:"#"}
+/* outside manuscript format: the separator and the chapter's leading and trailing blank lines stay thin */
+#editor .cm-line.blank-edge{line-height:.9}

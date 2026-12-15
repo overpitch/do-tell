@@ -27,6 +27,8 @@ To check the app on a copy of a book (never on the real one), run it with one of
 
 View ▸ Manuscript Format (on by default) shows the chapter the way William Shunn's modern manuscript format sets a page: Times New Roman 12 point (View ▸ Courier New switches the font), double-spaced, each paragraph's first line indented half an inch, ragged right, on a letter-size page with one-inch margins. It changes only how the text looks, never the file.
 
+In manuscript format the chapter is also laid out the way the manuscript export (Smooth/export/build.py) lays it out: "Chapter N" about three inches down the page, the bold dateline lines at the top centered and plain, then one empty line; two or more blank lines in a row show as a centered "#" scene break; the first paragraph of a chapter and after a scene break isn't indented. The one blank line markdown needs between paragraphs takes no space, and the arrow keys step over it.
+
 Format ▸ Smart Quotes (on by default) turns a typed " or ' into a curly one as you type. Quotes already in the file, and pasted text, are left as they are.
 
 ## Zoom

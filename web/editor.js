@@ -44,15 +44,61 @@ const blankLine = Decoration.line({ class: "blank" });
 
 // Decorations for one line. Markdown markers (* ** [[ ]]) are hidden unless
 // the cursor is on that line, where they show faintly, the way Typora does.
-// The one blank line markdown needs between paragraphs is drawn thin (manuscript pages have no
-// gap there). Any further blank lines are ones you added, and show at full height.
-function isSeparator(doc, line) {
-  return !line.text.trim() && line.number > 1 && !!doc.line(line.number - 1).text.trim();
+// Blank lines, read the way your manuscript export (Smooth/export/build.py) reads them:
+// - the one blank line markdown needs between paragraphs: drawn thin (no gap on a manuscript page);
+// - two or more in a row: a scene break, which manuscript format shows as a centered "#";
+// - right after the bold dateline lines at the top: one empty line, ending the heading;
+// - at the very start or end of the chapter: nothing.
+// Outside manuscript format, every blank line past the first shows at full height.
+const DATELINE = /^\*\*[^*]+\*\*$/;
+const blank = (doc, n) => !doc.line(n).text.trim();
+// Is line n one of the bold dateline lines at the top of the chapter?
+function topDateline(doc, n) {
+  if (!DATELINE.test(doc.line(n).text.trim())) return false;
+  let seen = false;
+  for (let k = 1; k < n; k++) {
+    if (blank(doc, k)) { if (seen) return false; continue; }
+    if (!DATELINE.test(doc.line(k).text.trim())) return false;
+    seen = true;
+  }
+  return true;
 }
+// What a blank line is: "sep", "extra" (full height), "break" (the "#" line), "gap" (after the heading), "edge".
+function blankKind(doc, n) {
+  let s = n, e = n;
+  while (s > 1 && blank(doc, s - 1)) s--;
+  while (e < doc.lines && blank(doc, e + 1)) e++;
+  if (s === 1 || e === doc.lines) return "edge";
+  if (topDateline(doc, s - 1)) return n === s ? "gap" : "edge";
+  if (n === s) return "sep";
+  return n === s + 1 ? (e > s ? "break" : "sep") : "extra";
+}
+// The first paragraph of the chapter, or after the heading or a scene break, isn't indented.
+function firstParagraph(doc, n) {
+  if (n === 1) return true;
+  if (!blank(doc, n - 1)) return topDateline(doc, n - 1);
+  const k = blankKind(doc, n - 1);
+  return k === "edge" || k === "gap" || k === "break" || k === "extra";
+}
+const ms = () => document.body.classList.contains("ms");
+// Lines drawn thin, which the arrow keys step over.
+function isSeparator(doc, line) {
+  if (line.text.trim()) return false;
+  const k = blankKind(doc, line.number);
+  return k === "sep" || (ms() && (k === "extra" || k === "edge"));
+}
+const blankMarks = {};
+const blankDeco = k => (blankMarks[k] ||= Decoration.line({ class: "blank-" + k }));
+const firstLine = Decoration.line({ class: "first" });
+const topLine = Decoration.line({ class: "top" });
 
 function decorateLine(line, showMarks, b, doc) {
   const raw = line.text;
-  if (!raw.trim()) { if (!showMarks && isSeparator(doc, line)) b.add(line.from, line.from, blankLine); return; }
+  if (!raw.trim()) {
+    if (!showMarks) { const k = blankKind(doc, line.number); b.add(line.from, line.from, k === "sep" ? blankLine : blankDeco(k)); }
+    return;
+  }
+  if (firstParagraph(doc, line.number)) b.add(line.from, line.from, firstLine);
   const { text, map } = unwiki(raw);
   const lead = text.length - text.trimStart().length;
   const par = text.trim();
@@ -79,6 +125,7 @@ function decorateLine(line, showMarks, b, doc) {
   }
 
   if (a.dateline) b.add(line.from, line.from, datelineLine);
+  if (a.dateline && topDateline(doc, line.number)) b.add(line.from, line.from, topLine);
   let j = 0;
   while (j < raw.length) {
     let k = j + 1;
