@@ -23,6 +23,10 @@ The first time it opens, it asks for a book folder, and after that it reopens th
 To check the app on a copy of a book (never on the real one), run it with one of the test scripts in `tools/` (`app-selftest.js` for saving, `app-chaptertest.js` for chapter changes, `app-liststest.js` for the word lists, `app-menutest.js`, `app-paneltest.js`). Test runs keep their settings in a scratch folder, apart from yours:
 `"build/Do Tell.app/Contents/MacOS/Tell" "<copy of book folder>" --test-script tools/app-selftest.js`
 
+## Format menu
+
+The same commands and shortcuts as Typora: Strong ⌘B, Emphasis ⌘I, Underline ⌘U, Code ⌃\`, Inline Math ⌃M, Strike ⌃⇧\`, Comment ⌃-, Hyperlink ⌘K, Image ▸ Insert Image… ⌃⌘I, and Clear Format ⌘\\. Each one wraps the selection (or the word at the cursor) in the same markdown Typora writes, and pressing it again takes it off.
+
 ## Managing chapters (in the Chapter table, or the Chapter menu)
 
 - **Move** a chapter by dragging its ⠿ grip, or with ⌥⌘↑ and ⌥⌘↓ for the chapter you're reading.

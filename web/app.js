@@ -13,6 +13,7 @@ import { initLists, render as renderLists } from "./listspanel.js";
 import * as L from "./lists.js";
 import { numbered, unnumbered, looksNumbered, titleOf, setScenes, unignore, newIndex, renamesFor, notInBook, sheetOf, isSheetText } from "./chapters.js";
 import { showDialog, popMenu } from "./dialog.js";
+import { format } from "./format.js";
 
 const $ = id => document.getElementById(id);
 const POLL_MS = 1500;
@@ -834,6 +835,7 @@ window.tell = { save, saveAll, openChapter, hasUnsaved: () => [...docs.values()]
   toggleAnalysis: () => toggleBox("show-analysis"),
   toggleLists: () => toggleBox("show-lists"),
   addMyWord: word => addMyWord(word),
+  format: name => format(view, name),
   undoChapter, chapterCommand, moveChapter, newChapter, addToBook, removeFromBook, trashChapter, renameChapter, setNumbering, isNumbered,
   view: () => view, ready: () => !!(view && current),
   setSpelling: on => { setSpelling(on); if (view) view.dispatch({ effects: [spellRefresh.of(null), refresh.of(null)] }); } };

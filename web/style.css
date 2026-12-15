@@ -179,3 +179,9 @@ tr.drop-after td{box-shadow:inset 0 -3px 0 #0a63d9}
 @media (prefers-color-scheme:dark){.colors{background:#2c2c2e;border-color:#48484a}}
 
 td.num,th.num{text-align:right;color:var(--mut);font-variant-numeric:tabular-nums;width:2.2em}
+/* Format menu styles: underline, strike, code, math, comments */
+#editor .fmt-u{text-decoration:underline}
+#editor .fmt-s{text-decoration:line-through}
+#editor .fmt-code{font-family:Menlo,monospace;font-size:.88em;background:rgba(127,127,127,.13);border-radius:3px;padding:0 .15em}
+#editor .fmt-math{font-style:italic;color:#6a4fb0}
+#editor .fmt-comment{color:var(--mut);font-size:.9em}

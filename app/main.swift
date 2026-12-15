@@ -486,6 +486,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
     @objc func toggleAnalysis(_ s: Any?) { js("tell.toggleAnalysis()") }
     @objc func toggleLists(_ s: Any?) { js("tell.toggleLists()") }
     @objc func addMyWord(_ s: Any?) { js("tell.addMyWord()") }
+    @objc func format(_ s: NSMenuItem) {
+        guard let name = s.representedObject as? String else { return }
+        js("tell.format('\(name)')")
+    }
     @objc func undoChapter(_ s: Any?) { js("tell.undoChapter()") }
     @objc func newChapter(_ s: Any?) { js("tell.chapterCommand('new')") }
     @objc func moveUp(_ s: Any?) { js("tell.chapterCommand('up')") }
@@ -602,6 +606,28 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
             item("Find…", #selector(find(_:)), "f", target: self), sep(),
             item("Flag as a Word to Avoid", #selector(addMyWord(_:)), "m", [.command, .shift], target: self), sep(),
             spellItem,
+        ])
+        // Format: the same commands and shortcuts as Typora's Format menu.
+        func fmt(_ t: String, _ name: String, _ k: String, _ mods: NSEvent.ModifierFlags) -> NSMenuItem {
+            let i = item(t, #selector(format(_:)), k, mods, target: self)
+            i.representedObject = name
+            return i
+        }
+        let imageMenu = NSMenu(title: "Image")
+        imageMenu.addItem(fmt("Insert Image…", "image", "i", [.command, .control]))
+        let imageItem = NSMenuItem(title: "Image", action: nil, keyEquivalent: "")
+        imageItem.submenu = imageMenu
+        _ = menu("Format", [
+            fmt("Strong", "strong", "b", .command),
+            fmt("Emphasis", "emphasis", "i", .command),
+            fmt("Underline", "underline", "u", .command),
+            fmt("Code", "code", "`", .control), sep(),
+            fmt("Inline Math", "math", "m", .control),
+            fmt("Strike", "strike", "`", [.control, .shift]),
+            fmt("Comment", "comment", "-", .control), sep(),
+            fmt("Hyperlink", "link", "k", .command),
+            imageItem, sep(),
+            fmt("Clear Format", "clear", "\\", .command),
         ])
         _ = menu("View", [
             item("Previous Chapter", #selector(prevChapter(_:)), "[", [.command, .option], target: self),

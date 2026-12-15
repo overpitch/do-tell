@@ -10,6 +10,7 @@ import {
 import { analyzeParagraph, unwiki } from "./analysis.js";
 import { spelling, nativeSpelling } from "./spelling.js";
 import { analysisMarks } from "./marks.js";
+import { KEYS, format, formatStyles } from "./format.js";
 export { undo, redo, openSearchPanel };
 
 let groups = [];
@@ -110,6 +111,8 @@ export function makeState(text, { eol = "\n", onSave, onChange }) {
       search({ top: true }),
       keymap.of([
         { key: "Mod-s", preventDefault: true, run: () => { onSave(); return true; } },
+        // The Format menu's shortcuts, as in Typora.
+        ...KEYS.map(k => ({ key: k.key, preventDefault: true, run: v => format(v, k.run) })),
         ...searchKeymap, ...historyKeymap, ...defaultKeymap,
       ]),
       EditorView.lineWrapping,
@@ -119,6 +122,7 @@ export function makeState(text, { eol = "\n", onSave, onChange }) {
       analysisMarks,
       EditorView.updateListener.of(u => { if (u.docChanged) onChange(u); }),
       highlighter,
+      formatStyles,
     ],
   });
 }
