@@ -203,12 +203,14 @@ function refreshMenuLabels() {
 }
 
 function row(name, st, cls, link, i) {
+  // An empty chapter (no words yet) has no grade, sentence length or rate: show a dash, not a made-up number.
+  const empty = !st.words, dash = "–";
   const per = c => (1000 * c / Math.max(1, st.words)).toFixed(1);
   return `<tr class="${cls}"${i == null ? "" : ` data-i="${i}"`}><td class="grip"${i == null ? "" : ' title="Drag to move this chapter"'}>${i == null ? "" : "⠿"}</td><td class="num">${i == null ? "" : i + 1}</td>` +
     `<td>${link ? `<a href="#" data-open="${esc(link)}">${esc(name)}</a>` : esc(name)}</td>` +
-    `<td>${st.words.toLocaleString("en-US")}</td><td>${st.grade.toFixed(1)}</td>` +
-    `<td>${st.sentMean.toFixed(1)}</td><td>${st.sentSd == null ? "" : "±" + st.sentSd.toFixed(1)}</td>` +
-    st.counts.map(c => `<td title="${c} in all, ${per(c)} per 1,000 words">${c} <small>(${per(c)})</small></td>`).join("") +
+    `<td>${st.words.toLocaleString("en-US")}</td><td>${empty ? dash : st.grade.toFixed(1)}</td>` +
+    `<td>${empty ? dash : st.sentMean.toFixed(1)}</td><td>${st.sentSd == null ? "" : empty ? dash : "±" + st.sentSd.toFixed(1)}</td>` +
+    st.counts.map(c => empty ? `<td>${dash}</td>` : `<td title="${c} in all, ${per(c)} per 1,000 words">${c} <small>(${per(c)})</small></td>`).join("") +
     `<td class="more">${i == null ? "" : `<button data-more="${i}" title="Move, rename or remove this chapter">⋯</button>`}</td></tr>`;
 }
 
@@ -299,6 +301,17 @@ async function openChapter(path) {
 }
 
 // ---------- saving ----------
+// Save a Copy As… (Mac app): the open chapter, frontmatter and [NOTES] included, to a file you pick.
+// The chapter in the book stays where it is.
+async function saveCopy() {
+  const d = docs.get(current);
+  if (!d) return;
+  const r = await api.exportText(nameOf(current) + ".md", joinChapter(d.parts, bodyOf(d)));
+  if (r.status === 200) showStatus("Copy saved");
+  else if (r.status !== 204) alert("Do Tell couldn't save the copy: " + (r.error || "unknown problem"));
+}
+const unsavedNames = () => [...docs.values()].filter(isDirty).map(d => nameOf(d.path));
+
 async function save(path = current) {
   const d = docs.get(path);
   if (!d || busy) return;
@@ -890,7 +903,7 @@ window.tell = { save, saveAll, openChapter, hasUnsaved: () => [...docs.values()]
   toggleAnalysis: () => toggleBox("show-analysis"),
   toggleLists: () => toggleBox("show-lists"),
   addMyWord: word => addMyWord(word),
-  format: name => format(view, name), toggleFlag, flag, showZoom,
+  format: name => format(view, name), toggleFlag, flag, showZoom, saveCopy, unsavedNames,
   undoChapter, chapterCommand, moveChapter, newChapter, addToBook, removeFromBook, trashChapter, renameChapter, setNumbering, isNumbered,
   view: () => view, ready: () => !!(view && current),
   setSpelling: on => { setSpelling(on); if (view) view.dispatch({ effects: [spellRefresh.of(null), refresh.of(null)] }); } };
