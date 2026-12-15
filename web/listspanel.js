@@ -116,7 +116,7 @@ export function render(focus) {
   const groups = ctx.groups().slice();
   if (!groups.some(g => g.name === L.MY_WORDS)) groups.push({ name: L.MY_WORDS, color: "#b8ecf2", words: [], ly: null, advanced: [], isNew: true });
   let h = `<div class="tools"><button id="new-list">＋ New List</button><button id="export-lists" title="Save a copy of these lists as a Review Patterns.md file">Export…</button>` +
-    `<span class="hint">Click a word to change it, × to remove it, or type in a box and press Return. A * at the end matches any ending, so hesitat* finds hesitate and hesitated. ` +
+    `<span class="hint">${ctx.about ? ctx.about() + " " : ""}Click a word to change it, × to remove it, or type in a box and press Return. A * at the end matches any ending, so hesitat* finds hesitate and hesitated. ` +
     `Right-click a word in the text (or press ⇧⌘M) to put it in “${L.MY_WORDS}”.</span></div><div class="groups">`;
   groups.forEach((g, i) => {
     const count = g.words.length + (g.ly ? " + every “-ly” word" : "");

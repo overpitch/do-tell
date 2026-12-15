@@ -134,7 +134,13 @@ async function start() {
   renderTable();
   if (api.native) setSpelling((await api.spellingOn()).on !== false);
   view = makeView($("editor"));
-  initLists({ el: $("lists"), groups: () => book.lists, edit: editLists, exportLists });
+  initLists({ el: $("lists"), groups: () => book.lists, edit: editLists, exportLists, about: () => {
+    // Where the lists came from, said once, in the Word lists panel.
+    const from = book.listsFrom;
+    return !from ? "These lists are Do Tell's own, kept on this Mac and shared by all your books."
+      : from === "starter" ? "Do Tell started you off with these lists. They're kept on this Mac and shared by all your books."
+      : `Do Tell copied these lists from “Review Patterns.md”${from.startsWith("../") ? " in the folder above the book" : ""} and keeps them itself from now on, shared by all your books. That file is no longer read or changed.`;
+  } });
   $("lists").hidden = store.get("show-lists") !== "1";
   renderLists();
   initPanel({ el: $("analysis"), view: () => view, store, addWord: w => addMyWord(w),
@@ -147,11 +153,7 @@ async function start() {
 
 function setNote(list = { usedIndex: !!book.indexPath }, problems = []) {
   const where = list.usedIndex ? `in the order from ${book.indexPath}` : "in file-name order (no Longform Index.md found)";
-  const from = book.listsFrom;
-  const pat = !from ? "The word lists are Do Tell's own, shared by all your books (View ▸ Word Lists)."
-    : from === "starter" ? "Do Tell started you off with its own word lists (View ▸ Word Lists); they're shared by all your books."
-    : `Do Tell copied your word lists from “Review Patterns.md”${from.startsWith("../") ? " in the folder above the book" : ""} and keeps them itself from now on; that file is no longer read or changed.`;
-  lastNote = `“${book.title}”: ${book.chapters.length} chapters, ${where}. ${pat} ` +
+  lastNote = `“${book.title}”: ${book.chapters.length} chapters, ${where}. ` +
     "Tick a box to show that color. ⌘S saves.";
   $("note").textContent = lastNote + (problems.length ? " " + problems.join(" ") : "");
 }
