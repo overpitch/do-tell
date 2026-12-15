@@ -152,7 +152,7 @@ function setNote(list = { usedIndex: !!book.indexPath }, problems = []) {
     : from === "starter" ? "Do Tell started you off with its own word lists (View ▸ Word Lists); they're shared by all your books."
     : `Do Tell copied your word lists from “Review Patterns.md”${from.startsWith("../") ? " in the folder above the book" : ""} and keeps them itself from now on; that file is no longer read or changed.`;
   lastNote = `“${book.title}”: ${book.chapters.length} chapters, ${where}. ${pat} ` +
-    "Tick a box to show that color. ⌘S saves. In the Chapter table, the small gray number in parentheses after a count is that count per 1,000 words, so long and short chapters can be compared fairly. The reading grade is the approximate Flesch-Kincaid estimate.";
+    "Tick a box to show that color. ⌘S saves.";
   $("note").textContent = lastNote + (problems.length ? " " + problems.join(" ") : "");
 }
 
@@ -234,6 +234,7 @@ function renderTable() {
   h += row("Whole book", { words: tot.words, grade: tot.gradeW / Math.max(1, tot.words), counts: tot.counts,
     sentMean: tot.sentWords / Math.max(1, tot.sents), sentSd: null }, "total");
   h += "</table>";
+  h += `<p class="hint table-key">In the word-list columns, the first number is how many the chapter has and the small one in parentheses is that count per 1,000 words, so long and short chapters compare fairly. Reading grade is the approximate Flesch-Kincaid school grade.</p>`;
   if (book.outside && book.outside.length) h += `<div class="outside"><h3>Not in the book</h3>` +
     book.outside.map(n => `<div class="row"><span>${esc(n)}</span><button data-add-book="${esc(n)}">Add to Book</button></div>`).join("") +
     `<p class="hint">Files in this folder that Index.md doesn't list. Breakdown sheets and “00_” files never show here.</p></div>`;

@@ -203,3 +203,4 @@ body.ms #editor .cm-line.dateline{text-indent:0}
 body.ms #editor .cm-line.blank{line-height:2px;font-size:2px}
 :root{--page:#fff;--ink:#000}
 @media (prefers-color-scheme:dark){:root{--page:#232325;--ink:var(--fg)}}
+.panel .table-key{margin:.2rem 0 .8rem;max-width:60rem}
