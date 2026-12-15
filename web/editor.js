@@ -17,6 +17,21 @@ let groups = [];
 export const refresh = StateEffect.define();
 export function setGroups(g) { groups = g; }
 
+// Smart quotes: a typed " or ' becomes a curly one, opening or closing by what's before it.
+let smart = true;
+export function setSmartQuotes(on) { smart = on; }
+function smartQuote(view, from, to, text) {
+  if (!smart || (text !== '"' && text !== "'")) return false;
+  const line = view.state.doc.lineAt(from);
+  // Look past italic and bold markers (*"Hello"*) to the character that decides.
+  const before = view.state.sliceDoc(line.from, from).replace(/[*_]+$/, "");
+  const prev = before.slice(-1);
+  const opening = prev === "" || /[\s(\[{\u2014\u2013\-“‘"']/.test(prev);
+  const curly = text === '"' ? (opening ? "“" : "”") : (opening ? "‘" : "’");
+  view.dispatch({ changes: { from, to, insert: curly }, selection: { anchor: from + 1 }, userEvent: "input.type", scrollIntoView: true });
+  return true;
+}
+
 const BOLD = /\*\*([^*\n]+?)\*\*/g;
 const hidden = Decoration.replace({});
 const markCache = new Map();
@@ -123,6 +138,7 @@ export function makeState(text, { eol = "\n", onSave, onChange }) {
       EditorView.updateListener.of(u => { if (u.docChanged) onChange(u); }),
       highlighter,
       formatStyles,
+      EditorView.inputHandler.of(smartQuote),
     ],
   });
 }

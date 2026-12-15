@@ -411,6 +411,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
         if name == "notify" {
             if body["what"] as? String == "contextWord" { web.contextWord = body["value"] as? String ?? "" }
             if body["what"] as? String == "numbered" { numbered = body["value"] as? Bool ?? false }
+            if let w = body["what"] as? String, w.hasPrefix("flag-") { flags[String(w.dropFirst(5))] = body["value"] as? Bool ?? false }
             if body["what"] as? String == "unsaved" {
                 hasUnsaved = body["value"] as? Bool ?? false
                 window.isDocumentEdited = hasUnsaved
@@ -503,6 +504,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
         js("tell.setSpelling(\(spellingOn))")
     }
     var numbered = false   // the book's "Number the file names" switch, as the page last reported it
+    var flags: [String: Bool] = [:]   // manuscript format, Courier New, smart quotes, as the page last reported them
+    @objc func toggleFlag(_ s: NSMenuItem) {
+        guard let name = s.representedObject as? String else { return }
+        js("tell.toggleFlag('\(name)')")
+    }
     var spellingOn: Bool {
         get { UserDefaults.standard.object(forKey: "spellingOn") as? Bool ?? true }
         set { UserDefaults.standard.set(newValue, forKey: "spellingOn") }
@@ -510,6 +516,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
     func validateMenuItem(_ item: NSMenuItem) -> Bool {
         if item.action == #selector(toggleSpelling(_:)) { item.state = spellingOn ? .on : .off }
         if item.action == #selector(toggleNumbering(_:)) { item.state = numbered ? .on : .off }
+        if item.action == #selector(toggleFlag(_:)), let n = item.representedObject as? String { item.state = flags[n] == true ? .on : .off }
         return true
     }
     @objc func reloadPage(_ s: Any?) { confirmUnsaved { [weak self] ok in if ok { self?.web.reload() } } }
@@ -613,6 +620,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
             i.representedObject = name
             return i
         }
+        // A switch the page keeps (manuscript format, smart quotes), shown with a checkmark.
+        func flagItem(_ t: String, _ name: String) -> NSMenuItem {
+            let i = item(t, #selector(toggleFlag(_:)), target: self)
+            i.representedObject = name
+            return i
+        }
         let imageMenu = NSMenu(title: "Image")
         imageMenu.addItem(fmt("Insert Image…", "image", "i", [.command, .control]))
         let imageItem = NSMenuItem(title: "Image", action: nil, keyEquivalent: "")
@@ -627,7 +640,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
             fmt("Comment", "comment", "-", .control), sep(),
             fmt("Hyperlink", "link", "k", .command),
             imageItem, sep(),
-            fmt("Clear Format", "clear", "\\", .command),
+            fmt("Clear Format", "clear", "\\", .command), sep(),
+            flagItem("Smart Quotes", "smart"),
         ])
         _ = menu("View", [
             item("Previous Chapter", #selector(prevChapter(_:)), "[", [.command, .option], target: self),
@@ -637,6 +651,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
             item("Word Lists", #selector(toggleLists(_:)), "l", [.command, .option], target: self),
             item("Analysis", #selector(toggleAnalysis(_:)), "a", [.command, .option], target: self),
             item("Chapter Table", #selector(toggleTable(_:)), "t", [.command, .option], target: self), sep(),
+            flagItem("Manuscript Format", "ms"),
+            flagItem("Courier New", "courier"), sep(),
             item("Reload from Disk", #selector(reloadPage(_:)), "r", target: self),
             item("Enter Full Screen", #selector(NSWindow.toggleFullScreen(_:)), "f", [.command, .control]),
         ])

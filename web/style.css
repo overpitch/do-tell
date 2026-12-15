@@ -185,3 +185,21 @@ td.num,th.num{text-align:right;color:var(--mut);font-variant-numeric:tabular-num
 #editor .fmt-code{font-family:Menlo,monospace;font-size:.88em;background:rgba(127,127,127,.13);border-radius:3px;padding:0 .15em}
 #editor .fmt-math{font-style:italic;color:#6a4fb0}
 #editor .fmt-comment{color:var(--mut);font-size:.9em}
+
+/* Manuscript format (William Shunn's modern edition): Times New Roman (or Courier New) 12 point,
+   double-spaced, first lines indented half an inch, ragged right, on a letter-size page with
+   one-inch margins. On screen an inch is 96 pixels, so 12 point is 16 pixels. */
+body.ms #title,body.ms #editor{max-width:8.5in;box-sizing:border-box;padding-left:1in;padding-right:1in}
+body.ms #title,body.ms #editor{background:var(--page);border:1px solid var(--line)}
+body.ms #title{border-bottom:0}
+body.ms #editor{border-top:0;padding-bottom:1in}
+body.ms #title{font:bold 16px/2 'Times New Roman',Times,serif;color:var(--ink);text-align:center;margin:1rem auto 0;padding-top:1in;padding-bottom:2em}
+body.ms #editor .cm-scroller{font:16px/2 'Times New Roman',Times,serif}
+body.ms.courier #editor .cm-scroller,body.ms.courier #title{font-family:'Courier New',Courier,monospace}
+body.ms #editor .cm-content{color:var(--ink);text-align:left}
+body.ms #editor .cm-line{text-indent:.5in}
+body.ms #editor .cm-line.dateline{text-indent:0}
+/* No extra space between paragraphs: the blank lines markdown needs stay thin. */
+body.ms #editor .cm-line.blank{line-height:2px;font-size:2px}
+:root{--page:#fff;--ink:#000}
+@media (prefers-color-scheme:dark){:root{--page:#232325;--ink:var(--fg)}}

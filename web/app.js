@@ -5,7 +5,7 @@
 import { api } from "./api.js";
 import { parsePatterns, chapterStats } from "./analysis.js";
 import { splitChapter, joinChapter, parseIndex, chapterList } from "./book.js";
-import { makeState, makeView, setGroups, refresh, undo, redo, openSearchPanel } from "./editor.js";
+import { makeState, makeView, setGroups, setSmartQuotes, refresh, undo, redo, openSearchPanel } from "./editor.js";
 import { setSpelling, spellRefresh } from "./spelling.js";
 import { sentences, rhythm, wordList } from "./analytics.js";
 import { initPanel, runAnalysis, setPanelOpen, resetFocus } from "./panel.js";
@@ -817,6 +817,25 @@ window.addEventListener("beforeunload", e => {
   if ([...docs.values()].some(isDirty)) { e.preventDefault(); e.returnValue = ""; }
 });
 
+// ---------- page settings: manuscript format, its font, smart quotes ----------
+// Each is remembered on this Mac and shown as a checkmark in the app's menus.
+const FLAGS = { ms: true, courier: false, smart: true };
+const flag = name => { const v = store.get("flag-" + name); return v === null ? FLAGS[name] : v === "1"; };
+function applyFlags() {
+  for (const name of Object.keys(FLAGS)) {
+    const on = flag(name);
+    if (name === "smart") setSmartQuotes(on); else document.body.classList.toggle(name, on);
+    api.notify("flag-" + name, on);
+  }
+  if (view) view.requestMeasure();
+}
+function toggleFlag(name) {
+  if (!(name in FLAGS)) return;
+  store.set("flag-" + name, flag(name) ? "0" : "1");
+  applyFlags();
+}
+applyFlags();
+
 // For the Mac app (and for testing): a small set of commands it can call.
 function toggleBox(c) {
   const b = document.querySelector(`input[data-c="${c}"]`) || $(c);
@@ -835,7 +854,7 @@ window.tell = { save, saveAll, openChapter, hasUnsaved: () => [...docs.values()]
   toggleAnalysis: () => toggleBox("show-analysis"),
   toggleLists: () => toggleBox("show-lists"),
   addMyWord: word => addMyWord(word),
-  format: name => format(view, name),
+  format: name => format(view, name), toggleFlag, flag,
   undoChapter, chapterCommand, moveChapter, newChapter, addToBook, removeFromBook, trashChapter, renameChapter, setNumbering, isNumbered,
   view: () => view, ready: () => !!(view && current),
   setSpelling: on => { setSpelling(on); if (view) view.dispatch({ effects: [spellRefresh.of(null), refresh.of(null)] }); } };

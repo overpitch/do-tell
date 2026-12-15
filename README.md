@@ -23,6 +23,12 @@ The first time it opens, it asks for a book folder, and after that it reopens th
 To check the app on a copy of a book (never on the real one), run it with one of the test scripts in `tools/` (`app-selftest.js` for saving, `app-chaptertest.js` for chapter changes, `app-liststest.js` for the word lists, `app-menutest.js`, `app-paneltest.js`). Test runs keep their settings in a scratch folder, apart from yours:
 `"build/Do Tell.app/Contents/MacOS/Tell" "<copy of book folder>" --test-script tools/app-selftest.js`
 
+## Manuscript format and smart quotes
+
+View ▸ Manuscript Format (on by default) shows the chapter the way William Shunn's modern manuscript format sets a page: Times New Roman 12 point (View ▸ Courier New switches the font), double-spaced, each paragraph's first line indented half an inch, ragged right, on a letter-size page with one-inch margins. It changes only how the text looks, never the file.
+
+Format ▸ Smart Quotes (on by default) turns a typed " or ' into a curly one as you type. Quotes already in the file, and pasted text, are left as they are.
+
 ## Format menu
 
 The same commands and shortcuts as Typora: Strong ⌘B, Emphasis ⌘I, Underline ⌘U, Code ⌃`, Inline Math ⌃M, Strike ⌃⇧`, Comment ⌃-, Hyperlink ⌘K, Image ▸ Insert Image… ⌃⌘I, and Clear Format ⌘\\. Each one wraps the selection (or the word at the cursor) in the same markdown Typora writes, and pressing it again takes it off.
