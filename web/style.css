@@ -206,3 +206,9 @@ body.ms #editor .cm-line.blank{line-height:2px;font-size:2px}
 .panel .table-key{margin:.2rem 0 .8rem;max-width:60rem}
 /* status bar: word count and saved state, pinned to the bottom of the window */
 .statusbar{position:fixed;left:0;right:0;bottom:0;z-index:5;background:var(--bg);border-top:1px solid var(--line);padding:.2rem 16px;font:13px/1.5 -apple-system,Helvetica,Arial,sans-serif}
+/* zoom box (Mac app), top right like Typora's; fades out after a moment */
+#zoombox{position:fixed;top:.6rem;right:.8rem;z-index:30;display:flex;align-items:center;gap:.2rem;background:var(--bg);border:1px solid var(--line);border-radius:6px;box-shadow:0 2px 10px rgba(0,0,0,.18);padding:.25rem .5rem;font:14px/1.4 -apple-system,Helvetica,Arial,sans-serif;color:var(--fg);opacity:0;pointer-events:none;transition:opacity .4s}
+#zoombox.on{opacity:1;pointer-events:auto}
+#zoombox .pct{min-width:3.2em;margin-right:.3rem}
+#zoombox button{font:inherit;font-size:17px;line-height:1;background:none;border:0;color:var(--fg);padding:.1rem .4rem;cursor:pointer}
+#zoombox button.reset{font-size:14px;color:var(--link);border-left:1px solid var(--line);margin-left:.2rem;padding-left:.6rem}

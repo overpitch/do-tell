@@ -839,6 +839,32 @@ function toggleFlag(name) {
 }
 applyFlags();
 
+// ---------- zoom (Mac app): a small box at the top right, as in Typora ----------
+let zoomTimer = 0;
+function showZoom(pct, z) {
+  let el = $("zoombox");
+  if (!el) {
+    el = document.createElement("div");
+    el.id = "zoombox";
+    el.innerHTML = '<span class="pct"></span><button data-z="out" title="Zoom Out (⇧⌘-)">−</button><button data-z="in" title="Zoom In (⇧⌘=)">+</button><button data-z="reset" class="reset" title="Actual Size (⇧⌘0)">Reset</button>';
+    el.addEventListener("click", e => { const b = e.target.closest("[data-z]"); if (b) api.notify("zoom", b.dataset.z); });
+    el.addEventListener("mouseenter", () => clearTimeout(zoomTimer));
+    el.addEventListener("mouseleave", () => hideZoomSoon());
+    document.body.append(el);
+  }
+  el.querySelector(".pct").textContent = pct + "%";
+  el.style.zoom = String(1 / z);  // stays the same size however far the page is zoomed
+  el.classList.add("on");
+  hideZoomSoon();
+}
+function hideZoomSoon() { clearTimeout(zoomTimer); zoomTimer = setTimeout(() => $("zoombox")?.classList.remove("on"), 2500); }
+// Typora's keys, in case the menu doesn't catch them first.
+addEventListener("keydown", e => {
+  if (!e.metaKey || !e.shiftKey || e.altKey || e.ctrlKey) return;
+  const z = { Equal: "in", Minus: "out", Digit0: "reset" }[e.code];
+  if (z) { e.preventDefault(); api.notify("zoom", z); }
+});
+
 // For the Mac app (and for testing): a small set of commands it can call.
 function toggleBox(c) {
   const b = document.querySelector(`input[data-c="${c}"]`) || $(c);
@@ -857,7 +883,7 @@ window.tell = { save, saveAll, openChapter, hasUnsaved: () => [...docs.values()]
   toggleAnalysis: () => toggleBox("show-analysis"),
   toggleLists: () => toggleBox("show-lists"),
   addMyWord: word => addMyWord(word),
-  format: name => format(view, name), toggleFlag, flag,
+  format: name => format(view, name), toggleFlag, flag, showZoom,
   undoChapter, chapterCommand, moveChapter, newChapter, addToBook, removeFromBook, trashChapter, renameChapter, setNumbering, isNumbered,
   view: () => view, ready: () => !!(view && current),
   setSpelling: on => { setSpelling(on); if (view) view.dispatch({ effects: [spellRefresh.of(null), refresh.of(null)] }); } };

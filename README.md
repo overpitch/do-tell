@@ -29,6 +29,10 @@ View ▸ Manuscript Format (on by default) shows the chapter the way William Shu
 
 Format ▸ Smart Quotes (on by default) turns a typed " or ' into a curly one as you type. Quotes already in the file, and pasted text, are left as they are.
 
+## Zoom
+
+View ▸ Actual Size ⇧⌘0, Zoom In ⇧⌘= (⌘+ works too) and Zoom Out ⇧⌘-, as in Typora. Each step shows a small box at the top right with the size, − and + buttons and Reset; it fades after a moment. Do Tell remembers the size.
+
 ## Format menu
 
 The same commands and shortcuts as Typora: Strong ⌘B, Emphasis ⌘I, Underline ⌘U, Code ⌃`, Inline Math ⌃M, Strike ⌃⇧`, Comment ⌃-, Hyperlink ⌘K, Image ▸ Insert Image… ⌃⌘I, and Clear Format ⌘\\. Each one wraps the selection (or the word at the cursor) in the same markdown Typora writes, and pressing it again takes it off.

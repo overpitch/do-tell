@@ -394,6 +394,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
             : FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("Tell")
         book = Book(folder, prefs: prefs)
         if !testing { UserDefaults.standard.set(book!.folder.path, forKey: lastFolderKey) }
+        web.pageZoom = CGFloat(zoom)
         window.title = folder.lastPathComponent
         window.representedURL = folder
         hasUnsaved = false
@@ -411,6 +412,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
         if name == "notify" {
             if body["what"] as? String == "contextWord" { web.contextWord = body["value"] as? String ?? "" }
             if body["what"] as? String == "numbered" { numbered = body["value"] as? Bool ?? false }
+            if body["what"] as? String == "zoom" {
+                switch body["value"] as? String { case "in": zoomBy(1); case "out": zoomBy(-1); case "reset": setZoom(1.0); default: break }
+            }
             if let w = body["what"] as? String, w.hasPrefix("flag-") { flags[String(w.dropFirst(5))] = body["value"] as? Bool ?? false }
             if body["what"] as? String == "unsaved" {
                 hasUnsaved = body["value"] as? Bool ?? false
@@ -505,6 +509,26 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
     }
     var numbered = false   // the book's "Number the file names" switch, as the page last reported it
     var flags: [String: Bool] = [:]   // manuscript format, Courier New, smart quotes, as the page last reported them
+    // Zoom, as in Typora's View menu: the whole page grows or shrinks; the setting is remembered.
+    static let zoomSteps: [Double] = [0.5, 0.67, 0.75, 0.8, 0.9, 1.0, 1.1, 1.25, 1.5, 1.75, 2.0, 2.5, 3.0]
+    var testZoom = 1.0   // automated checks zoom without touching the real setting
+    var zoom: Double {
+        get { testing ? testZoom : (UserDefaults.standard.object(forKey: "zoom") as? Double ?? 1.0) }
+        set { if testing { testZoom = newValue } else { UserDefaults.standard.set(newValue, forKey: "zoom") } }
+    }
+    func setZoom(_ z: Double, show: Bool = true) {
+        zoom = min(3.0, max(0.5, z))
+        web.pageZoom = CGFloat(zoom)
+        if show { js("tell.showZoom(\(Int((zoom * 100).rounded())), \(zoom))") }
+    }
+    func zoomBy(_ dir: Int) {
+        let steps = AppDelegate.zoomSteps
+        if dir > 0 { setZoom(steps.first { $0 > zoom + 0.001 } ?? steps.last!) }
+        else { setZoom(steps.last { $0 < zoom - 0.001 } ?? steps.first!) }
+    }
+    @objc func zoomIn(_ s: Any?) { zoomBy(1) }
+    @objc func zoomOut(_ s: Any?) { zoomBy(-1) }
+    @objc func actualSize(_ s: Any?) { setZoom(1.0) }
     @objc func toggleFlag(_ s: NSMenuItem) {
         guard let name = s.representedObject as? String else { return }
         js("tell.toggleFlag('\(name)')")
@@ -620,6 +644,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
             i.representedObject = name
             return i
         }
+        // Typora's zoom keys: ⇧⌘0, ⇧⌘=, ⇧⌘-.
+        func zoomItem(_ t: String, _ a: Selector, _ k: String) -> NSMenuItem { item(t, a, k, [.command, .shift], target: self) }
+        // A key that works without its own line in the menu (⌘+ also zooms in).
+        func hidden(_ t: String, _ a: Selector, _ k: String) -> NSMenuItem {
+            let i = item(t, a, k, .command, target: self)
+            i.isHidden = true
+            i.allowsKeyEquivalentWhenHidden = true
+            return i
+        }
         // A switch the page keeps (manuscript format, smart quotes), shown with a checkmark.
         func flagItem(_ t: String, _ name: String) -> NSMenuItem {
             let i = item(t, #selector(toggleFlag(_:)), target: self)
@@ -651,6 +684,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
             item("Word Lists", #selector(toggleLists(_:)), "l", [.command, .option], target: self),
             item("Analysis", #selector(toggleAnalysis(_:)), "a", [.command, .option], target: self),
             item("Chapter Table", #selector(toggleTable(_:)), "t", [.command, .option], target: self), sep(),
+            zoomItem("Actual Size", #selector(actualSize(_:)), "0"),
+            zoomItem("Zoom In", #selector(zoomIn(_:)), "="),
+            zoomItem("Zoom Out", #selector(zoomOut(_:)), "-"),
+            hidden("Zoom In", #selector(zoomIn(_:)), "+"), sep(),
             flagItem("Manuscript Format", "ms"),
             flagItem("Courier New", "courier"), sep(),
             item("Reload from Disk", #selector(reloadPage(_:)), "r", target: self),
