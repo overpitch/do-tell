@@ -204,3 +204,5 @@ body.ms #editor .cm-line.blank{line-height:2px;font-size:2px}
 :root{--page:#fff;--ink:#000}
 @media (prefers-color-scheme:dark){:root{--page:#232325;--ink:var(--fg)}}
 .panel .table-key{margin:.2rem 0 .8rem;max-width:60rem}
+/* status bar: word count and saved state, pinned to the bottom of the window */
+.statusbar{position:fixed;left:0;right:0;bottom:0;z-index:5;background:var(--bg);border-top:1px solid var(--line);padding:.2rem 16px;font:13px/1.5 -apple-system,Helvetica,Arial,sans-serif}
