@@ -152,7 +152,7 @@ function setNote(list = { usedIndex: !!book.indexPath }, problems = []) {
     : from === "starter" ? "Do Tell started you off with its own word lists (View ▸ Word Lists); they're shared by all your books."
     : `Do Tell copied your word lists from “Review Patterns.md”${from.startsWith("../") ? " in the folder above the book" : ""} and keeps them itself from now on; that file is no longer read or changed.`;
   lastNote = `“${book.title}”: ${book.chapters.length} chapters, ${where}. ${pat} ` +
-    "Tick a box to show that color. ⌘S saves. In the table, the number in brackets is per 1,000 words; the reading grade is the approximate Flesch-Kincaid estimate.";
+    "Tick a box to show that color. ⌘S saves. In the Chapter table, the small gray number in parentheses after a count is that count per 1,000 words, so long and short chapters can be compared fairly. The reading grade is the approximate Flesch-Kincaid estimate.";
   $("note").textContent = lastNote + (problems.length ? " " + problems.join(" ") : "");
 }
 
@@ -206,7 +206,7 @@ function row(name, st, cls, link, i) {
     `<td>${link ? `<a href="#" data-open="${esc(link)}">${esc(name)}</a>` : esc(name)}</td>` +
     `<td>${st.words.toLocaleString("en-US")}</td><td>${st.grade.toFixed(1)}</td>` +
     `<td>${st.sentMean.toFixed(1)}</td><td>${st.sentSd == null ? "" : "±" + st.sentSd.toFixed(1)}</td>` +
-    st.counts.map(c => `<td>${c} <small>(${per(c)})</small></td>`).join("") +
+    st.counts.map(c => `<td title="${c} in all, ${per(c)} per 1,000 words">${c} <small>(${per(c)})</small></td>`).join("") +
     `<td class="more">${i == null ? "" : `<button data-more="${i}" title="Move, rename or remove this chapter">⋯</button>`}</td></tr>`;
 }
 
