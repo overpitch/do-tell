@@ -25,7 +25,7 @@ To check the app on a copy of a book (never on the real one), run it with one of
 
 ## Format menu
 
-The same commands and shortcuts as Typora: Strong ⌘B, Emphasis ⌘I, Underline ⌘U, Code ⌃\`, Inline Math ⌃M, Strike ⌃⇧\`, Comment ⌃-, Hyperlink ⌘K, Image ▸ Insert Image… ⌃⌘I, and Clear Format ⌘\\. Each one wraps the selection (or the word at the cursor) in the same markdown Typora writes, and pressing it again takes it off.
+The same commands and shortcuts as Typora: Strong ⌘B, Emphasis ⌘I, Underline ⌘U, Code ⌃`, Inline Math ⌃M, Strike ⌃⇧`, Comment ⌃-, Hyperlink ⌘K, Image ▸ Insert Image… ⌃⌘I, and Clear Format ⌘\\. Each one wraps the selection (or the word at the cursor) in the same markdown Typora writes, and pressing it again takes it off.
 
 ## Managing chapters (in the Chapter table, or the Chapter menu)
 
