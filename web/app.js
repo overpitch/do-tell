@@ -153,9 +153,9 @@ async function start() {
 
 function setNote(list = { usedIndex: !!book.indexPath }, problems = []) {
   const where = list.usedIndex ? `in the order from ${book.indexPath}` : "in file-name order (no Longform Index.md found)";
-  lastNote = `“${book.title}”: ${book.chapters.length} chapters, ${where}. ` +
-    "Tick a box to show that color. ⌘S saves.";
-  $("note").textContent = lastNote + (problems.length ? " " + problems.join(" ") : "");
+  // Which book and what order: said in the Chapter table. Above the text, only problems show.
+  lastNote = `“${book.title}”: ${book.chapters.length} chapters, ${where}.`;
+  $("note").textContent = problems.join(" ");
 }
 
 // ---------- tick boxes ----------
@@ -220,7 +220,7 @@ function renderTable() {
   const u = undoStack[undoStack.length - 1];
   let h = `<div class="tools"><button id="new-chapter" title="Add a chapter after the one you're reading">＋ New Chapter</button>` +
     `<label class="switch" title="Keep a number in front of every chapter's file name, matching its place in the book"><input type="checkbox" id="numbered"${isNumbered() ? " checked" : ""}><i></i> Number the file names</label>` +
-    `<span class="hint">Drag ⠿ to move a chapter${isNumbered() ? "; the numbers update by themselves" : ""}.</span>` +
+    `<span class="hint">${esc(lastNote)} Drag ⠿ to move a chapter${isNumbered() ? "; the numbers update by themselves" : ""}.</span>` +
     (u ? `<button id="undo-chapter" class="link" title="Edit ▸ Undo Chapter Change">Undo: ${esc(u.label.replace(/\.$/, ""))}</button>` : "") + `</div>`;
   h += "<table><tr><th class=\"grip\"></th><th class=\"num\">No.</th><th>Chapter</th><th>Words</th><th>Reading grade</th><th>Average sentence</th><th>Variety</th>" +
     groups.map(g => `<th>${esc(g.name)}</th>`).join("") + "<th></th></tr>";
@@ -408,7 +408,7 @@ async function reloadPatterns(focus) {
   renderTable();
   renderLists(focus);
   runAnalysis();
-  $("note").textContent = lastNote + (problems.length ? " " + problems.join(" ") : "");
+  $("note").textContent = problems.join(" ");
 }
 
 // Change the word lists. `op` gets the lists as saved and returns {groups, changed, note}.
