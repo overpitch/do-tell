@@ -39,7 +39,7 @@ A chapter without a sheet gets one when you open it (the status bar says so), an
 
 ### Breakdown questions
 
-The questions you answer before filling in a sheet ("For each scene: Who has the most to lose?…") live at the bottom of the same sheet file, under "# Breakdown Questions", below some blank space so they stay out of the way in Typora. No extra file. Tick "Questions" in the top bar (or View ▸ Breakdown Questions, ⌥⌘K) to see them in their own panel, between the chapter and the sheet. The sheet panel stops just above them, so nothing shows twice. ⌘S saves both into the one file, and the sheet part is kept exactly as it was.
+The questions you answer before filling in a sheet ("For each scene: Who has the most to lose?…") live at the bottom of the same sheet file, under "# Breakdown Questions", below some blank space so they stay out of the way in Typora. No extra file. Tick "Questions" in the top bar (or View ▸ Breakdown Questions, ⌥⌘K) to see them. While they show, the chapter steps aside: the questions fill the left half of the window and the sheet the right. Untick Questions to bring the chapter back. The sheet panel stops just above them, so nothing shows twice. ⌘S saves both into the one file, and the sheet part is kept exactly as it was.
 
 Every new sheet gets a fresh copy of the questions. An older sheet without them gets them when you show the Questions panel for it, as an unsaved edit that ⌘S keeps. The questions come from Do Tell's own questions template (Chapter ▸ Edit Breakdown Questions Template…).
 

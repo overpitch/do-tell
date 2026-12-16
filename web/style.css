@@ -231,15 +231,16 @@ body.ms #editor .cm-line.blank-break::before{content:"#"}
 #editor .cm-line.blank-edge{line-height:.9}
 
 /* Breakdown sheet and its questions: panels on the right, beside the chapter; plain text, flush left.
-   Questions sit between the chapter and the sheet when both are open. */
+   While the questions show, the chapter steps aside: questions on the left half, the sheet on the right. */
 .side{display:none}
 body.show-sheet{--sheet-w:min(42vw,40rem)}
-body.show-questions{--q-w:min(42vw,40rem)}
-body.show-sheet.show-questions{--sheet-w:min(34vw,36rem);--q-w:min(30vw,32rem)}
+body.show-questions{--sheet-w:50vw}
+body.show-questions:not(.show-sheet){--sheet-w:0px}
 body.show-sheet #sheet,body.show-questions #questions{display:flex;flex-direction:column;position:fixed;top:var(--bar-h,90px);bottom:1.9rem;z-index:4;background:var(--bg);border-left:1px solid var(--line)}
 #sheet{right:0;width:var(--sheet-w)}
-#questions{right:var(--sheet-w,0px);width:var(--q-w)}
-body.show-sheet main,body.show-questions main{margin-right:calc(var(--sheet-w,0px) + var(--q-w,0px))}
+#questions{left:0;right:var(--sheet-w,0px)}
+body.show-questions main{display:none}
+body.show-sheet main{margin-right:var(--sheet-w)}
 .side header{display:flex;flex-wrap:wrap;align-items:baseline;gap:.2rem .7rem;padding:.5rem 1rem;border-bottom:1px solid var(--line);font:14px/1.4 -apple-system,Helvetica,Arial,sans-serif}
 .side header h2{font:600 16px/1.4 -apple-system,Helvetica,Arial,sans-serif;margin:0}
 .side header .sub{flex-basis:100%;margin:0;color:var(--mut);font-size:12.5px}

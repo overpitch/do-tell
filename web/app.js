@@ -831,9 +831,13 @@ function setSheetOpen(on) {
   if (!on && editingTemplate("sheet")) closeTemplate("sheet");
 }
 $("show-sheet").addEventListener("change", () => setSheetOpen($("show-sheet").checked));
-// The breakdown questions: a panel between the chapter and the sheet, showing the bottom of the sheet's file.
+// The breakdown questions, the bottom of the sheet's file. While they show, the chapter steps aside:
+// questions on the left, the sheet on the right. Unticking brings the chapter back (and the sheet as it was).
 const questionsOpen = () => document.body.classList.contains("show-questions");
 function setQuestionsOpen(on) {
+  if (on === questionsOpen()) return;
+  if (on) { store.set("sheet-before-questions", sheetOpen() ? "1" : "0"); if (!sheetOpen()) setSheetOpen(true); }
+  else if (store.get("sheet-before-questions") === "0" && sheetOpen()) setSheetOpen(false);
   document.body.classList.toggle("show-questions", on);
   $("show-questions").checked = on;
   store.set("show-questions", on ? "1" : "0");

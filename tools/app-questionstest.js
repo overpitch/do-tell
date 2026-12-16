@@ -17,6 +17,8 @@ tell.toggleQuestions(); await sleep(400);
 const qv = tell.questionsView();
 ok("the questions panel shows the questions", has("show-questions") && qv.state.doc.toString().startsWith("For each scene:"));
 ok("adding them counts as unsaved", tell.hasUnsaved());
+ok("the chapter steps aside: questions left, sheet right", getComputedStyle(document.querySelector("main")).display === "none" && has("show-sheet")
+  && document.getElementById("questions").getBoundingClientRect().left === 0 && Math.abs(document.getElementById("questions").getBoundingClientRect().right - document.getElementById("sheet").getBoundingClientRect().left) < 2);
 ok("the panel is titled with the chapter", /^Breakdown Questions - Chapter 3, /.test(document.getElementById("questions-name").textContent));
 const at = qv.state.doc.toString().indexOf("(should be your POV)") + "(should be your POV)".length;
 qv.dispatch({ changes: { from: at, insert: " ANSWER-ONE" } });
@@ -26,7 +28,6 @@ ok("save keeps the sheet exactly and puts the questions below it", r.text.starts
 ok("nothing unsaved after saving", !tell.hasUnsaved());
 
 // The sheet panel shows only the part above the questions; editing it leaves the answers alone.
-tell.toggleSheet(); await sleep(300);
 const sv = tell.sheetView();
 ok("the sheet panel stops above the questions", sv.state.doc.toString() === before.slice(0, sv.state.doc.length) && !sv.state.doc.toString().includes("Breakdown Questions") && !sv.state.doc.toString().includes("&nbsp;\n\n&nbsp;\n\n&nbsp;"));
 const pov = sv.state.doc.toString().indexOf("POV - ") + 6;
@@ -59,5 +60,6 @@ await tell.openChapter(p3); await sleep(500);
 r = await api.read(sp3);
 ok("the next new sheet uses the edited template", r.text.includes("# Breakdown Questions\n\nTEMPLATE-EDIT For each scene:"));
 
-tell.toggleQuestions(); tell.toggleSheet();
+tell.toggleQuestions(); await sleep(200);
+ok("unticking Questions brings the chapter back, and closes the sheet it opened", getComputedStyle(document.querySelector("main")).display !== "none" && !has("show-sheet"));
 return out.join("\n");
