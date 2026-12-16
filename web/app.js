@@ -14,7 +14,7 @@ import * as L from "./lists.js";
 import { numbered, unnumbered, looksNumbered, titleOf, setScenes, unignore, newIndex, renamesFor, notInBook, sheetOf, isSheetText } from "./chapters.js";
 import { showDialog, popMenu } from "./dialog.js";
 import { format } from "./format.js";
-import { syncHeadings, sameApartFromHeading, templateText, initSheet, ensureSheet, showSheet, saveSheets, watchSheets, unsavedSheets, renamed as sheetsRenamed, editTemplate, closeTemplate, editingTemplate, sheetView } from "./sheet.js";
+import { syncHeadings, sameApartFromHeading, templateText, initSheet, ensureSheet, showSheet, saveSheets, watchSheets, unsavedSheets, renamed as sheetsRenamed, editTemplate, closeTemplate, editingTemplate, sheetView, questionsView, newSheetText } from "./sheet.js";
 
 const $ = id => document.getElementById(id);
 const POLL_MS = 1500;
@@ -149,8 +149,9 @@ async function start() {
   renderLists();
   initSheet({ chapterLabel: p => { const n = book.chapters.indexOf(p) + 1, name = nameOf(p).replace(/^\d+[\s_.-]+/, ""); return n ? `Chapter ${n}, ${name}` : name; },
     status: t => showStatus(t), changed: () => showStatus(""), saveAll: () => save(current),
-    close: () => setSheetOpen(false), afterTemplate: () => { if (sheetOpen() && current) showSheet(current); } });
+    close: kind => (kind === "questions" ? setQuestionsOpen(false) : setSheetOpen(false)), afterTemplate: () => { if (current) showSheet(current); } });
   if (store.get("show-sheet") === "1") document.body.classList.add("show-sheet"), $("show-sheet").checked = true;
+  if (store.get("show-questions") === "1") document.body.classList.add("show-questions"), $("show-questions").checked = true;
   initPanel({ el: $("analysis"), view: () => view, store, addWord: w => addMyWord(w),
     otherLists: () => book.chapters.filter(p => p !== current && docs.get(p)).map(p => docs.get(p).stats.wordList) });
   setPanelOpen(store.get("show-analysis") === "1");
@@ -308,7 +309,7 @@ async function openChapter(path) {
   runAnalysis();
   requestAnimationFrame(() => window.scrollTo(0, d.scroll || 0));
   // Every chapter has a breakdown sheet: made from the template if it's missing.
-  if (sheetOpen()) await showSheet(path); else await ensureSheet(path);
+  if (sheetOpen() || questionsOpen()) await showSheet(path); else await ensureSheet(path);
 }
 
 // ---------- saving ----------
@@ -715,7 +716,7 @@ async function undoChapter() {
       await api.trash(p);
       // Its breakdown sheet too, if it's still just the template Do Tell copied.
       const sp = dirPrefix() + sheetOf(n) + ".md", sr = await api.read(sp);
-      if (sr.exists && sameApartFromHeading(sr.text, await templateText())) await api.trash(sp);
+      if (sr.exists && (sameApartFromHeading(sr.text, await newSheetText()) || sameApartFromHeading(sr.text, await templateText()))) await api.trash(sp);
     }
   }
   if (ok) await refreshBook();
@@ -826,11 +827,21 @@ function setSheetOpen(on) {
   document.body.classList.toggle("show-sheet", on);
   $("show-sheet").checked = on;
   store.set("show-sheet", on ? "1" : "0");
-  if (on && current && !editingTemplate()) showSheet(current);
-  if (!on && editingTemplate()) closeTemplate();
+  if (on && current) showSheet(current);
+  if (!on && editingTemplate("sheet")) closeTemplate("sheet");
 }
 $("show-sheet").addEventListener("change", () => setSheetOpen($("show-sheet").checked));
-const focusedView = () => (sheetView() && sheetView().hasFocus ? sheetView() : view);
+// The breakdown questions: a panel between the chapter and the sheet, showing the bottom of the sheet's file.
+const questionsOpen = () => document.body.classList.contains("show-questions");
+function setQuestionsOpen(on) {
+  document.body.classList.toggle("show-questions", on);
+  $("show-questions").checked = on;
+  store.set("show-questions", on ? "1" : "0");
+  if (on && current) showSheet(current);
+  if (!on && editingTemplate("questions")) closeTemplate("questions");
+}
+$("show-questions").addEventListener("change", () => setQuestionsOpen($("show-questions").checked));
+const focusedView = () => [sheetView(), questionsView()].find(v => v && v.hasFocus) || view;
 document.querySelectorAll("[data-close]").forEach(b => b.addEventListener("click", () => toggleBox(b.dataset.close)));
 new ResizeObserver(() => document.documentElement.style.setProperty("--bar-h", barHeight() + "px")).observe(document.querySelector(".bar"));
 
@@ -938,7 +949,9 @@ window.tell = { save, saveAll, openChapter, hasUnsaved: () => [...docs.values()]
   addMyWord: word => addMyWord(word),
   format: name => format(focusedView(), name), toggleFlag, flag, showZoom, saveCopy, unsavedNames,
   toggleSheet: () => setSheetOpen(!sheetOpen()), sheetView,
-  editTemplate: async () => { if (!sheetOpen()) setSheetOpen(true); await editTemplate(); },
+  editTemplate: async () => { if (!sheetOpen()) setSheetOpen(true); await editTemplate("sheet"); },
+  toggleQuestions: () => setQuestionsOpen(!questionsOpen()), questionsView,
+  editQuestionsTemplate: async () => { if (!questionsOpen()) setQuestionsOpen(true); await editTemplate("questions"); },
   undoChapter, chapterCommand, moveChapter, newChapter, addToBook, removeFromBook, trashChapter, renameChapter, setNumbering, isNumbered,
   view: () => view, ready: () => !!(view && current),
   setSpelling: on => { setSpelling(on); if (view) view.dispatch({ effects: [spellRefresh.of(null), refresh.of(null)] }); } };
