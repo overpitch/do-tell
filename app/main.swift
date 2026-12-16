@@ -575,14 +575,29 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
         }
         a.addButton(withTitle: "Cancel")
         a.addButton(withTitle: "Don't Save")
-        switch a.runModal() {
-        case .alertFirstButtonReturn:
-            web.callAsyncJavaScript("await tell.saveAll(); return tell.hasUnsaved();", arguments: [:], in: nil, in: .page) { r in
-                // If a chapter clashed with another app, stay so you can decide.
-                if case .success(let v) = r, (v as? Bool) == false { done(true) } else { done(false) }
+        present(a) { [weak self] answer in
+            guard let self = self else { return done(false) }
+            switch answer {
+            case .alertFirstButtonReturn:
+                self.web.callAsyncJavaScript("await tell.saveAll(); return tell.hasUnsaved();", arguments: [:], in: nil, in: .page) { r in
+                    // If a chapter clashed with another app, stay so you can decide.
+                    if case .success(let v) = r, (v as? Bool) == false { done(true) } else { done(false) }
+                }
+            case .alertThirdButtonReturn: done(true)
+            default: done(false)
             }
-        case .alertThirdButtonReturn: done(true)
-        default: done(false)
+        }
+    }
+
+    /// Shows a question attached to the window (a sheet), so it appears in full screen too.
+    /// A free-floating dialog would open on the ordinary desktop, out of sight of a full-screen window.
+    func present(_ a: NSAlert, _ answer: @escaping (NSApplication.ModalResponse) -> Void) {
+        if window.isMiniaturized { window.deminiaturize(nil) }
+        if window.isVisible, window.attachedSheet == nil {
+            NSApp.activate(ignoringOtherApps: true)
+            a.beginSheetModal(for: window, completionHandler: answer)
+        } else {
+            answer(a.runModal())
         }
     }
 
@@ -603,11 +618,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
 
     // Let the page's alert() and confirm() appear as Mac dialogs.
     func webView(_ w: WKWebView, runJavaScriptAlertPanelWithMessage msg: String, initiatedByFrame f: WKFrameInfo, completionHandler: @escaping () -> Void) {
-        let a = NSAlert(); a.messageText = msg; a.runModal(); completionHandler()
+        let a = NSAlert(); a.messageText = msg; present(a) { _ in completionHandler() }
     }
     func webView(_ w: WKWebView, runJavaScriptConfirmPanelWithMessage msg: String, initiatedByFrame f: WKFrameInfo, completionHandler: @escaping (Bool) -> Void) {
         let a = NSAlert(); a.messageText = msg; a.addButton(withTitle: "OK"); a.addButton(withTitle: "Cancel")
-        completionHandler(a.runModal() == .alertFirstButtonReturn)
+        present(a) { completionHandler($0 == .alertFirstButtonReturn) }
     }
 
     // MARK: menus
