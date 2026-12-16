@@ -228,6 +228,51 @@ export function makeState(text, { eol = "\n", onSave, onChange }) {
   });
 }
 
+// In plain notes, markdown's own marks (# before a heading, **, &nbsp;) are shown faintly, never hidden.
+const PLAIN_MARKS = /^#{1,6}\s|\*\*|&nbsp;/g;
+const faintMark = Decoration.mark({ class: "md-mark" });
+const headingLine = Decoration.line({ class: "plain-h" });
+const plainMarks = ViewPlugin.fromClass(class {
+  constructor(view) { this.decorations = this.build(view); }
+  update(u) { if (u.docChanged || u.viewportChanged) this.decorations = this.build(u.view); }
+  build(view) {
+    const b = new RangeSetBuilder();
+    for (const { from, to } of view.visibleRanges) {
+      for (let pos = from; pos <= to;) {
+        const line = view.state.doc.lineAt(pos);
+        if (/^#{1,6}\s/.test(line.text)) b.add(line.from, line.from, headingLine);
+        for (const m of line.text.matchAll(PLAIN_MARKS)) b.add(line.from + m.index, line.from + m.index + m[0].length, faintMark);
+        pos = line.to + 1;
+      }
+    }
+    return b.finish();
+  }
+}, { decorations: v => v.decorations });
+
+// A plain text editor, for breakdown sheets and templates: your notes exactly as written,
+// no pattern colors, no hidden markers, no paragraph tricks. Spelling and smart quotes still apply.
+export function makePlainState(text, { eol = "\n", onSave, onChange }) {
+  return EditorState.create({
+    doc: text,
+    extensions: [
+      EditorState.lineSeparator.of(eol),
+      history(),
+      search({ top: true }),
+      keymap.of([
+        { key: "Mod-s", preventDefault: true, run: () => { onSave(); return true; } },
+        ...KEYS.map(k => ({ key: k.key, preventDefault: true, run: v => format(v, k.run) })),
+        ...searchKeymap, ...historyKeymap, ...defaultKeymap,
+      ]),
+      EditorView.lineWrapping,
+      EditorView.contentAttributes.of({ spellcheck: nativeSpelling ? "false" : "true", autocorrect: "off", autocapitalize: "sentences" }),
+      spelling,
+      EditorView.updateListener.of(u => { if (u.docChanged) onChange(u); }),
+      EditorView.inputHandler.of(smartQuote),
+      plainMarks,
+    ],
+  });
+}
+
 export function makeView(parent) {
   return new EditorView({ parent });
 }

@@ -14,6 +14,7 @@ import * as L from "./lists.js";
 import { numbered, unnumbered, looksNumbered, titleOf, setScenes, unignore, newIndex, renamesFor, notInBook, sheetOf, isSheetText } from "./chapters.js";
 import { showDialog, popMenu } from "./dialog.js";
 import { format } from "./format.js";
+import { templateText, initSheet, ensureSheet, showSheet, saveSheets, watchSheets, unsavedSheets, renamed as sheetsRenamed, editTemplate, closeTemplate, editingTemplate, sheetView } from "./sheet.js";
 
 const $ = id => document.getElementById(id);
 const POLL_MS = 1500;
@@ -146,6 +147,9 @@ async function start() {
   } });
   $("lists").hidden = store.get("show-lists") !== "1";
   renderLists();
+  initSheet({ status: t => showStatus(t), changed: () => showStatus(""), saveAll: () => save(current),
+    close: () => setSheetOpen(false), afterTemplate: () => { if (sheetOpen() && current) showSheet(current); } });
+  if (store.get("show-sheet") === "1") document.body.classList.add("show-sheet"), $("show-sheet").checked = true;
   initPanel({ el: $("analysis"), view: () => view, store, addWord: w => addMyWord(w),
     otherLists: () => book.chapters.filter(p => p !== current && docs.get(p)).map(p => docs.get(p).stats.wordList) });
   setPanelOpen(store.get("show-analysis") === "1");
@@ -270,7 +274,7 @@ function showStatus(extra) {
   const dirty = isDirty(d);
   const st = $("status");
   st.className = "status" + (dirty ? " dirty" : "");
-  api.notify("unsaved", [...docs.values()].some(isDirty));
+  api.notify("unsaved", [...docs.values()].some(isDirty) || unsavedSheets().length > 0);
   st.textContent = `${d.stats.words.toLocaleString("en-US")} words · ` +
     (d.conflict ? "Changed in another app, see above" : dirty ? "Unsaved changes" : statusExtra || "Saved");
   refreshMenuLabels();
@@ -301,6 +305,8 @@ async function openChapter(path) {
   resetFocus();
   runAnalysis();
   requestAnimationFrame(() => window.scrollTo(0, d.scroll || 0));
+  // Every chapter has a breakdown sheet: made from the template if it's missing.
+  if (sheetOpen()) await showSheet(path); else await ensureSheet(path);
 }
 
 // ---------- saving ----------
@@ -313,13 +319,15 @@ async function saveCopy() {
   if (r.status === 200) showStatus("Copy saved");
   else if (r.status !== 204) alert("Do Tell couldn't save the copy: " + (r.error || "unknown problem"));
 }
-const unsavedNames = () => [...docs.values()].filter(isDirty).map(d => nameOf(d.path));
+const unsavedNames = () => [...docs.values()].filter(isDirty).map(d => nameOf(d.path)).concat(unsavedSheets().map(s => nameOf(s.path).replace(/\.md$/, "")));
 
 async function save(path = current) {
+  let sheetSaved = false;
+  if (unsavedSheets().length && !busy) { busy = true; try { sheetSaved = await saveSheets(); } finally { busy = false; } }
   const d = docs.get(path);
   if (!d || busy) return;
   if (d.conflict) { showBanner(); return; }
-  if (!isDirty(d)) { showStatus("Saved (nothing changed)"); return; }
+  if (!isDirty(d)) { showStatus(sheetSaved ? "Saved " + clock() : "Saved (nothing changed)"); return; }
   busy = true;
   showStatus("Saving…");
   const body = bodyOf(d);
@@ -345,6 +353,7 @@ async function save(path = current) {
 
 async function saveAll() {
   for (const p of book.chapters) { const d = docs.get(p); if (d && isDirty(d) && !d.conflict) await save(p); }
+  if (unsavedSheets().length) { busy = true; try { await saveSheets(); } finally { busy = false; } showStatus(""); }
 }
 
 // ---------- changes made in other apps ----------
@@ -505,6 +514,7 @@ async function watch() {
       if (p === current) showStatus("Reloaded " + clock() + ", changed in another app");
       renderTable();
     }
+    if (!busy) await watchSheets();
   } catch (e) {
     showStatus("Can't reach the Do Tell helper. Is it still running?");
   }
@@ -537,6 +547,7 @@ async function applyChapters(order, { label, renameTo = new Map(), numberedNow =
     if (pairs.length) {
       const r = await api.rename(pairs.map(([a, b]) => [md(a), md(b)]));
       if (r.status !== 200) { alert("Do Tell couldn't rename the chapter files: " + (r.error || "unknown problem") + "\nNothing was changed."); return false; }
+      sheetsRenamed(pairs.map(([a, b]) => [md(a), md(b)]));
     }
     // Index.md: only its scenes list changes. If another app saved it a moment ago, redo the change on the newer text.
     const old = new Set(before);
@@ -551,7 +562,7 @@ async function applyChapters(order, { label, renameTo = new Map(), numberedNow =
       else if (w.status !== 409) break;
     }
     if (!wrote) {
-      if (pairs.length) await api.rename(pairs.map(([a, b]) => [md(b), md(a)]));
+      if (pairs.length) { await api.rename(pairs.map(([a, b]) => [md(b), md(a)])); sheetsRenamed(pairs.map(([a, b]) => [md(b), md(a)])); }
       alert("Do Tell couldn't update " + indexPath + ", so it put everything back as it was.");
       return false;
     }
@@ -697,7 +708,12 @@ async function undoChapter() {
   // A chapter that was just created and is still empty goes to the Trash again.
   if (ok) for (const n of u.created) {
     const p = dirPrefix() + n + ".md", r = await api.read(p);
-    if (r.exists && !r.text.trim()) await api.trash(p);
+    if (r.exists && !r.text.trim()) {
+      await api.trash(p);
+      // Its breakdown sheet too, if it's still just the template Do Tell copied.
+      const sp = dirPrefix() + sheetOf(n) + ".md", sr = await api.read(sp);
+      if (sr.exists && sr.text === await templateText()) await api.trash(sp);
+    }
   }
   if (ok) await refreshBook();
 }
@@ -801,6 +817,17 @@ function panelBox(id, panel, show) {
 panelBox("show-table", "table", () => renderTable());
 panelBox("show-lists", "lists", on => { $("lists").hidden = !on; renderLists(); });
 panelBox("show-analysis", "analysis", on => setPanelOpen(on));
+// The breakdown sheet: a panel on the right, beside the chapter.
+const sheetOpen = () => document.body.classList.contains("show-sheet");
+function setSheetOpen(on) {
+  document.body.classList.toggle("show-sheet", on);
+  $("show-sheet").checked = on;
+  store.set("show-sheet", on ? "1" : "0");
+  if (on && current && !editingTemplate()) showSheet(current);
+  if (!on && editingTemplate()) closeTemplate();
+}
+$("show-sheet").addEventListener("change", () => setSheetOpen($("show-sheet").checked));
+const focusedView = () => (sheetView() && sheetView().hasFocus ? sheetView() : view);
 document.querySelectorAll("[data-close]").forEach(b => b.addEventListener("click", () => toggleBox(b.dataset.close)));
 new ResizeObserver(() => document.documentElement.style.setProperty("--bar-h", barHeight() + "px")).observe(document.querySelector(".bar"));
 
@@ -896,9 +923,9 @@ function toggleBox(c) {
 const step = n => { const i = book.chapters.indexOf(current) + n; if (i >= 0 && i < book.chapters.length) openChapter(book.chapters[i]); };
 
 // For the Mac app's menus (and for testing): a small set of commands it can call.
-window.tell = { save, saveAll, openChapter, hasUnsaved: () => [...docs.values()].some(isDirty),
+window.tell = { save, saveAll, openChapter, hasUnsaved: () => [...docs.values()].some(isDirty) || unsavedSheets().length > 0,
   chapters: () => book.chapters, current: () => current, docs, book,
-  undo: () => view && undo(view), redo: () => view && redo(view),
+  undo: () => view && undo(focusedView()), redo: () => view && redo(focusedView()),
   find: () => view && openSearchPanel(view),
   next: () => step(1), prev: () => step(-1),
   toggleDialogOnly: () => toggleBox("only-dialog"), toggleDialog: () => toggleBox("on-dlg"),
@@ -906,7 +933,9 @@ window.tell = { save, saveAll, openChapter, hasUnsaved: () => [...docs.values()]
   toggleAnalysis: () => toggleBox("show-analysis"),
   toggleLists: () => toggleBox("show-lists"),
   addMyWord: word => addMyWord(word),
-  format: name => format(view, name), toggleFlag, flag, showZoom, saveCopy, unsavedNames,
+  format: name => format(focusedView(), name), toggleFlag, flag, showZoom, saveCopy, unsavedNames,
+  toggleSheet: () => setSheetOpen(!sheetOpen()), sheetView,
+  editTemplate: async () => { if (!sheetOpen()) setSheetOpen(true); await editTemplate(); },
   undoChapter, chapterCommand, moveChapter, newChapter, addToBook, removeFromBook, trashChapter, renameChapter, setNumbering, isNumbered,
   view: () => view, ready: () => !!(view && current),
   setSpelling: on => { setSpelling(on); if (view) view.dispatch({ effects: [spellRefresh.of(null), refresh.of(null)] }); } };

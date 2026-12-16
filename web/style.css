@@ -229,3 +229,26 @@ body.ms #editor .cm-line.blank-break{text-indent:0;text-align:center}
 body.ms #editor .cm-line.blank-break::before{content:"#"}
 /* outside manuscript format: the separator and the chapter's leading and trailing blank lines stay thin */
 #editor .cm-line.blank-edge{line-height:.9}
+
+/* Breakdown sheet: a panel on the right, beside the chapter; plain text, flush left. */
+#sheet{display:none}
+body.show-sheet #sheet{display:flex;flex-direction:column;position:fixed;right:0;top:var(--bar-h,90px);bottom:1.9rem;width:min(42vw,40rem);z-index:4;background:var(--bg);border-left:1px solid var(--line)}
+body.show-sheet main{margin-right:min(42vw,40rem)}
+#sheet header{display:flex;flex-wrap:wrap;align-items:baseline;gap:.2rem .7rem;padding:.5rem 1rem;border-bottom:1px solid var(--line);font:14px/1.4 -apple-system,Helvetica,Arial,sans-serif}
+#sheet header h2{font:600 16px/1.4 -apple-system,Helvetica,Arial,sans-serif;margin:0}
+#sheet header .sub{flex-basis:100%;margin:0;color:var(--mut);font-size:12.5px}
+#sheet header .close{margin-left:auto;align-self:center;display:grid;place-items:center;width:24px;height:24px;padding:0;font:600 13px/1 -apple-system,Helvetica,Arial,sans-serif;color:var(--fg);background:transparent;border:1px solid var(--mut);border-radius:5px;cursor:pointer}
+#sheet header .close:hover{background:#c62828;border-color:#c62828;color:#fff}
+#sheet header .done{display:none;margin-left:auto;font:inherit;padding:.05rem .7rem}
+body.editing-template #sheet header .done{display:inline-block}
+body.editing-template #sheet header .done + .close{margin-left:0}
+#sheet-editor{flex:1;overflow:auto;padding:.6rem 1.2rem 30vh}
+#sheet-editor .cm-editor{background:transparent;color:var(--fg)}
+#sheet-editor .cm-editor.cm-focused{outline:none}
+#sheet-editor .cm-scroller{font:17px/1.6 Georgia,'Times New Roman',serif;overflow:visible}
+#sheet-editor .cm-content{padding:0;caret-color:var(--fg)}
+#sheet-editor .cm-line{padding:0;text-indent:0}
+#sheet-editor .misspelt{text-decoration:underline dotted #e0262b;text-decoration-thickness:2px;text-underline-offset:3px;text-decoration-skip-ink:none}
+body.editing-template #sheet{box-shadow:inset 4px 0 0 #e0a000}
+#sheet-editor .md-mark{color:var(--mut);opacity:.5}
+#sheet-editor .plain-h{font-weight:bold;font-size:1.15em}

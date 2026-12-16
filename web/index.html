@@ -15,6 +15,7 @@
     <button id="next" title="Next chapter">›</button>
     <span class="spacer"></span>
     <label><input type="checkbox" id="show-table"> Chapter table</label>
+    <label title="This chapter's breakdown sheet, beside the text (⌥⌘B)"><input type="checkbox" id="show-sheet"> Breakdown sheet</label>
     <label><input type="checkbox" id="show-lists"> Word lists</label>
     <label><input type="checkbox" id="show-analysis"> Analysis</label>
     <button id="save" title="Save (⌘S)">Save</button>
@@ -43,6 +44,11 @@
     <pre id="notes-text"></pre>
   </div>
 </main>
+<aside id="sheet" aria-labelledby="sheet-name">
+  <header><h2 id="sheet-name">Breakdown sheet</h2><button id="sheet-done" class="done">Done</button><button id="sheet-close" class="close" aria-label="Close" title="Close the sheet. The “Breakdown sheet” box in the top bar brings it back.">✕</button>
+  <p id="sheet-sub" class="sub"></p></header>
+  <div id="sheet-editor"></div>
+</aside>
 <footer class="statusbar"><span id="status" class="status"></span></footer>
 <script type="module" src="app.js"></script>
 </body>
