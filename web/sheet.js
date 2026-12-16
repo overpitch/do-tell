@@ -45,6 +45,46 @@ export async function templateText() {
   return r.exists ? r.text : DEFAULT_TEMPLATE;
 }
 
+// The sheet's heading names its chapter: "# Chapter Breakdown Sheet - Chapter 11, Wake".
+// Only that one line is ever changed by Do Tell, and only where a sheet has a "# Chapter Breakdown…" heading.
+const HEADING = /^# Chapter Breakdown\b.*$/m;
+export const headingFor = label => "# Chapter Breakdown Sheet - " + label;
+export const withHeading = (text, label) => text.replace(HEADING, headingFor(label));
+export const sameApartFromHeading = (a, b) => a.replace(HEADING, "#") === b.replace(HEADING, "#");
+
+// Brings every sheet's heading up to date (after chapters move, are renamed, added or removed).
+// A sheet with unsaved edits gets the new heading in the editor, saved with your next ⌘S.
+export async function syncHeadings(chapterPaths) {
+  let changed = 0;
+  for (const cp of chapterPaths) {
+    const path = sheetPath(cp), want = headingFor(ctx.chapterLabel(cp));
+    const s = sheets.get(path);
+    if (s && !s.gone) {
+      if (shown === path) s.state = view.state;
+      const text = textOf(s), m = text.match(HEADING);
+      if (!m || m[0] === want) continue;
+      const tr = s.state.update({ changes: { from: m.index, to: m.index + m[0].length, insert: want } });
+      if (!isDirtySheet(s) && !s.conflict) {
+        const w = await api.write(path, tr.state.doc.toString(), s.hash);
+        if (w.status !== 200) continue;
+        Object.assign(s, { hash: w.hash, saved: tr.state.doc.toString() });
+      }
+      if (shown === path) { view.dispatch({ changes: tr.changes, addToHistory: false }); s.state = view.state; }
+      else s.state = tr.state;
+      changed++;
+      continue;
+    }
+    const r = await api.read(path);
+    if (!r.exists) continue;
+    const m = r.text.match(HEADING);
+    if (!m || m[0] === want) continue;
+    const w = await api.write(path, withHeading(r.text, ctx.chapterLabel(cp)), r.hash);
+    if (w.status === 200) changed++;
+  }
+  refreshHeader();
+  return changed;
+}
+
 // Makes sure the chapter has a sheet (makes one from the template if not); loads it. Returns the sheet.
 export async function ensureSheet(chapterPath) {
   const path = sheetPath(chapterPath);
@@ -52,7 +92,7 @@ export async function ensureSheet(chapterPath) {
   if (s && !s.gone) return s;
   let r = await api.read(path);
   if (!r.exists) {
-    const w = await api.write(path, await templateText(), null);
+    const w = await api.write(path, withHeading(await templateText(), ctx.chapterLabel(chapterPath)), null);
     if (w.status !== 200) { ctx.status(`Couldn't make a breakdown sheet: ${w.error || "unknown problem"}`); return null; }
     ctx.status(`Made a breakdown sheet for ${chapterPath.split("/").pop()}`);
     r = await api.read(path);

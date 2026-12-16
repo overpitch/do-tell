@@ -35,7 +35,7 @@ Format ▸ Smart Quotes (on by default) turns a typed " or ' into a curly one as
 
 Each chapter has a breakdown sheet beside it, "<chapter> - cbs.md": your freeform notes for that chapter. Tick "Breakdown sheet" in the top bar (or View ▸ Breakdown Sheet, ⌥⌘B) to open it on the right of the chapter, and edit it as plain text. ⌘S saves it with the chapter. Do Tell never reshapes a sheet: it saves exactly what you typed. If Typora changes a sheet, Do Tell reloads it, and it never writes over a newer version without asking.
 
-A chapter without a sheet gets one when you open it (the status bar says so), and New Chapter makes one too. Sheets move and rename with their chapters. New sheets copy Do Tell's own template (Chapter ▸ Edit Breakdown Sheet Template…), which started as the vault's Chapter Breakdown Sheet Template without its top block.
+A chapter without a sheet gets one when you open it (the status bar says so), and New Chapter makes one too. Sheets move and rename with their chapters, and each sheet's heading names its chapter, "# Chapter Breakdown Sheet - Chapter 11, Wake", kept up to date as chapters move. That heading is the only line Do Tell ever changes in a sheet. New sheets copy Do Tell's own template (Chapter ▸ Edit Breakdown Sheet Template…), which started as the vault's Chapter Breakdown Sheet Template without its top block.
 
 ## Zoom
 

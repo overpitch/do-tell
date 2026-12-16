@@ -14,7 +14,7 @@ import * as L from "./lists.js";
 import { numbered, unnumbered, looksNumbered, titleOf, setScenes, unignore, newIndex, renamesFor, notInBook, sheetOf, isSheetText } from "./chapters.js";
 import { showDialog, popMenu } from "./dialog.js";
 import { format } from "./format.js";
-import { templateText, initSheet, ensureSheet, showSheet, saveSheets, watchSheets, unsavedSheets, renamed as sheetsRenamed, editTemplate, closeTemplate, editingTemplate, sheetView } from "./sheet.js";
+import { syncHeadings, sameApartFromHeading, templateText, initSheet, ensureSheet, showSheet, saveSheets, watchSheets, unsavedSheets, renamed as sheetsRenamed, editTemplate, closeTemplate, editingTemplate, sheetView } from "./sheet.js";
 
 const $ = id => document.getElementById(id);
 const POLL_MS = 1500;
@@ -156,6 +156,7 @@ async function start() {
   setPanelOpen(store.get("show-analysis") === "1");
   const last = store.get("last:" + book.folder);
   await openChapter(book.chapters.includes(last) ? last : book.chapters[0]);
+  await syncHeadings(book.chapters);
   setInterval(watch, POLL_MS);
 }
 
@@ -603,6 +604,7 @@ async function refreshBook() {
     else await openChapter(book.chapters[0]);
   } else { $("chapter").value = current; setTitle(current); }
   renderTable();
+  await syncHeadings(book.chapters);
 }
 
 // Files beside the chapters that aren't in the book (breakdown sheets never count).
@@ -713,7 +715,7 @@ async function undoChapter() {
       await api.trash(p);
       // Its breakdown sheet too, if it's still just the template Do Tell copied.
       const sp = dirPrefix() + sheetOf(n) + ".md", sr = await api.read(sp);
-      if (sr.exists && sr.text === await templateText()) await api.trash(sp);
+      if (sr.exists && sameApartFromHeading(sr.text, await templateText())) await api.trash(sp);
     }
   }
   if (ok) await refreshBook();
