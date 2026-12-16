@@ -721,7 +721,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
             item("Analysis", #selector(toggleAnalysis(_:)), "a", [.command, .option], target: self),
             item("Chapter Table", #selector(toggleTable(_:)), "t", [.command, .option], target: self),
             item("Breakdown Sheet", #selector(toggleSheet(_:)), "b", [.command, .option], target: self),
-            item("Breakdown Questions", #selector(toggleQuestions(_:)), "k", [.command, .option], target: self), sep(),
+            item("Scene Design", #selector(toggleQuestions(_:)), "k", [.command, .option], target: self), sep(),
             zoomItem("Actual Size", #selector(actualSize(_:)), "0"),
             zoomItem("Zoom In", #selector(zoomIn(_:)), "="),
             zoomItem("Zoom Out", #selector(zoomOut(_:)), "-"),
@@ -741,7 +741,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
             item("Move to Trash…", #selector(trashChapter(_:)), target: self), sep(),
             item("Number the File Names", #selector(toggleNumbering(_:)), target: self), sep(),
             item("Edit Breakdown Sheet Template…", #selector(editTemplate(_:)), target: self),
-            item("Edit Breakdown Questions Template…", #selector(editQuestionsTemplate(_:)), target: self),
+            item("Edit Scene Design Template…", #selector(editQuestionsTemplate(_:)), target: self),
         ])
         let win = menu("Window", [
             item("Minimize", #selector(NSWindow.performMiniaturize(_:)), "m"),

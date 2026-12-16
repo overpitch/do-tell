@@ -3,8 +3,8 @@
 // text. It never reshapes a sheet: it saves exactly what you typed, nothing more.
 // A chapter with no sheet gets one, copied from Do Tell's own template (kept with its settings).
 //
-// Breakdown questions: the questions the author answers before filling in the sheet. They live at
-// the bottom of the same sheet file, under "# Breakdown Questions", below some blank space, and
+// Scene Design: the questions the author answers before filling in the sheet. They live at
+// the bottom of the same sheet file, under "# Scene Design", below some blank space, and
 // show in their own panel beside the sheet. The sheet panel shows only what's above that heading.
 // The file is always saved as exactly: sheet part + the blank space and heading + the answers.
 
@@ -23,7 +23,7 @@ export const DEFAULT_TEMPLATE = "# Chapter Breakdown\n\n&nbsp;\n\nPOV - \n\nSyno
 
 const TEMPLATES = {
   sheet: { pref: "sheet-template", def: DEFAULT_TEMPLATE, name: "Sheet template", saved: "Sheet template saved" },
-  questions: { pref: "questions-template", def: DEFAULT_QUESTIONS, name: "Questions template", saved: "Questions template saved" },
+  questions: { pref: "questions-template", def: DEFAULT_QUESTIONS, name: "Scene Design template", saved: "Scene Design template saved" },
 };
 
 let ctx = null;        // { status(text), changed(), close(kind), afterTemplate(kind), chapterLabel(path), saveAll() } from app.js
@@ -182,7 +182,7 @@ function refreshHeaders() {
     if (!s) continue;
     const label = ctx.chapterLabel(s.path.replace(/ - cbs\.md$/i, ""));
     const mark = s.conflict ? "  ⚠" : isDirtySheet(s) ? " •" : "";
-    title.textContent = (kind === "sheet" ? "Chapter Breakdown Sheet - " : "Breakdown Questions - ") + label + mark;
+    title.textContent = (kind === "sheet" ? "Chapter Breakdown Sheet - " : "Scene Design - ") + label + mark;
     sub.textContent = s.conflict ? "Changed in another app while you had unsaved edits here. Your edits are kept; save to keep them, or close the panel and reopen to see the other version."
       : kind === "sheet" ? "Your notes for this chapter. ⌘S saves it with the chapter."
       : "Answer these before you fill in the sheet. They're kept at the bottom of the sheet's file. ⌘S saves.";
