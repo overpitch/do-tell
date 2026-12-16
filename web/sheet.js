@@ -91,7 +91,7 @@ function refreshHeader() {
   const s = sheets.get(shown);
   if (!s) return;
   if (view.state !== s.state) s.state = view.state;
-  el.textContent = s.path.split("/").pop().replace(/\.md$/, "") + (s.conflict ? "  ⚠" : isDirtySheet(s) ? " •" : "");
+  el.textContent = "Chapter Breakdown Sheet - " + ctx.chapterLabel(s.path.replace(/ - cbs\.md$/i, "")) + (s.conflict ? "  ⚠" : isDirtySheet(s) ? " •" : "");
   $("sheet-sub").textContent = s.conflict ? "Changed in another app while you had unsaved edits here. Your edits are kept; save to keep them, or close the panel and reopen to see the other version."
     : "Your notes for this chapter. ⌘S saves it with the chapter.";
 }

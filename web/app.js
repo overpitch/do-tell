@@ -147,7 +147,8 @@ async function start() {
   } });
   $("lists").hidden = store.get("show-lists") !== "1";
   renderLists();
-  initSheet({ status: t => showStatus(t), changed: () => showStatus(""), saveAll: () => save(current),
+  initSheet({ chapterLabel: p => { const n = book.chapters.indexOf(p) + 1, name = nameOf(p).replace(/^\d+[\s_.-]+/, ""); return n ? `Chapter ${n}, ${name}` : name; },
+    status: t => showStatus(t), changed: () => showStatus(""), saveAll: () => save(current),
     close: () => setSheetOpen(false), afterTemplate: () => { if (sheetOpen() && current) showSheet(current); } });
   if (store.get("show-sheet") === "1") document.body.classList.add("show-sheet"), $("show-sheet").checked = true;
   initPanel({ el: $("analysis"), view: () => view, store, addWord: w => addMyWord(w),
