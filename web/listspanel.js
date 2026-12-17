@@ -4,6 +4,7 @@
 
 import * as L from "./lists.js";
 import { showDialog } from "./dialog.js";
+import { key } from "./platform.js";
 
 let ctx = null; // {el, groups(), edit(op, opts), exportLists()}
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
@@ -115,9 +116,9 @@ export function render(focus) {
   if (!ctx || ctx.el.hidden) return;
   const groups = ctx.groups().slice();
   if (!groups.some(g => g.name === L.MY_WORDS)) groups.push({ name: L.MY_WORDS, color: "#b8ecf2", words: [], ly: null, advanced: [], isNew: true });
-  let h = `<div class="tools"><button id="new-list">＋ New List</button><button id="export-lists" title="Save a copy of these lists as a Review Patterns.md file">Export…</button>` +
+  let h = `<div class="tools"><button id="new-list">+ New List</button><button id="export-lists" title="Save a copy of these lists as a Review Patterns.md file">Export…</button>` +
     `<span class="hint">${ctx.about ? ctx.about() + " " : ""}Click a word to change it, × to remove it, or type in a box and press Return. A * at the end matches any ending, so hesitat* finds hesitate and hesitated. ` +
-    `Right-click a word in the text (or press ⇧⌘M) to put it in “${L.MY_WORDS}”.</span></div><div class="groups">`;
+    `Right-click a word in the text (or press ${key("mod+shift+M")}) to put it in “${L.MY_WORDS}”.</span></div><div class="groups">`;
   groups.forEach((g, i) => {
     const count = g.words.length + (g.ly ? " + every “-ly” word" : "");
     h += `<div class="group" data-list="${esc(g.name)}"><h3><span class="swatch big" title="Change this list's color" style="background:${esc(g.color)}"></span>${esc(g.name)} <small>${count}</small>` +

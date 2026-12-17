@@ -1,6 +1,7 @@
 // Do Tell: the page that ties everything together. It finds the chapters, keeps
 // one editor per open chapter, saves safely, and watches for changes made in
-// other apps.
+// other apps. It also runs the Workbench: the chapter list on the left, the page
+// in the middle, and the tools on the right (Highlights, Analysis, Breakdown, Design).
 
 import { api } from "./api.js";
 import { parsePatterns, chapterStats } from "./analysis.js";
@@ -12,7 +13,8 @@ import { initPanel, runAnalysis, setPanelOpen, resetFocus } from "./panel.js";
 import { initLists, render as renderLists } from "./listspanel.js";
 import * as L from "./lists.js";
 import { numbered, unnumbered, looksNumbered, titleOf, setScenes, unignore, newIndex, renamesFor, notInBook, sheetOf, isSheetText } from "./chapters.js";
-import { showDialog, popMenu } from "./dialog.js";
+import { showDialog, popMenu, showAbout } from "./dialog.js";
+import { key, modKey, isMac, TRASH } from "./platform.js";
 import { format } from "./format.js";
 import { syncHeadings, sameApartFromHeading, templateText, initSheet, ensureSheet, showSheet, saveSheets, watchSheets, unsavedSheets, renamed as sheetsRenamed, editTemplate, closeTemplate, editingTemplate, sheetView, questionsView, newSheetText } from "./sheet.js";
 
@@ -132,29 +134,27 @@ async function start() {
   await Promise.all(book.chapters.map(loadChapter));
   await findOutside();
   document.title = book.title + " · Do Tell";
+  $("book-title").textContent = book.title;
   setNote(list, problems);
   buildToggles();
-  fillChapterMenu();
   renderTable();
   if (api.native) setSpelling((await api.spellingOn()).on !== false);
   view = makeView($("editor"));
   initLists({ el: $("lists"), groups: () => book.lists, edit: editLists, exportLists, about: () => {
     // Where the lists came from, said once, in the Word lists panel.
     const from = book.listsFrom;
-    return !from ? "These lists are Do Tell's own, kept on this Mac and shared by all your books."
-      : from === "starter" ? "Do Tell started you off with these lists. They're kept on this Mac and shared by all your books."
+    return !from ? "These lists are Do Tell's own, kept on this computer and shared by all your books."
+      : from === "starter" ? "Do Tell started you off with these lists. They're kept on this computer and shared by all your books."
       : `Do Tell copied these lists from “Review Patterns.md”${from.startsWith("../") ? " in the folder above the book" : ""} and keeps them itself from now on, shared by all your books. That file is no longer read or changed.`;
   } });
-  $("lists").hidden = store.get("show-lists") !== "1";
   renderLists();
   initSheet({ chapterLabel: p => { const n = book.chapters.indexOf(p) + 1, name = nameOf(p).replace(/^\d+[\s_.-]+/, ""); return n ? `Chapter ${n}, ${name}` : name; },
     status: t => showStatus(t), changed: () => showStatus(""), saveAll: () => save(current),
-    close: kind => (kind === "questions" ? setQuestionsOpen(false) : setSheetOpen(false)), afterTemplate: () => { if (current) showSheet(current); } });
-  if (store.get("show-sheet") === "1") document.body.classList.add("show-sheet"), $("show-sheet").checked = true;
-  if (store.get("show-questions") === "1") document.body.classList.add("show-questions"), $("show-questions").checked = true;
+    editTemplate: kind => editTemplateOn(kind), afterTemplate: () => { if (current) showSheet(current); } });
   initPanel({ el: $("analysis"), view: () => view, store, addWord: w => addMyWord(w),
     otherLists: () => book.chapters.filter(p => p !== current && docs.get(p)).map(p => docs.get(p).stats.wordList) });
-  setPanelOpen(store.get("show-analysis") === "1");
+  panelsReady = true;
+  applyLayout();
   const last = store.get("last:" + book.folder);
   await openChapter(book.chapters.includes(last) ? last : book.chapters[0]);
   await syncHeadings(book.chapters);
@@ -168,50 +168,185 @@ function setNote(list = { usedIndex: !!book.indexPath }, problems = []) {
   $("note").textContent = problems.join(" ");
 }
 
-// ---------- tick boxes ----------
+// ---------- the Highlights tab: one switch per kind of color ----------
+// The switches only turn CSS rules on and off, so flipping one is instant.
+const boxKey = b => (b.dataset.c === "only-dialog" || b.dataset.c === "on-dlg" ? b.dataset.c
+  : "on-" + groups[+b.dataset.c.slice(4)].name);   // remembered by name, so reordering the lists is harmless
+function setBox(b, on) {
+  b.checked = on;
+  document.body.classList.toggle(b.dataset.c, on);
+  store.set(boxKey(b), on ? "1" : "0");
+}
+const listBoxes = () => [...$("toggles").querySelectorAll('input[data-c^="on-g"]')];
+let soloBack = null;   // which lists were on before one was shown alone
+
 function buildToggles() {
   const t = $("toggles");
-  let html = '<label><input type="checkbox" data-c="only-dialog"> Dialog only (fade the narration)</label>' +
-    '<label><input type="checkbox" data-c="on-dlg"> <span class="chip" style="background:var(--dlg)">Dialog and inner monologue</span></label>';
+  let html = `<h3 class="sect">Dialog</h3>` +
+    `<label class="row switch"><span class="dot" style="background:var(--dlg)"></span><span class="name">Color dialog and inner monologue</span><input type="checkbox" data-c="on-dlg"><i></i></label>` +
+    `<label class="row switch"><span class="name">Fade the narration</span><input type="checkbox" data-c="only-dialog"><i></i></label>` +
+    `<p class="hint">Dialog is text in quotes, and inner monologue is text in italics. Fading the narration leaves only those easy to read.</p>` +
+    `<h3 class="sect">Word lists<span class="links"><button class="link" data-all="1" title="Color every list">All</button><button class="link" data-all="0" title="Color none of the lists">None</button></span></h3>`;
   let css = "";
-  groups.forEach(g => {
-    html += `<label><input type="checkbox" data-c="on-${g.cls}" data-default="1"> <span class="chip" style="background:var(--${g.cls})">${esc(g.name)}</span></label>`;
+  groups.forEach((g, i) => {
+    html += `<div class="row"><span class="dot" style="background:var(--${g.cls})"></span>` +
+      `<button class="link name" data-solo="${i}" title="Show “${esc(g.name)}” alone. Click it again to bring the others back.">${esc(g.name)}</button>` +
+      `<span class="n" data-count="${i}" title="How many this chapter has"></span>` +
+      `<label class="switch" title="Color “${esc(g.name)}” in the text"><input type="checkbox" data-c="on-${g.cls}" data-default="1" aria-label="${esc(g.name)}"><i></i></label></div>`;
     css += `:root{--${g.cls}:${g.color}}\nbody.on-${g.cls} #editor .${g.cls}{background:var(--${g.cls});color:#1d1d1f}\n`;
   });
+  html += `<p class="hint">The numbers count this chapter. Click a list's name to show that list alone.</p>` +
+    `<button class="btn" id="open-lists" title="Add, change or remove words and lists">Edit word lists…</button>`;
   css += "body.on-dlg #editor .dlg{color:#1d1d1f}\n";
   $("group-colors").textContent = css;
   t.innerHTML = html;
-  // remove stale group classes (if the lists file changed)
+  soloBack = null;
+  // remove stale group classes (if the lists changed)
   [...document.body.classList].filter(c => /^on-g\d+$/.test(c)).forEach(c => document.body.classList.remove(c));
   t.querySelectorAll("input[data-c]").forEach(b => {
-    const key = b.dataset.c === "only-dialog" || b.dataset.c === "on-dlg" ? b.dataset.c
-      : "on-" + groups[+b.dataset.c.slice(4)].name; // remembered by name, so reordering the lists is harmless
-    const saved = store.get(key);
+    const saved = store.get(boxKey(b));
     b.checked = saved !== null ? saved === "1" : !!b.dataset.default;
     document.body.classList.toggle(b.dataset.c, b.checked);
-    b.addEventListener("change", () => {
-      document.body.classList.toggle(b.dataset.c, b.checked);
-      store.set(key, b.checked ? "1" : "0");
-    });
+  });
+  renderCounts();
+}
+$("toggles").addEventListener("change", e => {
+  const b = e.target.closest("input[data-c]");
+  if (!b) return;
+  setBox(b, b.checked);
+  if (b.dataset.c.startsWith("on-g")) soloBack = null;
+});
+$("toggles").addEventListener("click", e => {
+  const all = e.target.closest("[data-all]"), solo = e.target.closest("[data-solo]");
+  if (all) { soloBack = null; listBoxes().forEach(b => setBox(b, all.dataset.all === "1")); }
+  if (solo) {
+    const boxes = listBoxes(), mine = boxes[+solo.dataset.solo];
+    const alone = mine.checked && boxes.every(b => b === mine || !b.checked);
+    if (alone) { const back = soloBack; boxes.forEach((b, i) => setBox(b, back ? back[i] : true)); soloBack = null; }
+    else { soloBack = boxes.map(b => b.checked); boxes.forEach(b => setBox(b, b === mine)); }
+  }
+  if (e.target.closest("#open-lists")) setOver("lists");
+});
+// Beside each list: how many of its words the open chapter has.
+function renderCounts() {
+  const d = docs.get(current);
+  $("toggles").querySelectorAll("[data-count]").forEach(el => {
+    const c = d && d.stats.counts[+el.dataset.count];
+    el.textContent = c == null ? "" : c.toLocaleString("en-US");
   });
 }
 
-// ---------- chapter menu and table ----------
-function label(p) {
-  const d = docs.get(p);
-  return nameOf(p) + (d && d.conflict ? "  ⚠" : d && isDirty(d) ? "  •" : "");
+// ---------- the chapter list (left) ----------
+const mark = p => { const d = docs.get(p); return d && d.conflict ? "⚠" : d && isDirty(d) ? "•" : ""; };
+let press = null;   // a chapter row being pressed or dragged in the list
+
+function renderChapterList() {
+  if (press) return;
+  const el = $("chapter-list"), u = undoStack[undoStack.length - 1];
+  const focused = document.activeElement && document.activeElement.closest && document.activeElement.closest("#chapter-list .ch");
+  const focusedPath = focused && focused.dataset.open;
+  let total = 0;
+  let h = book.chapters.map((p, i) => {
+    const d = docs.get(p), words = d ? d.stats.words : 0, m = mark(p);
+    total += words;
+    return `<div class="ch${p === current ? " current" : ""}" data-i="${i}" data-open="${esc(p)}" tabindex="0" role="button" title="${esc(nameOf(p))}"${p === current ? ' aria-current="true"' : ""}>` +
+      `<span class="num">${i + 1}</span><span class="name">${esc(titleOf(nameOf(p)))}</span><span class="mark"${m ? ` title="${m === "•" ? "Unsaved changes" : "Changed in another app"}"` : ""}>${m}</span>` +
+      `<span class="n">${words.toLocaleString("en-US")}</span>` +
+      `<button class="more" data-more="${i}" tabindex="-1" aria-label="Move, rename or remove this chapter" title="Move, rename or remove this chapter">⋯</button></div>`;
+  }).join("");
+  h += `<p class="hint">Drag a chapter to move it. Right-click one, or click its ⋯, to rename or remove it.</p>`;
+  if (u) h += `<button class="link undo" data-act="undo-chapter" title="Puts the chapters back as they were before this change">Undo: ${esc(u.label.replace(/\.$/, ""))}</button>`;
+  if (book.outside && book.outside.length) h += `<h3 class="sect">Not in the book</h3>` +
+    book.outside.map(n => `<div class="out"><span>${esc(n)}</span><button class="btn" data-add-book="${esc(n)}" title="Add this file to the book, as its last chapter">Add</button></div>`).join("") +
+    `<p class="hint">Files in this folder that Index.md doesn't list.</p>`;
+  el.innerHTML = h;
+  $("book-words").textContent = `Whole book: ${total.toLocaleString("en-US")} words`;
+  if (focusedPath) { const again = [...el.querySelectorAll(".ch")].find(r => r.dataset.open === focusedPath); if (again) again.focus(); }
+}
+// The dot for unsaved changes (or ⚠ for a clash) beside each chapter; cheap enough to run as you type.
+function refreshMarks() {
+  for (const r of $("chapter-list").querySelectorAll(".ch[data-open]")) {
+    const m = mark(r.dataset.open), el = r.querySelector(".mark");
+    if (el.textContent !== m) { el.textContent = m; el.title = m === "•" ? "Unsaved changes" : m ? "Changed in another app" : ""; }
+  }
 }
 
-function fillChapterMenu() {
-  const s = $("chapter");
-  s.innerHTML = book.chapters.map(p => `<option value="${esc(p)}">${esc(label(p))}</option>`).join("");
-  if (current) s.value = current;
+// A chapter's menu: from its ⋯, a right-click, or the Menu key. Drawn by the page, so it's the same on every computer.
+function chapterMenu(i, anchor) {
+  const name = chapterNames()[i], last = chapterNames().length - 1, mine = book.chapters[i] === current;
+  popMenu(anchor, [
+    { label: "Move Up", key: mine ? key("mod+alt+up") : "", disabled: i === 0, run: () => moveChapter(i, i - 1) },
+    { label: "Move Down", key: mine ? key("mod+alt+down") : "", disabled: i === last, run: () => moveChapter(i, i + 1) }, "-",
+    { label: "Rename…", run: () => renameChapter(name) },
+    { label: "New Chapter After This", run: () => newChapter(i) }, "-",
+    { label: "Remove from Book", run: () => removeFromBook(name) },
+    { label: `Move to ${TRASH}…`, run: () => trashChapter(name) },
+  ]);
 }
 
-function refreshMenuLabels() {
-  for (const o of $("chapter").options) o.textContent = label(o.value);
+function listEvents() {
+  const el = $("chapter-list");
+  let dragged = false;
+  el.addEventListener("click", e => {
+    if (dragged) { dragged = false; return; }
+    const more = e.target.closest("[data-more]");
+    if (more) return chapterMenu(+more.dataset.more, more);
+    if (e.target.closest('[data-act="undo-chapter"]')) return undoChapter();
+    const add = e.target.closest("[data-add-book]");
+    if (add) return addToBook(add.dataset.addBook);
+    const r = e.target.closest(".ch[data-open]");
+    if (r) openChapter(r.dataset.open);
+  });
+  el.addEventListener("keydown", e => {
+    const r = e.target.closest(".ch[data-open]");
+    if (!r || e.target !== r) return;
+    if (e.key === "Enter" || e.key === " ") { e.preventDefault(); openChapter(r.dataset.open); }
+    if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+      e.preventDefault();
+      const next = e.key === "ArrowDown" ? r.nextElementSibling : r.previousElementSibling;
+      if (next && next.classList.contains("ch")) next.focus();
+    }
+    if (e.key === "ContextMenu" || (e.shiftKey && e.key === "F10")) { e.preventDefault(); chapterMenu(+r.dataset.i, r); }
+  });
+  el.addEventListener("contextmenu", e => {
+    const r = e.target.closest(".ch[data-i]");
+    if (!r) return;
+    e.preventDefault();
+    chapterMenu(+r.dataset.i, { x: e.clientX, y: e.clientY });
+  });
+  // Drag a row to move its chapter. A press that doesn't travel is an ordinary click.
+  el.addEventListener("pointerdown", e => {
+    const r = e.target.closest(".ch[data-i]");
+    if (!r || e.button !== 0 || e.target.closest("button") || busy) return;
+    press = { from: +r.dataset.i, y: e.clientY, row: r, id: e.pointerId, rows: null, to: null };
+  });
+  el.addEventListener("pointermove", e => {
+    if (!press || e.pointerId !== press.id) return;
+    if (!press.rows) {
+      if (Math.abs(e.clientY - press.y) < 6) return;
+      press.rows = [...el.querySelectorAll(".ch[data-i]")];
+      press.row.classList.add("lift");
+      try { press.row.setPointerCapture(press.id); } catch {}
+    }
+    const { rows } = press;
+    let to = rows.length;
+    for (let k = 0; k < rows.length; k++) { const b = rows[k].getBoundingClientRect(); if (e.clientY < b.top + b.height / 2) { to = k; break; } }
+    press.to = to;
+    rows.forEach((r, k) => { r.classList.toggle("drop-before", k === to); r.classList.toggle("drop-after", to === rows.length && k === rows.length - 1); });
+  });
+  window.addEventListener("pointerup", () => {
+    if (!press) return;
+    const { from, to, rows } = press;
+    press = null;
+    if (!rows) return;
+    dragged = true; setTimeout(() => (dragged = false));
+    if (to == null || to === from || to === from + 1) return renderChapterList();
+    moveChapter(from, to > from ? to - 1 : to);
+  });
+  window.addEventListener("pointercancel", () => { if (press) { press = null; renderChapterList(); } });
 }
 
+// ---------- the Chapter table: every chapter's numbers, side by side ----------
 function row(name, st, cls, link, i) {
   // An empty chapter (no words yet) has no grade, sentence length or rate: show a dash, not a made-up number.
   const empty = !st.words, dash = "–";
@@ -224,16 +359,19 @@ function row(name, st, cls, link, i) {
     `<td class="more">${i == null ? "" : `<button data-more="${i}" title="Move, rename or remove this chapter">⋯</button>`}</td></tr>`;
 }
 
+// Called whenever the chapters or their numbers change: redraws the chapter list, the counts
+// on the Highlights tab, and the table itself if it is open.
 function renderTable() {
   const el = $("table");
-  el.hidden = !$("show-table").checked;
   api.notify("numbered", isNumbered());
+  renderChapterList();
+  renderCounts();
   if (el.hidden || dragging) return;
   const u = undoStack[undoStack.length - 1];
-  let h = `<div class="tools"><button id="new-chapter" title="Add a chapter after the one you're reading">＋ New Chapter</button>` +
+  let h = `<div class="tools"><button data-act="new-chapter" title="Add a chapter after the one you're reading">+ New Chapter</button>` +
     `<label class="switch" title="Keep a number in front of every chapter's file name, matching its place in the book"><input type="checkbox" id="numbered"${isNumbered() ? " checked" : ""}><i></i> Number the file names</label>` +
     `<span class="hint">${esc(lastNote)} Drag ⠿ to move a chapter${isNumbered() ? "; the numbers update by themselves" : ""}.</span>` +
-    (u ? `<button id="undo-chapter" class="link" title="Edit ▸ Undo Chapter Change">Undo: ${esc(u.label.replace(/\.$/, ""))}</button>` : "") + `</div>`;
+    (u ? `<button data-act="undo-chapter" class="link" title="Puts the chapters back as they were before this change">Undo: ${esc(u.label.replace(/\.$/, ""))}</button>` : "") + `</div>`;
   h += "<table><tr><th class=\"grip\"></th><th class=\"num\">No.</th><th>Chapter</th><th>Words</th><th>Reading grade</th><th>Average sentence</th><th>Variety</th>" +
     groups.map(g => `<th>${esc(g.name)}</th>`).join("") + "<th></th></tr>";
   const tot = { words: 0, counts: groups.map(() => 0), gradeW: 0, sents: 0, sentWords: 0 };
@@ -279,15 +417,15 @@ function showStatus(extra) {
   st.className = "status" + (dirty ? " dirty" : "");
   api.notify("unsaved", [...docs.values()].some(isDirty) || unsavedSheets().length > 0);
   st.textContent = `${d.stats.words.toLocaleString("en-US")} words · ` +
-    (d.conflict ? "Changed in another app, see above" : dirty ? "Unsaved changes" : statusExtra || "Saved");
-  refreshMenuLabels();
+    (d.conflict ? "Changed in another app, see the top of the page" : dirty ? "Unsaved changes" : statusExtra || "Saved");
+  refreshMarks();
 }
 
 // ---------- opening a chapter ----------
 async function openChapter(path) {
   if (!path) return;
   const old = docs.get(current);
-  if (old && view) { old.state = view.state; old.scroll = window.scrollY; }
+  if (old && view) { old.state = view.state; old.scroll = pageScroll(); }
   let d = docs.get(path) || await loadChapter(path);
   if (!d) return;
   if (!d.state) d.state = makeState(d.savedBody, {
@@ -298,16 +436,16 @@ async function openChapter(path) {
   current = path;
   view.setState(d.state);
   store.set("last:" + book.folder, path);
-  $("chapter").value = path;
   setTitle(path);
-  place = null;
   showNotes(d);
   renderTable();
   showStatus("");
   showBanner();
   resetFocus();
   runAnalysis();
-  requestAnimationFrame(() => window.scrollTo(0, d.scroll || 0));
+  setPageScroll(d.scroll || 0);
+  const here = $("chapter-list").querySelector(".ch.current");
+  if (here) here.scrollIntoView({ block: "nearest" });
   // Every chapter has a breakdown sheet: made from the template if it's missing.
   if (sheetOpen() || questionsOpen()) await showSheet(path); else await ensureSheet(path);
 }
@@ -363,7 +501,7 @@ async function saveAll() {
 async function enterConflict(d) {
   const r = await api.read(file(d.path));
   d.conflict = r.exists ? { raw: r.text, hash: r.hash } : { raw: "", hash: null, gone: true };
-  if (d.path === current) { showBanner(); showStatus(); } else refreshMenuLabels();
+  if (d.path === current) { showBanner(); showStatus(); } else refreshMarks();
 }
 
 // Replace the editor text with what's on disk. Done as an ordinary edit, so ⌘Z can bring your words back.
@@ -403,7 +541,7 @@ function showBanner() {
   b.hidden = false;
   b.innerHTML = `<div class="inner"><strong>“${esc(nameOf(d.path))}” was ${gone ? "deleted or renamed" : "changed"} in another app</strong> while you had unsaved edits here. Nothing has been saved over it. Which version do you want?<br>` +
     `<button id="keep-mine">Keep my version (save it now)</button>` +
-    (gone ? "" : `<button id="take-theirs">Use the other version (⌘Z gets mine back)</button><button id="show-theirs">Show the other version</button>`) +
+    (gone ? "" : `<button id="take-theirs">Use the other version (${key("mod+Z")} gets mine back)</button><button id="show-theirs">Show the other version</button>`) +
     `<pre id="theirs" hidden></pre></div>`;
   $("keep-mine").onclick = () => keepMine(d);
   if (!gone) {
@@ -468,7 +606,7 @@ async function exportLists() {
   }
 }
 
-// ⇧⌘M: add the selected text (or the word at the cursor) to "Words to avoid".
+// ⇧⌘M (Ctrl+Shift+M): add the selected text (or the word at the cursor) to "Words to avoid".
 function addMyWord(word) {
   if (!word && view) {
     const sel = view.state.selection.main;
@@ -476,7 +614,7 @@ function addMyWord(word) {
     word = range ? view.state.sliceDoc(range.from, range.to) : "";
   }
   word = (word || "").replace(/[*_“”"]/g, "").trim();
-  if (!word) { showStatus("Select a word or phrase first, then press ⇧⌘M"); return; }
+  if (!word) { showStatus(`Select a word or phrase first, then press ${key("mod+shift+M")}`); return; }
   if (word.length > 60) { showStatus("That selection is too long for a word list"); return; }
   editLists(x => L.addWord(x, L.MY_WORDS, word)).then(saved => { if (saved) showStatus(`Added “${word}” to ${L.MY_WORDS}`); });
 }
@@ -597,13 +735,12 @@ async function refreshBook() {
   for (const [p, d] of docs) if (!book.chapters.includes(p) && !isDirty(d)) docs.delete(p);
   await findOutside();
   setNote(list);
-  fillChapterMenu();
   const cur = docs.get(current);
   if (!book.chapters.includes(current)) {
     // The chapter you're in went away (renamed or deleted elsewhere). With unsaved edits, stay and ask; otherwise move on.
     if (cur && (isDirty(cur) || cur.conflict)) { if (!cur.conflict) await enterConflict(cur); }
     else await openChapter(book.chapters[0]);
-  } else { $("chapter").value = current; setTitle(current); }
+  } else setTitle(current);
   renderTable();
   await syncHeadings(book.chapters);
 }
@@ -622,7 +759,7 @@ async function findOutside() {
 const nothingUnsaved = async (names, doing) => {
   const dirty = names.filter(n => { const d = docs.get(dirPrefix() + n); return d && (isDirty(d) || d.conflict); });
   if (!dirty.length) return true;
-  await showDialog({ title: `Save “${dirty[0]}” first`, text: `It has unsaved changes. Save them (⌘S) or undo them, then ${doing} again.`, buttons: [{ label: "OK", value: "ok", kind: "primary" }] });
+  await showDialog({ title: `Save “${dirty[0]}” first`, text: `It has unsaved changes. Save them (${key("mod+S")}) or undo them, then ${doing} again.`, buttons: [{ label: "OK", value: "ok", kind: "primary" }] });
   return false;
 };
 
@@ -663,19 +800,19 @@ async function removeFromBook(name) {
 }
 
 async function trashChapter(name) {
-  if (!(await nothingUnsaved([name], "move it to the Trash"))) return;
+  if (!(await nothingUnsaved([name], `move it to the ${TRASH}`))) return;
   const files = await folderFiles(), sheet = sheetOf(name), hasSheet = files.includes(sheet);
-  const r = await showDialog({ title: `Move “${name}” to the Trash?`,
-    text: "It comes out of the book" + (isNumbered() ? ", and the chapters after it are renumbered" : "") + ". You can put it back from the Trash in Finder.",
-    check: hasSheet ? { label: `Also move its breakdown sheet, “${sheet}.md”, to the Trash`, checked: false } : null,
-    buttons: [{ label: "Move to Trash", value: "trash", kind: "danger" }] });
+  const r = await showDialog({ title: `Move “${name}” to the ${TRASH}?`,
+    text: "It comes out of the book" + (isNumbered() ? ", and the chapters after it are renumbered" : "") + `. You can put it back from the ${TRASH}${isMac ? " in Finder" : ""}.`,
+    check: hasSheet ? { label: `Also move its breakdown sheet, “${sheet}.md”, to the ${TRASH}`, checked: false } : null,
+    buttons: [{ label: `Move to ${TRASH}`, value: "trash", kind: "danger" }] });
   if (r.button !== "trash") return;
   const t = await api.trash(dirPrefix() + name + ".md");
-  if (t.status !== 200) { alert("Do Tell couldn't move it to the Trash: " + (t.error || "unknown problem")); return; }
+  if (t.status !== 200) { alert(`Do Tell couldn't move it to the ${TRASH}: ` + (t.error || "unknown problem")); return; }
   if (hasSheet && r.check) await api.trash(dirPrefix() + sheet + ".md");
   docs.delete(dirPrefix() + name);
-  // Not undoable from Do Tell (Finder puts it back), so it isn't on the Undo list.
-  await applyChapters(chapterNames().filter(n => n !== name), { label: `Moved “${titleOf(name)}” to the Trash${hasSheet && r.check ? ", with its breakdown sheet" : ""}.`, record: false });
+  // Not undoable from Do Tell (the Trash puts it back), so it isn't on the Undo list.
+  await applyChapters(chapterNames().filter(n => n !== name), { label: `Moved “${titleOf(name)}” to the ${TRASH}${hasSheet && r.check ? ", with its breakdown sheet" : ""}.`, record: false });
 }
 
 async function renameChapter(name) {
@@ -722,7 +859,7 @@ async function undoChapter() {
   if (ok) await refreshBook();
 }
 
-// The Chapter menu (Mac app) acts on the chapter you're reading.
+// The Chapter menu (in the app's menu bar) acts on the chapter you're reading.
 function chapterCommand(what) {
   const i = book.chapters.indexOf(current), name = nameOf(current || "");
   if (what === "new") return newChapter(i < 0 ? null : i);
@@ -741,19 +878,9 @@ function tableEvents() {
   const el = $("table");
   el.addEventListener("click", e => {
     const more = e.target.closest("[data-more]");
-    if (more) {
-      const i = +more.dataset.more, name = chapterNames()[i], last = chapterNames().length - 1;
-      return popMenu(more, [
-        { label: "Move Up", key: "⌥⌘↑", disabled: i === 0, run: () => moveChapter(i, i - 1) },
-        { label: "Move Down", key: "⌥⌘↓", disabled: i === last, run: () => moveChapter(i, i + 1) }, "-",
-        { label: "Rename…", run: () => renameChapter(name) },
-        { label: "New Chapter After This", run: () => newChapter(i) }, "-",
-        { label: "Remove from Book", run: () => removeFromBook(name) },
-        { label: "Move to Trash…", run: () => trashChapter(name) },
-      ]);
-    }
-    if (e.target.closest("#new-chapter")) return newChapter(book.chapters.indexOf(current));
-    if (e.target.closest("#undo-chapter")) return undoChapter();
+    if (more) return chapterMenu(+more.dataset.more, more);
+    if (e.target.closest('[data-act="new-chapter"]')) return chapterCommand("new");
+    if (e.target.closest('[data-act="undo-chapter"]')) return undoChapter();
     const add = e.target.closest("[data-add-book]");
     if (add) return addToBook(add.dataset.addBook);
   });
@@ -786,72 +913,162 @@ function tableEvents() {
   el.addEventListener("pointercancel", () => { dragging = null; renderTable(); });
 }
 
-// ---------- wiring ----------
-tableEvents();
-$("chapter").addEventListener("change", e => openChapter(e.target.value));
-$("prev").onclick = () => step(-1);
-$("next").onclick = () => step(1);
-$("save").onclick = () => save();
-
-// The three panels sit above the chapter. Opening one brings it into view; closing it
-// (its own Close button, the box in the top bar, or the menu) takes you back to where you were in the text.
-let place = null;   // how far into the text you were when a panel was opened
-const barHeight = () => document.querySelector(".bar").offsetHeight;
-const textTop = () => $("title").getBoundingClientRect().top;
-function panelBox(id, panel, show) {
-  const box = $(id), el = $(panel);
-  box.checked = store.get(id) === "1";
-  box.addEventListener("change", () => {
-    store.set(id, box.checked ? "1" : "0");
-    const before = textTop();
-    if (box.checked) {
-      if (place === null && before < barHeight()) place = before;
-      show(true);
-      window.scrollBy(0, el.getBoundingClientRect().top - barHeight() - 8);
-    } else {
-      const r = el.getBoundingClientRect(), looking = r.bottom > barHeight() && r.top < innerHeight;
-      show(false);
-      // Looking at the panel: back to your place in the text. Already reading further down: the text stays put.
-      if (looking && place !== null) window.scrollBy(0, textTop() - place);
-      else if (!looking) window.scrollBy(0, textTop() - before);
-      place = null;
-    }
-  });
+// ---------- the Workbench: which columns show, which tab, and the two big panels ----------
+const TABS = ["highlights", "analysis", "breakdown", "design"];
+const pageEl = document.querySelector("main");
+const ui = { tab: "highlights", back: "highlights", backHidden: false, hideList: false, hideTools: false };
+let over = null;        // the big panel open over the work area: "table", "lists" or none
+let panelsReady = false;   // a menu key pressed while the book is still loading is remembered and shown once it has
+let pagePlace = 0;      // how far down the page you were when Design moved it aside
+let designPlace = null; // and the line that was at the top then
+{
+  // What was showing last time. The first time, carry over what the old tick boxes had open.
+  const tab = store.get("tab"), back = store.get("tab-back");
+  ui.tab = TABS.includes(tab) ? tab : store.get("show-questions") === "1" ? "design" : store.get("show-sheet") === "1" ? "breakdown"
+    : store.get("show-analysis") === "1" ? "analysis" : "highlights";
+  if (TABS.includes(back) && back !== "design") ui.back = back;
+  ui.hideList = store.get("hide-list") === "1";
+  ui.hideTools = store.get("hide-tools") === "1";
 }
-panelBox("show-table", "table", () => renderTable());
-panelBox("show-lists", "lists", on => { $("lists").hidden = !on; renderLists(); });
-panelBox("show-analysis", "analysis", on => setPanelOpen(on));
-// The breakdown sheet: a panel on the right, beside the chapter.
+const shownTab = () => (ui.hideTools ? null : ui.tab);
+// The layout is all body classes, so the style sheet does the arranging.
+function layoutClasses() {
+  const tab = shownTab(), b = document.body;
+  b.classList.toggle("hide-list", ui.hideList);
+  b.classList.toggle("hide-tools", ui.hideTools);
+  for (const t of TABS) b.classList.toggle("tab-" + t, tab === t);
+  b.classList.toggle("show-sheet", tab === "breakdown" || tab === "design");
+  b.classList.toggle("show-questions", tab === "design");
+  $("highlights").hidden = tab !== "highlights";
+}
+layoutClasses();
 const sheetOpen = () => document.body.classList.contains("show-sheet");
-function setSheetOpen(on) {
-  document.body.classList.toggle("show-sheet", on);
-  $("show-sheet").checked = on;
-  store.set("show-sheet", on ? "1" : "0");
-  if (on && current) showSheet(current);
-  if (!on && editingTemplate("sheet")) closeTemplate("sheet");
-}
-$("show-sheet").addEventListener("change", () => setSheetOpen($("show-sheet").checked));
-// The breakdown questions, the bottom of the sheet's file. While they show, the chapter steps aside:
-// questions on the left, the sheet on the right. Unticking brings the chapter back (and the sheet as it was).
 const questionsOpen = () => document.body.classList.contains("show-questions");
-function setQuestionsOpen(on) {
-  if (on === questionsOpen()) return;
-  if (on) { store.set("sheet-before-questions", sheetOpen() ? "1" : "0"); if (!sheetOpen()) setSheetOpen(true); }
-  else if (store.get("sheet-before-questions") === "0" && sheetOpen()) setSheetOpen(false);
-  document.body.classList.toggle("show-questions", on);
-  $("show-questions").checked = on;
-  store.set("show-questions", on ? "1" : "0");
-  if (on && current) showSheet(current);
-  if (!on && editingTemplate("questions")) closeTemplate("questions");
+// The page scrolls inside its own column. While Design has moved it aside, its place is kept in pagePlace.
+const pageScroll = () => (questionsOpen() ? pagePlace : pageEl.scrollTop);
+function setPageScroll(y) {
+  if (questionsOpen()) pagePlace = y;
+  else requestAnimationFrame(() => { pageEl.scrollTop = y; });
 }
-$("show-questions").addEventListener("change", () => setQuestionsOpen($("show-questions").checked));
+// When a column opens, closes or changes width the text reflows. These two keep the line you were
+// reading at the top of the page: takePlace notes it before the change, putPlace scrolls back to it after.
+function takePlace() {
+  if (!view || !current || questionsOpen() || pageEl.scrollTop < 4) return null;
+  const top = pageEl.getBoundingClientRect().top;
+  const block = view.lineBlockAtHeight(top - view.documentTop);
+  // How far through that paragraph the top edge was, as a share of its height: the paragraph is taller or
+  // shorter once the page's width changes, so a distance in pixels would land on the wrong line.
+  return { path: current, from: block.from, part: (top - view.documentTop - block.top) / Math.max(1, block.height) };
+}
+// The editor re-measures its lines a little after a change (sometimes a few frames later), which moves
+// the text again, so the place is watched and put back for about half a second, until it stays put.
+// Scrolling, clicking or typing in the page meanwhile means you've taken over, and it lets go.
+let placing = null;   // the place being put back right now
+function putPlace(a, until = performance.now() + 600) {
+  placing = a;
+  if (!a) return;
+  let ran = false;
+  const step = () => {
+    if (ran || placing !== a) return;   // each step runs once; a newer change takes over
+    ran = true;
+    if (questionsOpen() || a.path !== current || a.from > view.state.doc.length) { placing = null; return; }
+    const top = pageEl.getBoundingClientRect().top, block = view.lineBlockAt(a.from);
+    const off = view.documentTop + block.top + a.part * block.height - top;
+    if (Math.abs(off) > 0.5) pageEl.scrollTop += off;
+    if (performance.now() < until) putPlace(a, until); else placing = null;
+  };
+  requestAnimationFrame(step);
+  setTimeout(step, 60);   // in case the window is covered and frames are held back
+}
+for (const type of ["wheel", "touchstart", "pointerdown", "keydown"]) pageEl.addEventListener(type, () => { placing = null; }, { passive: true, capture: true });
+
+function applyLayout() {
+  if (!panelsReady) return layoutClasses();
+  const tab = shownTab(), wasDesign = questionsOpen();
+  // If the last change is still settling, keep aiming for the place it was keeping.
+  const place = wasDesign ? designPlace : placing && placing.path === current ? placing : takePlace();
+  if (tab === "design" && !wasDesign) { pagePlace = pageEl.scrollTop; designPlace = place; }
+  layoutClasses();
+  setPanelOpen(tab === "analysis");
+  if (wasDesign && tab !== "design") pageEl.scrollTop = pagePlace;
+  if (tab !== "design") putPlace(place);
+  for (const t of document.querySelectorAll(".tabs [data-tab]")) {
+    const on = t.dataset.tab === tab;
+    t.setAttribute("aria-selected", on ? "true" : "false");
+    t.tabIndex = on || (!tab && t.dataset.tab === ui.tab) ? 0 : -1;
+  }
+  const say = (id, shown, what) => { const el = $(id), t = (shown ? "Hide " : "Show ") + what; el.title = t; el.setAttribute("aria-label", t); el.setAttribute("aria-pressed", shown ? "true" : "false"); };
+  say("toggle-list", !ui.hideList, "the chapter list");
+  say("toggle-tools", !ui.hideTools, "the tools");
+  if (sheetOpen() && current) showSheet(current);
+  if (!sheetOpen() && editingTemplate("sheet")) closeTemplate("sheet");
+  if (!questionsOpen() && editingTemplate("questions")) closeTemplate("questions");
+  if (view) view.requestMeasure();
+}
+function saveLayout() {
+  store.set("tab", ui.tab); store.set("tab-back", ui.back);
+  store.set("hide-list", ui.hideList ? "1" : "0"); store.set("hide-tools", ui.hideTools ? "1" : "0");
+}
+function showTab(tab) {
+  if (!TABS.includes(tab)) return;
+  // Design moves the chapter aside; remember what to go back to.
+  if (tab === "design" && shownTab() !== "design") { if (ui.tab !== "design") ui.back = ui.tab; ui.backHidden = ui.hideTools; }
+  ui.tab = tab; ui.hideTools = false;
+  saveLayout(); applyLayout();
+}
+// For the menus and their keys: the same command shows a tab, and used again puts it away.
+function toggleTab(tab) {
+  if (shownTab() !== tab) return showTab(tab);
+  if (tab === "design") { ui.tab = ui.back; ui.hideTools = ui.backHidden; }   // the chapter comes back
+  else ui.hideTools = true;
+  saveLayout(); applyLayout();
+}
+function setTools(on) { ui.hideTools = !on; saveLayout(); applyLayout(); }
+function setList(on) { ui.hideList = !on; saveLayout(); applyLayout(); }
+async function editTemplateOn(kind) {
+  if (kind === "questions") { if (!questionsOpen()) showTab("design"); }
+  else if (!sheetOpen()) showTab("breakdown");
+  await editTemplate(kind);
+}
+// The Chapter table and the Word lists open over the work area, one at a time; ✕ or Esc closes.
+function setOver(which) {
+  over = which || null;
+  $("table").hidden = over !== "table";
+  $("lists").hidden = over !== "lists";
+  if (over === "table") renderTable();
+  if (over === "lists") renderLists();
+  if (over) $(over).querySelector(".close").focus();
+  else if (view && !questionsOpen()) view.focus();
+}
+const toggleOver = which => setOver(over === which ? null : which);
+
+tableEvents();
+listEvents();
+// Each tab's tip names its key (the app's View menu has the same four, in the same order).
+document.querySelectorAll(".tabs [data-tab]").forEach((t, i) => { t.dataset.label = t.textContent; t.title = `${t.textContent} (${key("mod+alt+" + (i + 1))})`; });
+document.querySelector(".tabs").addEventListener("click", e => { const t = e.target.closest("[data-tab]"); if (t) showTab(t.dataset.tab); });
+document.querySelector(".tabs").addEventListener("keydown", e => {
+  if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
+  const i = TABS.indexOf(e.target.dataset.tab), next = TABS[(i + (e.key === "ArrowRight" ? 1 : TABS.length - 1)) % TABS.length];
+  e.preventDefault();
+  showTab(next);
+  $("tab-" + next).focus();
+});
+$("toggle-list").onclick = () => setList(ui.hideList);
+$("toggle-tools").onclick = () => setTools(ui.hideTools);
+$("new-chapter").onclick = () => chapterCommand("new");
+$("open-table").onclick = () => setOver("table");
+document.querySelectorAll("[data-close]").forEach(b => b.addEventListener("click", () => setOver(null)));
+window.addEventListener("keydown", e => {
+  if (e.key !== "Escape" || !over || e.defaultPrevented || (e.target.closest && e.target.closest("input, .modal-wrap, .colors"))) return;
+  e.preventDefault();
+  setOver(null);
+});
 const focusedView = () => [sheetView(), questionsView()].find(v => v && v.hasFocus) || view;
-document.querySelectorAll("[data-close]").forEach(b => b.addEventListener("click", () => toggleBox(b.dataset.close)));
-new ResizeObserver(() => document.documentElement.style.setProperty("--bar-h", barHeight() + "px")).observe(document.querySelector(".bar"));
 
 $("table").addEventListener("click", e => {
   const a = e.target.closest("a[data-open]");
-  if (a) { e.preventDefault(); openChapter(a.dataset.open); window.scrollTo(0, 0); }
+  if (a) { e.preventDefault(); setOver(null); openChapter(a.dataset.open); }
 });
 window.addEventListener("keydown", e => {
   if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "s") {
@@ -859,13 +1076,13 @@ window.addEventListener("keydown", e => {
     e.altKey ? saveAll() : save();
   }
   if ((e.metaKey || e.ctrlKey) && e.shiftKey && e.key.toLowerCase() === "m") { e.preventDefault(); addMyWord(); }
-  // ⌥⌘↑ / ⌥⌘↓: move the chapter you're reading.
-  if (e.metaKey && e.altKey && (e.key === "ArrowUp" || e.key === "ArrowDown")) {
+  // ⌥⌘↑ / ⌥⌘↓ (Ctrl+Alt+↑ / ↓ off the Mac): move the chapter you're reading.
+  if (modKey(e) && e.altKey && (e.key === "ArrowUp" || e.key === "ArrowDown")) {
     e.preventDefault();
     chapterCommand(e.key === "ArrowUp" ? "up" : "down");
   }
 });
-// Right-click: tell the Mac app which word or phrase was clicked, so its menu can offer "Flag … as a Word to Avoid".
+// Right-click in the text: tell the app which word or phrase was clicked, so its menu can offer "Flag … as a Word to Avoid".
 window.addEventListener("contextmenu", e => {
   let word = "";
   if (view && view.contentDOM.contains(e.target)) {
@@ -885,11 +1102,11 @@ window.addEventListener("beforeunload", e => {
 function setTitle(p) {
   const n = book.chapters.indexOf(p) + 1;
   $("title").innerHTML = `<span class="file">${esc(nameOf(p))}</span><span class="chap">${n ? "Chapter " + n : esc(nameOf(p))}</span>`;
-  $("analysis-chapter").textContent = nameOf(p);
+  $("chapter-name").textContent = nameOf(p);
 }
 
 // ---------- page settings: manuscript format, its font, smart quotes ----------
-// Each is remembered on this Mac and shown as a checkmark in the app's menus.
+// Each is remembered on this computer and shown as a checkmark in the app's menus.
 const FLAGS = { ms: true, courier: false, smart: true };
 const flag = name => { const v = store.get("flag-" + name); return v === null ? FLAGS[name] : v === "1"; };
 function applyFlags() {
@@ -907,14 +1124,15 @@ function toggleFlag(name) {
 }
 applyFlags();
 
-// ---------- zoom (Mac app): a small box at the top right, as in Typora ----------
+// ---------- zoom: a small box at the top right, as in Typora ----------
 let zoomTimer = 0;
 function showZoom(pct, z) {
   let el = $("zoombox");
   if (!el) {
     el = document.createElement("div");
     el.id = "zoombox";
-    el.innerHTML = '<span class="pct"></span><button data-z="out" title="Zoom Out (⇧⌘-)">−</button><button data-z="in" title="Zoom In (⇧⌘=)">+</button><button data-z="reset" class="reset" title="Actual Size (⇧⌘0)">Reset</button>';
+    el.innerHTML = '<span class="pct"></span><button data-z="out" title="Zoom Out">−</button><button data-z="in" title="Zoom In">+</button><button data-z="reset" class="reset" title="Actual Size">Reset</button>';
+    for (const [z, k] of [["out", "-"], ["in", "="], ["reset", "0"]]) el.querySelector(`[data-z="${z}"]`).title += ` (${key("mod+shift+" + k)})`;
     el.addEventListener("click", e => { const b = e.target.closest("[data-z]"); if (b) api.notify("zoom", b.dataset.z); });
     el.addEventListener("mouseenter", () => clearTimeout(zoomTimer));
     el.addEventListener("mouseleave", () => hideZoomSoon());
@@ -926,36 +1144,42 @@ function showZoom(pct, z) {
   hideZoomSoon();
 }
 function hideZoomSoon() { clearTimeout(zoomTimer); zoomTimer = setTimeout(() => $("zoombox")?.classList.remove("on"), 2500); }
-// Typora's keys, in case the menu doesn't catch them first.
+// The zoom keys, in case the menu doesn't catch them first: Typora's (with Shift) and the usual ones
+// (⌘+ ⌘- ⌘0, or Ctrl off the Mac). In a plain browser the usual ones are left to the browser's own zoom.
 addEventListener("keydown", e => {
-  if (!e.metaKey || !e.shiftKey || e.altKey || e.ctrlKey) return;
-  const z = { Equal: "in", Minus: "out", Digit0: "reset" }[e.code];
+  if (!modKey(e) || e.altKey || (isMac && e.ctrlKey)) return;
+  if (!e.shiftKey && !api.native) return;
+  const z = { Equal: "in", NumpadAdd: "in", Minus: "out", NumpadSubtract: "out", Digit0: "reset", Numpad0: "reset" }[e.code];
   if (z) { e.preventDefault(); api.notify("zoom", z); }
 });
 
-// For the Mac app (and for testing): a small set of commands it can call.
 function toggleBox(c) {
-  const b = document.querySelector(`input[data-c="${c}"]`) || $(c);
-  if (b) { b.checked = !b.checked; b.dispatchEvent(new Event("change")); }
+  const b = document.querySelector(`input[data-c="${c}"]`);
+  if (b) { b.checked = !b.checked; b.dispatchEvent(new Event("change", { bubbles: true })); }
 }
 const step = n => { const i = book.chapters.indexOf(current) + n; if (i >= 0 && i < book.chapters.length) openChapter(book.chapters[i]); };
 
-// For the Mac app's menus (and for testing): a small set of commands it can call.
-window.tell = { save, saveAll, openChapter, hasUnsaved: () => [...docs.values()].some(isDirty) || unsavedSheets().length > 0,
+// For the app's menus (and for testing): a small set of commands the shell can call.
+// The Mac app calls these today; the Windows and Linux app will call the same ones.
+// About Do Tell: the shell passes its version and how far the page is zoomed; the picture is put beside the page when the app is built.
+// Just the picture, the name and the version: no tagline and no license line (Dave's choice; the license is undecided).
+window.tell = { about: (version, zoom) => showAbout({ name: "Do Tell", version, zoom, icon: "icon.png" }),
+  save, saveAll, openChapter, hasUnsaved: () => [...docs.values()].some(isDirty) || unsavedSheets().length > 0,
   chapters: () => book.chapters, current: () => current, docs, book,
   undo: () => view && undo(focusedView()), redo: () => view && redo(focusedView()),
   find: () => view && openSearchPanel(view),
   next: () => step(1), prev: () => step(-1),
   toggleDialogOnly: () => toggleBox("only-dialog"), toggleDialog: () => toggleBox("on-dlg"),
-  toggleTable: () => toggleBox("show-table"),
-  toggleAnalysis: () => toggleBox("show-analysis"),
-  toggleLists: () => toggleBox("show-lists"),
+  toggleTable: () => toggleOver("table"), toggleLists: () => toggleOver("lists"),
+  toggleHighlights: () => toggleTab("highlights"), toggleAnalysis: () => toggleTab("analysis"),
+  toggleChapterList: () => setList(ui.hideList), toggleTools: () => setTools(ui.hideTools),
+  showTab, layout: () => ({ tab: shownTab(), remembered: ui.tab, chapterList: !ui.hideList, tools: !ui.hideTools, over }),
   addMyWord: word => addMyWord(word),
   format: name => format(focusedView(), name), toggleFlag, flag, showZoom, saveCopy, unsavedNames,
-  toggleSheet: () => setSheetOpen(!sheetOpen()), sheetView,
-  editTemplate: async () => { if (!sheetOpen()) setSheetOpen(true); await editTemplate("sheet"); },
-  toggleQuestions: () => setQuestionsOpen(!questionsOpen()), questionsView,
-  editQuestionsTemplate: async () => { if (!questionsOpen()) setQuestionsOpen(true); await editTemplate("questions"); },
+  toggleSheet: () => toggleTab("breakdown"), sheetView,
+  editTemplate: () => editTemplateOn("sheet"),
+  toggleQuestions: () => toggleTab("design"), questionsView,
+  editQuestionsTemplate: () => editTemplateOn("questions"),
   undoChapter, chapterCommand, moveChapter, newChapter, addToBook, removeFromBook, trashChapter, renameChapter, setNumbering, isNumbered,
   view: () => view, ready: () => !!(view && current),
   setSpelling: on => { setSpelling(on); if (view) view.dispatch({ effects: [spellRefresh.of(null), refresh.of(null)] }); } };

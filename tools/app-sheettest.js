@@ -6,10 +6,11 @@ const p = tell.chapters()[1];
 const read = path => new Promise(res => window.webkit.messageHandlers.tell.postMessage({ name: "read", body: { path } }).then(res));
 await tell.openChapter(p); await sleep(300);
 let r = await read(p + " - cbs.md");
-ok("a missing sheet is made from the template", r.exists && r.text.startsWith("# Chapter Breakdown"));
+// (The test book's sheets start with a frontmatter block, so look for the heading anywhere near the top.)
+ok("the chapter has a breakdown sheet", r.exists && r.text.includes("# Chapter Breakdown"));
 tell.toggleSheet(); await sleep(300);
 const sv = tell.sheetView();
-ok("the panel shows it", document.body.classList.contains("show-sheet") && sv.state.doc.toString().startsWith("# Chapter Breakdown"));
+ok("the Breakdown tab shows it", document.body.classList.contains("show-sheet") && tell.layout().tab === "breakdown" && sv.state.doc.toString().includes("# Chapter Breakdown"));
 sv.dispatch({ changes: { from: sv.state.doc.toString().indexOf("POV - ") + 6, insert: "Test" } });
 ok("an edit counts as unsaved", tell.hasUnsaved() && tell.unsavedNames().some(n => n.endsWith(" - cbs")));
 await tell.save(); await sleep(200);

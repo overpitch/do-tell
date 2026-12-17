@@ -1,17 +1,18 @@
 // Breakdown sheets: "<chapter> - cbs.md", the author's freeform notes for a chapter.
-// Do Tell shows the open chapter's sheet in a panel on the right and lets you edit it as plain
+// Do Tell shows the open chapter's sheet on the Breakdown tab and lets you edit it as plain
 // text. It never reshapes a sheet: it saves exactly what you typed, nothing more.
 // A chapter with no sheet gets one, copied from Do Tell's own template (kept with its settings).
 //
 // Scene Design: the questions the author answers before filling in the sheet. They live at
 // the bottom of the same sheet file, under "# Scene Design", below some blank space, and
-// show in their own panel beside the sheet. The sheet panel shows only what's above that heading.
+// show on the Design tab, beside the sheet. The sheet shows only what's above that heading.
 // The file is always saved as exactly: sheet part + the blank space and heading + the answers.
 
 import { api } from "./api.js";
 import { makePlainState, makeView } from "./editor.js";
 import { sheetOf } from "./chapters.js";
 import { DEFAULT_QUESTIONS, splitSheet, questionsBlock, joinSheet } from "./sheetparts.js";
+import { key } from "./platform.js";
 
 const TEMPLATE = Symbol("template");
 // The starting template: the vault's Chapter Breakdown Sheet Template, without the block at the top.
@@ -26,7 +27,7 @@ const TEMPLATES = {
   questions: { pref: "questions-template", def: DEFAULT_QUESTIONS, name: "Scene Design template", saved: "Scene Design template saved" },
 };
 
-let ctx = null;        // { status(text), changed(), close(kind), afterTemplate(kind), chapterLabel(path), saveAll() } from app.js
+let ctx = null;        // { status(text), changed(), editTemplate(kind), afterTemplate(kind), chapterLabel(path), saveAll() } from app.js
 const sheets = new Map();  // sheet file path -> { path, hash, saved, state, block, qstate, conflict }
 // The two panels. Each shows one sheet's part (path in .shown), or TEMPLATE while editing its template.
 const P = {
@@ -35,6 +36,7 @@ const P = {
 };
 
 const $ = id => document.getElementById(id);
+const SAVE = key("mod+S");
 const eolOf = t => (t.includes("\r\n") ? "\r\n" : "\n");
 const isOpen = kind => document.body.classList.contains(kind === "sheet" ? "show-sheet" : "show-questions");
 export const sheetPath = chapterPath => sheetOf(chapterPath) + ".md";
@@ -47,8 +49,8 @@ export function initSheet(c) {
   ctx = c;
   P.sheet.view = makeView($("sheet-editor"));
   P.questions.view = makeView($("questions-editor"));
-  $("sheet-close").addEventListener("click", () => ctx.close("sheet"));
-  $("questions-close").addEventListener("click", () => ctx.close("questions"));
+  $("sheet-template").addEventListener("click", () => ctx.editTemplate("sheet"));
+  $("questions-template").addEventListener("click", () => ctx.editTemplate("questions"));
   $("sheet-done").addEventListener("click", () => closeTemplate("sheet"));
   $("questions-done").addEventListener("click", () => closeTemplate("questions"));
 }
@@ -92,7 +94,7 @@ export const withHeading = (text, label) => text.replace(HEADING, headingFor(lab
 export const sameApartFromHeading = (a, b) => a.replace(HEADING, "#") === b.replace(HEADING, "#");
 
 // Brings every sheet's heading up to date (after chapters move, are renamed, added or removed).
-// A sheet with unsaved edits gets the new heading in the editor, saved with your next ⌘S.
+// A sheet with unsaved edits gets the new heading in the editor, saved with your next save.
 export async function syncHeadings(chapterPaths) {
   let changed = 0;
   remember();
@@ -174,8 +176,8 @@ function refreshHeaders() {
     const title = $(kind + "-name"), sub = $(kind + "-sub");
     if (p.shown === TEMPLATE) {
       title.textContent = TEMPLATES[kind].name + (p.template && p.view.state.doc.toString() !== p.template.saved ? " •" : "");
-      sub.textContent = kind === "sheet" ? "Do Tell's own copy. New breakdown sheets start from it. ⌘S saves."
-        : "Do Tell's own copy. Each new breakdown sheet gets these questions at the bottom. ⌘S saves.";
+      sub.textContent = (kind === "sheet" ? "Do Tell's own copy. New breakdown sheets start from it."
+        : "Do Tell's own copy. Each new breakdown sheet gets these questions at the bottom.") + ` ${SAVE} saves, and Done goes back to this chapter.`;
       continue;
     }
     const s = p.shown && sheets.get(p.shown);
@@ -183,9 +185,9 @@ function refreshHeaders() {
     const label = ctx.chapterLabel(s.path.replace(/ - cbs\.md$/i, ""));
     const mark = s.conflict ? "  ⚠" : isDirtySheet(s) ? " •" : "";
     title.textContent = (kind === "sheet" ? "Chapter Breakdown Sheet - " : "Scene Design - ") + label + mark;
-    sub.textContent = s.conflict ? "Changed in another app while you had unsaved edits here. Your edits are kept; save to keep them, or close the panel and reopen to see the other version."
-      : kind === "sheet" ? "Your notes for this chapter. ⌘S saves it with the chapter."
-      : "Answer these before you fill in the sheet. They're kept at the bottom of the sheet's file. ⌘S saves.";
+    sub.textContent = s.conflict ? "Changed in another app while you had unsaved edits here. Your edits are kept. Save to keep them, or undo them to get the other version."
+      : kind === "sheet" ? `Your notes for this chapter. ${SAVE} saves it with the chapter.`
+      : "Answer these before you fill in the sheet. They're kept at the bottom of the sheet's file. The chapter steps aside while you plan, and any other tab brings it back.";
   }
 }
 
@@ -219,7 +221,8 @@ export async function watchSheets() {
   const { hashes } = await api.hashes(paths);
   for (const s of sheets.values()) {
     const h = hashes[s.path];
-    if (h === undefined || h === s.hash || (s.conflict && s.conflict.hash === h)) continue;
+    // A clash stays until you save your version or undo your edits (then the other version loads).
+    if (h === undefined || h === s.hash || (s.conflict && s.conflict.hash === h && isDirtySheet(s))) continue;
     if (h === null) { s.gone = true; continue; }   // renamed or removed: found again by name next time
     if (isDirtySheet(s)) { s.conflict = { hash: h }; refreshHeaders(); continue; }
     const r = await api.read(s.path);

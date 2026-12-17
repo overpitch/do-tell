@@ -39,24 +39,54 @@ export function showDialog(o) {
   });
 }
 
-// A pop-up menu under an element: items [{label, key, run, disabled}] or "-" for a line.
+// About: the app's picture, its name and its version (once), at a size that's easy to read without being loud.
+// Drawn by the page, so it is the same on every computer. Close, Return, Esc or a click outside closes it.
+// o.zoom is how far the page is zoomed (1.25 = 125%); the window is shrunk by as much, so it never grows with the text.
+let aboutOpen = null;
+export function showAbout(o) {
+  if (aboutOpen) aboutOpen();
+  const wrap = document.createElement("div");
+  wrap.className = "modal-wrap";
+  wrap.innerHTML = `<div class="modal about" role="dialog" aria-modal="true" aria-label="About ${esc(o.name)}">
+    ${o.icon ? `<img src="${esc(o.icon)}" alt="">` : ""}
+    <h4>${esc(o.name)}</h4>${o.version ? `<p class="version">Version ${esc(o.version)}</p>` : ""}
+    ${o.text ? `<p>${esc(o.text)}</p>` : ""}
+    <div class="modal-btns"><button class="primary">Close</button></div></div>`;
+  if (o.zoom > 0) wrap.querySelector(".about").style.setProperty("--k", String(1 / o.zoom));
+  const img = wrap.querySelector("img");
+  if (img) img.addEventListener("error", () => img.remove());   // no picture is better than a broken one
+  document.body.appendChild(wrap);
+  const key = e => { if (e.key === "Escape" || e.key === "Enter") { e.preventDefault(); e.stopPropagation(); close(); } };
+  const close = () => { wrap.remove(); document.removeEventListener("keydown", key, true); aboutOpen = null; };
+  aboutOpen = close;
+  document.addEventListener("keydown", key, true);
+  wrap.addEventListener("click", e => { if (e.target === wrap || e.target.closest("button")) close(); });
+  wrap.querySelector("button").focus();
+}
+
+// A pop-up menu: items [{label, key, run, disabled}] or "-" for a line. It opens under an element,
+// or at a point {x, y} (a right-click). Drawn by the page, so it is the same menu in every shell.
 let openMenu = null;
 export function popMenu(anchor, items) {
   closeMenu();
   const m = document.createElement("div");
   m.className = "pop";
+  m.setAttribute("role", "menu");
   m.innerHTML = items.map((it, i) => it === "-" ? "<hr>" :
-    `<div data-i="${i}" class="${it.disabled ? "off" : ""}">${esc(it.label)}${it.key ? `<span class="k">${esc(it.key)}</span>` : ""}</div>`).join("");
+    `<div data-i="${i}" role="menuitem" class="${it.disabled ? "off" : ""}">${esc(it.label)}${it.key ? `<span class="k">${esc(it.key)}</span>` : ""}</div>`).join("");
   document.body.appendChild(m);
-  const r = anchor.getBoundingClientRect();
-  m.style.top = Math.min(window.scrollY + r.bottom + 4, window.scrollY + innerHeight - m.offsetHeight - 8) + "px";
-  m.style.left = Math.max(8, window.scrollX + r.right - m.offsetWidth) + "px";
+  const point = !(anchor instanceof Element);
+  const r = point ? { left: anchor.x, right: anchor.x, bottom: anchor.y } : anchor.getBoundingClientRect();
+  const left = point ? r.left : r.right - m.offsetWidth;
+  m.style.top = Math.max(8, Math.min(r.bottom + (point ? 0 : 4), innerHeight - m.offsetHeight - 8)) + "px";
+  m.style.left = Math.max(8, Math.min(left, innerWidth - m.offsetWidth - 8)) + "px";
   m.addEventListener("click", e => {
     const d = e.target.closest("[data-i]");
     if (!d || d.classList.contains("off")) return;
     closeMenu();
     items[+d.dataset.i].run();
   });
+  m.addEventListener("contextmenu", e => e.preventDefault());
   openMenu = m;
   setTimeout(() => document.addEventListener("pointerdown", outside, true));
 }

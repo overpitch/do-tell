@@ -13,5 +13,5 @@ await tell.addMyWord("a beat"); await sleep(300);
 ok("flagged word saved in Tell's lists", JSON.parse((await call("prefRead", { name: "word-lists" })).text).groups.at(-1).words.includes("a beat"));
 ok("Review Patterns.md not changed", (await call("read", { path: "../Review Patterns.md" })).hash === before);
 ok("can't write the old lists file", (await call("write", { path: "../Review Patterns.md", text: "x", base: before })).status === 403);
-ok("toggle box for Words to avoid", [...document.querySelectorAll("#toggles .chip")].some(c => c.textContent === "Words to avoid"));
+ok("a switch for Words to avoid on the Highlights tab", [...document.querySelectorAll("#toggles .row .name")].some(c => c.textContent === "Words to avoid"));
 return out.join("\n");

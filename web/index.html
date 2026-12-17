@@ -8,36 +8,29 @@
 <style id="group-colors"></style>
 </head>
 <body>
-<div class="bar">
-  <div class="row">
-    <button id="prev" title="Previous chapter">‹</button>
-    <select id="chapter" title="Chapter"></select>
-    <button id="next" title="Next chapter">›</button>
-    <span class="spacer"></span>
-    <label><input type="checkbox" id="show-table"> Chapter table</label>
-    <label title="This chapter's breakdown sheet, beside the text (⌥⌘B)"><input type="checkbox" id="show-sheet"> Breakdown sheet</label>
-    <label title="Scene design: the questions to answer before you fill in the sheet, kept at the bottom of the sheet (⌥⌘K)"><input type="checkbox" id="show-questions"> Scene Design</label>
-    <label><input type="checkbox" id="show-lists"> Word lists</label>
-    <label><input type="checkbox" id="show-analysis"> Analysis</label>
-    <button id="save" title="Save (⌘S)">Save</button>
-  </div>
-  <div class="row" id="toggles"></div>
-  <div id="banner" class="banner" hidden></div>
-</div>
+<!-- The Workbench: chapters on the left, the page in the middle, the tools on the right.
+     Everything here is drawn by the page itself, so it looks and works the same in every shell
+     (the Mac app today, Windows and Linux later). -->
+<header class="topbar">
+  <button id="toggle-list" class="icon" aria-controls="chapters">
+    <svg viewBox="0 0 18 18" width="18" height="18" aria-hidden="true"><rect x="1.5" y="2.5" width="15" height="13" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M6.5 2.5v13" stroke="currentColor" stroke-width="1.5"/></svg>
+  </button>
+  <div class="where"><strong id="book-title"></strong><span id="chapter-name"></span></div>
+  <span class="spacer"></span>
+  <button id="toggle-tools" class="icon" aria-controls="tools">
+    <svg viewBox="0 0 18 18" width="18" height="18" aria-hidden="true"><rect x="1.5" y="2.5" width="15" height="13" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M11.5 2.5v13" stroke="currentColor" stroke-width="1.5"/></svg>
+  </button>
+</header>
+
+<nav id="chapters" class="col" aria-label="Chapters">
+  <header><h2>Chapters</h2><button id="new-chapter" class="icon" aria-label="New chapter" title="New chapter, after the one you're reading">+</button></header>
+  <div id="chapter-list" class="scroll"></div>
+  <footer><span id="book-words"></span><button id="open-table" class="btn" title="Every chapter's word count, reading grade, sentence length and word-list counts, side by side">Chapter table</button></footer>
+</nav>
+
 <main>
+  <div id="banner" class="banner" hidden></div>
   <p id="note" class="note"></p>
-  <section id="table" class="panel" aria-labelledby="table-title" hidden>
-    <header><h2 id="table-title">Chapter table</h2><button class="close" data-close="show-table" aria-label="Close" title="Close this panel. The “Chapter table” box in the top bar brings it back.">✕</button></header>
-    <div class="panel-body"></div>
-  </section>
-  <section id="lists" class="panel lists" aria-labelledby="lists-title" hidden>
-    <header><h2 id="lists-title">Word lists</h2><span class="sub">shared by all your books</span><button class="close" data-close="show-lists" aria-label="Close" title="Close this panel. The “Word lists” box in the top bar brings it back.">✕</button></header>
-    <div class="panel-body"></div>
-  </section>
-  <section id="analysis" class="panel analysis" aria-labelledby="analysis-title" hidden>
-    <header><h2 id="analysis-title">Analysis</h2><span id="analysis-chapter" class="sub"></span><button class="close" data-close="show-analysis" aria-label="Close" title="Close this panel. The “Analysis” box in the top bar brings it back.">✕</button></header>
-    <div class="panel-body"></div>
-  </section>
   <h2 id="title"></h2>
   <div id="editor"></div>
   <div id="notes" class="notes" hidden>
@@ -45,16 +38,45 @@
     <pre id="notes-text"></pre>
   </div>
 </main>
+
 <aside id="questions" class="side" aria-labelledby="questions-name">
-  <header><h2 id="questions-name">Scene Design</h2><button id="questions-done" class="done">Done</button><button id="questions-close" class="close" aria-label="Close" title="Close Scene Design. The “Scene Design” box in the top bar brings it back.">✕</button>
-  <p id="questions-sub" class="sub"></p></header>
+  <header><h2 id="questions-name">Scene Design</h2><button id="questions-done" class="done btn">Done</button>
+  <p id="questions-sub" class="sub"></p>
+  <button id="questions-template" class="link">Edit the Scene Design template…</button></header>
   <div id="questions-editor" class="side-editor"></div>
 </aside>
-<aside id="sheet" class="side" aria-labelledby="sheet-name">
-  <header><h2 id="sheet-name">Breakdown sheet</h2><button id="sheet-done" class="done">Done</button><button id="sheet-close" class="close" aria-label="Close" title="Close the sheet. The “Breakdown sheet” box in the top bar brings it back.">✕</button>
-  <p id="sheet-sub" class="sub"></p></header>
-  <div id="sheet-editor" class="side-editor"></div>
+
+<aside id="tools" class="col" aria-label="Tools">
+  <div class="tabs" role="tablist" aria-label="Tools">
+    <button role="tab" id="tab-highlights" data-tab="highlights" aria-controls="highlights">Highlights</button>
+    <button role="tab" id="tab-analysis" data-tab="analysis" aria-controls="analysis">Analysis</button>
+    <button role="tab" id="tab-breakdown" data-tab="breakdown" aria-controls="sheet">Breakdown</button>
+    <button role="tab" id="tab-design" data-tab="design" aria-controls="questions">Design</button>
+  </div>
+  <section id="highlights" class="pane scroll" role="tabpanel" aria-labelledby="tab-highlights">
+    <div id="toggles"></div>
+  </section>
+  <section id="analysis" class="pane scroll analysis" role="tabpanel" aria-labelledby="tab-analysis" hidden>
+    <div class="panel-body"></div>
+  </section>
+  <section id="sheet" class="pane side" role="tabpanel" aria-labelledby="tab-breakdown">
+    <header><h2 id="sheet-name">Breakdown sheet</h2><button id="sheet-done" class="done btn">Done</button>
+    <p id="sheet-sub" class="sub"></p>
+    <button id="sheet-template" class="link">Edit the sheet template…</button></header>
+    <div id="sheet-editor" class="side-editor"></div>
+  </section>
 </aside>
+
+<!-- Two big panels that open over the work area and close again: the full chapter table and the word-list editor. -->
+<section id="table" class="panel over" aria-labelledby="table-title" hidden>
+  <header><h2 id="table-title">Chapter table</h2><span class="sub">every chapter's numbers, side by side</span><button class="close" data-close="table" aria-label="Close" title="Close the table. The “Chapter table” button under the chapter list brings it back.">✕</button></header>
+  <div class="panel-body"></div>
+</section>
+<section id="lists" class="panel lists over" aria-labelledby="lists-title" hidden>
+  <header><h2 id="lists-title">Word lists</h2><span class="sub">shared by all your books</span><button class="close" data-close="lists" aria-label="Close" title="Close the word lists. “Edit word lists…” on the Highlights tab brings them back.">✕</button></header>
+  <div class="panel-body"></div>
+</section>
+
 <footer class="statusbar"><span id="status" class="status"></span></footer>
 <script type="module" src="app.js"></script>
 </body>

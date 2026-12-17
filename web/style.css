@@ -1,48 +1,171 @@
-/* Looks like Pattern Review: Georgia, warm paper, one centered column. */
-:root{--bg:#fbfaf7;--fg:#1d1d1f;--mut:#6b6b70;--line:#d9d6cf;--link:#0b57d0;--dlg:#cfe3ff;--warn:#fff3cd;--warn-line:#e0c36a}
-@media (prefers-color-scheme:dark){:root{--bg:#1c1c1e;--fg:#e8e6e1;--mut:#9a9aa0;--line:#3a3a3e;--link:#8ab4f8;--warn:#3b3420;--warn-line:#7a6a30}}
-html{background:var(--bg)}
-body{background:var(--bg);color:var(--fg);font:18px/1.7 Georgia,'Times New Roman',serif;margin:0}
+/* Do Tell's Workbench: the chapter list on the left, the page in the middle, the tools on the right.
+   The page itself keeps Pattern Review's look: Georgia, warm paper, one centered column.
+   Fonts are named with fallbacks so the same page reads right on a Mac, on Windows and on Linux. */
+:root{--bg:#fbfaf7;--fg:#1d1d1f;--mut:#6b6b70;--line:#d9d6cf;--link:#0b57d0;--dlg:#cfe3ff;--warn:#fff3cd;--warn-line:#e0c36a;
+  --sel:#e9e6df;--btn:#fff;--btn-line:#c9c6bf;--accent:#0a63d9;--sw-off:#8e8a82;--page:#fff;--ink:#000;
+  --ui:-apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,Roboto,"Helvetica Neue","Noto Sans","Liberation Sans",Arial,sans-serif;
+  --serif:Georgia,"Times New Roman","Liberation Serif","DejaVu Serif",serif;
+  --times:"Times New Roman",Times,"Liberation Serif","Nimbus Roman",serif;
+  --courier:"Courier New",Courier,"Liberation Mono","Nimbus Mono PS",monospace;
+  --mono:Menlo,Consolas,"Liberation Mono","DejaVu Sans Mono",monospace;
+  --top-h:48px;--status-h:28px;--tabs-h:42px;--list-w:232px;--tools-w:336px}
+@media (prefers-color-scheme:dark){:root{--bg:#1c1c1e;--fg:#e8e6e1;--mut:#9a9aa0;--line:#3a3a3e;--link:#8ab4f8;--warn:#3b3420;--warn-line:#7a6a30;
+  --sel:#323236;--btn:#2c2c2e;--btn-line:#48484a;--sw-off:#636366;--page:#232325;--ink:var(--fg)}}
+
+/* ---------- the frame ---------- */
+html,body{height:100%;margin:0;overflow:hidden}
+html{background:var(--bg);color-scheme:light dark}
+body{background:var(--bg);color:var(--fg);font:18px/1.7 var(--serif)}
+[hidden]{display:none !important}
 a{color:var(--link)}
-main{padding:1rem 16px 40vh}
-h2{margin:1.5rem 0 1rem;font-size:1.5rem}
-/* the text keeps a comfortable reading width; the panels may use most of the window */
+/* The Breakdown tab needs room to write in, so the tools column widens; Design shares the work area in halves. */
+body.tab-breakdown{--tools-w:clamp(336px,38vw,480px)}
+body.tab-design{--tools-w:calc((100vw - var(--list-w)) / 2)}
+body.hide-list{--list-w:0px}
+body.hide-tools{--tools-w:0px}
+
+.topbar{position:fixed;top:0;left:0;right:0;height:var(--top-h);box-sizing:border-box;z-index:6;display:flex;align-items:center;gap:12px;padding:0 12px;
+  background:var(--bg);border-bottom:1px solid var(--line);font:14px/1.3 var(--ui)}
+.where{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.where strong{font-weight:600}
+.where span{color:var(--mut);margin-left:.7em}
+.spacer{flex:1}
+.col{position:fixed;top:var(--top-h);bottom:var(--status-h);box-sizing:border-box;z-index:4;display:flex;flex-direction:column;background:var(--bg);font:14px/1.4 var(--ui)}
+#chapters{left:0;width:var(--list-w);border-right:1px solid var(--line)}
+#tools{right:0;width:var(--tools-w);border-left:1px solid var(--line)}
+body.hide-list #chapters,body.hide-tools #tools{display:none}
+/* The page scrolls inside its own column, so its scrollbar sits beside the text, not at the window's edge. */
+main{position:fixed;top:var(--top-h);bottom:var(--status-h);left:var(--list-w);right:var(--tools-w);box-sizing:border-box;overflow-y:auto;padding:0 16px 40vh}
 main>*{max-width:46rem;margin-left:auto;margin-right:auto}
-.note,table,.bar,.banner,.notes-label{font:14px/1.5 -apple-system,Helvetica,Arial,sans-serif}
-.note{color:var(--mut)}
+.scroll{overflow-y:auto;scrollbar-width:thin}
+h2{margin:1.5rem 0 1rem;font-size:1.5rem}
+.note,table,.banner,.notes-label{font:14px/1.5 var(--ui)}
+.note{color:var(--mut);margin-top:1rem}
 .note:empty{display:none}
 
-/* top bar */
-.bar{position:sticky;top:0;background:var(--bg);border-bottom:1px solid var(--line);padding:.4rem 16px;z-index:5}
-.bar .row{display:flex;flex-wrap:wrap;align-items:center;gap:.3rem 1rem;max-width:110rem;margin:0 auto}
-.bar .row + .row{margin-top:.25rem}
-.bar select{font:inherit;max-width:18rem}
-.bar button{font:inherit;padding:.05rem .6rem}
-#prev,#next{padding:.05rem .45rem}
-.spacer{flex:1}
-.status{color:var(--mut)}
-.status.dirty{color:var(--fg)}
+/* buttons, links and switches, the same everywhere */
+.btn,.panel .tools button,.outside button,.modal button{font:13px/1 var(--ui);height:28px;box-sizing:border-box;padding:0 12px;border:1px solid var(--btn-line);border-radius:6px;background:var(--btn);color:var(--fg);cursor:pointer;white-space:nowrap}
+.btn:hover,.icon:hover{border-color:var(--mut)}
+.icon{flex:none;display:grid;place-items:center;width:28px;height:28px;padding:0;border:1px solid var(--btn-line);border-radius:6px;background:var(--btn);color:var(--fg);cursor:pointer;font:18px/1 var(--ui)}
+.icon[aria-pressed="false"]{color:var(--mut);background:transparent}
+.link,.panel button.link,.panel .tools button.link{font:inherit;height:auto;border:0;border-radius:0;background:none;box-shadow:none;color:var(--link);padding:0;cursor:pointer;text-align:left}
+.link:hover{text-decoration:underline}
+button:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.switch{position:relative;display:inline-flex !important;align-items:center;gap:.5rem;cursor:pointer}
+.switch input{position:absolute;opacity:0;pointer-events:none}
+.switch i{flex:none;width:30px;height:18px;border-radius:9px;background:var(--sw-off);position:relative;display:inline-block;transition:background .15s}
+.switch i::after{content:"";position:absolute;top:2px;left:2px;width:14px;height:14px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.3);transition:left .15s}
+.switch input:checked+i{background:var(--accent)}
+.switch input:checked+i::after{left:14px}
+.switch input:focus-visible+i{outline:2px solid var(--accent);outline-offset:2px}
+
+/* ---------- the chapter list (left) ---------- */
+#chapters>header{flex:none;display:flex;align-items:center;padding:10px 10px 6px 16px}
+#chapters h2,.sect{font:600 13px/1.4 var(--ui);margin:0}
+#chapters h2{flex:1}
+#chapter-list{flex:1;min-height:0;padding:0 6px 12px}
+.ch{display:flex;align-items:center;gap:6px;height:32px;padding:0 2px 0 6px;border-radius:6px;cursor:default;user-select:none;-webkit-user-select:none}
+.ch:hover{background:rgba(127,127,127,.1)}
+.ch.current{background:var(--sel);font-weight:600}
+.ch .num{flex:none;width:20px;text-align:right;color:var(--mut);font-weight:400;font-variant-numeric:tabular-nums}
+.ch .name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ch .mark{flex:none;color:var(--mut);font-weight:400}
+.ch .mark:empty{display:none}
+.ch .n{flex:none;color:var(--mut);font-weight:400;font-variant-numeric:tabular-nums}
+.ch .more{flex:none;width:20px;height:24px;padding:0;border:0;border-radius:4px;background:none;color:var(--mut);font:16px/1 var(--ui);cursor:pointer;visibility:hidden}
+.ch:hover .more,.ch:focus-within .more,.ch.current .more{visibility:visible}
+.ch .more:hover{background:rgba(127,127,127,.2);color:var(--fg)}
+.ch.lift{opacity:.55}
+.ch.drop-before{box-shadow:inset 0 2px 0 var(--accent)}
+.ch.drop-after{box-shadow:inset 0 -2px 0 var(--accent)}
+#chapter-list .hint{color:var(--mut);font-size:12.5px;margin:10px 10px 0}
+#chapter-list .sect{margin:18px 10px 4px}
+#chapter-list .undo{display:block;margin:10px 10px 0;font-size:12.5px}
+.out{display:flex;align-items:center;gap:8px;padding:3px 4px 3px 10px;font-size:13px}
+.out span{flex:1;min-width:0;overflow-wrap:anywhere}
+#chapters>footer{flex:none;border-top:1px solid var(--line);padding:10px 16px 12px;display:flex;flex-direction:column;align-items:flex-start;gap:8px;color:var(--mut);font-size:13px}
+
+/* ---------- the tools column (right): four tabs ---------- */
+.tabs{flex:none;display:flex;justify-content:flex-end;gap:14px;height:var(--tabs-h);box-sizing:border-box;padding:0 16px;border-bottom:1px solid var(--line)}
+.tabs button{display:inline-flex;flex-direction:column;justify-content:center;font:14px/1.2 var(--ui);background:none;border:0;border-bottom:2px solid transparent;border-top:2px solid transparent;color:var(--mut);padding:0 2px;margin-bottom:-1px;cursor:pointer}
+.tabs button:hover{color:var(--fg)}
+.tabs button[aria-selected="true"]{color:var(--fg);font-weight:600;border-bottom-color:var(--fg)}
+/* each tab keeps the width of its bold label, so the tabs don't shuffle as you switch */
+.tabs button::after{content:attr(data-label);font-weight:600;height:0;overflow:hidden;visibility:hidden}
+.pane{flex:1;min-height:0;box-sizing:border-box}
+#highlights,#analysis{padding:4px 16px 28px}
+.pane .panel-body{padding:0}
+.analysis .row{font-size:13.5px}
+.sect{display:flex;align-items:baseline;margin:16px 0 4px}
+.sect .links{margin-left:auto;display:flex;gap:12px;font-weight:400}
+.row{display:flex;align-items:center;gap:8px;min-height:32px;margin:0;font:14px/1.3 var(--ui)}
+.row.switch{display:flex !important;gap:8px}
+.row .name{flex:1;min-width:0;color:var(--fg)}
+.row .n{flex:none;min-width:1.8em;text-align:right;color:var(--mut);font-variant-numeric:tabular-nums}
+.dot{flex:none;width:12px;height:12px;border-radius:3px;border:1px solid rgba(0,0,0,.2)}
+.pane .hint,.side .hint{color:var(--mut);font:12.5px/1.5 var(--ui);margin:8px 0}
+#highlights .btn{margin-top:6px}
 .chip{padding:0 .35em;border-radius:3px;color:#1d1d1f}
 
-/* table */
-table{border-collapse:collapse;margin:.6rem 0}
-th,td{border:1px solid var(--line);padding:.25rem .5rem;text-align:right;white-space:nowrap}
-th{white-space:normal;vertical-align:bottom}
-th:first-child,td:first-child,td.num+td,th.num+th{text-align:left}
-td.grip,th.grip{border-right:0}td.grip+td,th.grip+th{border-left:0}
-small{color:var(--mut)}
-tr.current td{font-weight:bold}
-tr.total td{border-top:2px solid var(--line)}
+/* Analysis tab */
+.pane h3{font:600 13px/1.4 var(--ui);margin:20px 0 6px}
+.pane h3:first-child{margin-top:12px}
+.pane p{font:13px/1.5 var(--ui);margin:.3rem 0}
+.analysis .rhythm{width:100%;height:70px;display:block;margin:.4rem 0;cursor:pointer}
+.analysis .rhythm rect{fill:#b8b2a7}
+.analysis .rhythm rect.run{fill:#6f8fb5}
+.analysis .rhythm rect.long{fill:#d9a441}
+.analysis .rhythm rect:hover{fill:var(--fg)}
+.analysis .rhythm .avg{stroke:var(--mut);stroke-dasharray:3 3;stroke-width:1;vector-effect:non-scaling-stroke}
+.chips{display:flex;flex-wrap:wrap;gap:.35rem;margin:.4rem 0}
+.chip-btn{font:13px var(--ui);border:1px solid var(--line);background:transparent;color:var(--fg);border-radius:999px;padding:.1rem .6rem;cursor:pointer}
+.chip-btn small{color:var(--mut)}
+.chip-btn.on{outline:2px solid #d4a000;background:#fff4c2;color:#1d1d1f}
+.chip-btn .plus{margin-left:.35rem;padding:0 .3rem;border-radius:999px;border:1px solid var(--line);color:var(--mut)}
+.chip-btn .plus:hover{color:var(--fg);border-color:var(--fg)}
+.key{padding:0 .2em;white-space:nowrap}
+/* analysis marks in the text */
+.an-flat{box-shadow:inset 0 -3px 0 #9fb4d3}
+.an-echo{border-bottom:2px solid #e8833a}
+.an-open{outline:1.5px solid #b06ad0;border-radius:3px}
+.an-focus{outline:2px solid #d4a000;border-radius:3px}
 
-/* banner for files changed in another app */
-.banner{background:var(--warn);border:1px solid var(--warn-line);border-radius:6px;padding:.6rem 1rem;margin:.5rem auto .2rem;max-width:46rem}
+/* Breakdown and Design tabs: the chapter's sheet and its Scene Design questions, plain text, flush left.
+   On Design the chapter steps aside: the questions take the left half, the sheet the right. */
+.side{display:none}
+body.show-sheet #sheet{display:flex;flex-direction:column}
+body.show-questions #questions{display:flex;flex-direction:column;position:fixed;top:var(--top-h);bottom:var(--status-h);left:var(--list-w);right:var(--tools-w);
+  box-sizing:border-box;padding-top:var(--tabs-h);z-index:3;background:var(--bg)}
+body.show-questions #questions::before{content:"";position:absolute;top:calc(var(--tabs-h) - 1px);left:0;right:0;border-top:1px solid var(--line)}
+body.show-questions #tools{border-left:0}
+body.show-questions #sheet{border-left:1px solid var(--line)}
+body.show-questions main{display:none}
+.side header{flex:none;display:flex;flex-wrap:wrap;align-items:baseline;gap:.25rem .7rem;padding:.7rem 1rem .6rem;border-bottom:1px solid var(--line);font:13px/1.45 var(--ui)}
+.side header h2{font:600 15px/1.4 var(--ui);margin:0;flex:1;min-width:0}
+.side header .sub{flex-basis:100%;margin:0;color:var(--mut);font-size:12.5px}
+.side header .done{display:none}
+.side.editing-template header .done{display:inline-block}
+.side.editing-template header .link{display:none}
+.side-editor{flex:1;min-height:0;overflow:auto;scrollbar-width:thin;padding:.6rem 1.2rem 30vh}
+.side-editor .cm-editor{background:transparent;color:var(--fg)}
+.side-editor .cm-editor.cm-focused{outline:none}
+.side-editor .cm-scroller{font:17px/1.6 var(--serif);overflow:visible}
+.side-editor .cm-content{padding:0;caret-color:var(--fg)}
+.side-editor .cm-line{padding:0;text-indent:0}
+.side-editor .misspelt{text-decoration:underline dotted #e0262b;text-decoration-thickness:2px;text-underline-offset:3px;text-decoration-skip-ink:none}
+.side.editing-template{box-shadow:inset 4px 0 0 #e0a000}
+.side-editor .md-mark{color:var(--mut);opacity:.5}
+.side-editor .plain-h{font-weight:bold;font-size:1.15em}
+
+/* ---------- the page (middle) ---------- */
+/* banner for files changed in another app: stays at the top of the page column until you choose */
+.banner{position:sticky;top:.5rem;z-index:3;background:var(--warn);border:1px solid var(--warn-line);border-radius:6px;padding:.6rem 1rem;margin-top:.5rem;margin-bottom:.2rem}
 .banner button{font:inherit;margin:.4rem .5rem 0 0}
-.banner pre{white-space:pre-wrap;font:15px/1.5 Georgia,serif;max-height:40vh;overflow:auto;background:var(--bg);border:1px solid var(--line);padding:.5rem;margin:.5rem 0 0}
+.banner pre{white-space:pre-wrap;font:15px/1.5 var(--serif);max-height:40vh;overflow:auto;background:var(--bg);border:1px solid var(--line);padding:.5rem;margin:.5rem 0 0}
 
-/* the editor */
 #editor .cm-editor{background:transparent;color:var(--fg)}
 #editor .cm-editor.cm-focused{outline:none}
-#editor .cm-scroller{font:18px/1.7 Georgia,'Times New Roman',serif;overflow:visible}
+#editor .cm-scroller{font:18px/1.7 var(--serif);overflow:visible}
 #editor .cm-content{padding:0;caret-color:var(--fg)}
 #editor .cm-line{padding:0}
 #editor .cm-line.blank{line-height:.9}
@@ -52,175 +175,46 @@ tr.total td{border-top:2px solid var(--line)}
 #editor .misspelt{text-decoration:underline dotted #e0262b;text-decoration-thickness:2px;text-underline-offset:3px;text-decoration-skip-ink:none}
 #editor .bold{font-weight:bold}
 #editor span{border-radius:2px}
-#editor .cm-panels{background:var(--bg);color:var(--fg);border-color:var(--line);font:14px -apple-system,Helvetica,Arial,sans-serif}
+#editor .cm-panels{background:var(--bg);color:var(--fg);border-color:var(--line);font:14px var(--ui)}
 #editor .cm-searchMatch{outline:1px solid #e0a000}
 #editor .cm-searchMatch-selected{background:#ffd76e66}
 body.on-dlg #editor .dlg{background:var(--dlg)}
 body.only-dialog #editor .nar{opacity:.13}
-
-/* [NOTES] shown below, read-only */
-.notes{margin-top:3rem;border-top:1px solid var(--line);padding-top:1rem;color:var(--mut)}
-.notes pre{white-space:pre-wrap;font:15px/1.5 Georgia,serif;margin:.5rem 0 0}
-
-/* Panels: Chapter table, Word lists, Analysis. The title and Close button stay in view while you scroll through one. */
-.panel{font:14px/1.5 -apple-system,Helvetica,Arial,sans-serif;border:1px solid var(--line);border-radius:8px;margin-top:1rem;margin-bottom:1rem}
-main>.panel{max-width:110rem}
-.panel header{position:sticky;top:var(--bar-h,0px);z-index:3;display:flex;align-items:baseline;gap:.7rem;background:var(--bg);border-bottom:1px solid var(--line);border-radius:8px 8px 0 0;padding:.5rem 1rem}
-.panel header h2{font:600 18px/1.4 -apple-system,Helvetica,Arial,sans-serif;margin:0}
-.panel header .sub{color:var(--mut)}
-.panel header .close{margin-left:auto;align-self:center;display:grid;place-items:center;width:24px;height:24px;padding:0;font:600 13px/1 -apple-system,Helvetica,Arial,sans-serif;color:var(--fg);background:transparent;border:1px solid var(--mut);border-radius:5px;cursor:pointer}
-.panel header .close:hover{background:#c62828;border-color:#c62828;color:#fff}
-.panel-body{padding:.2rem 1rem .8rem}
-#table .panel-body{overflow-x:auto}
-.panel p{max-width:62rem}
-.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,30rem),1fr));gap:0 2.5rem}
-.panel h3{font:600 15px -apple-system,Helvetica,Arial,sans-serif;margin:1rem 0 .3rem}
-.panel p{margin:.3rem 0}
-.panel .hint{color:var(--mut);font-size:13px}
-.panel label{display:block;margin:.4rem 0}
-.analysis .rhythm{width:100%;height:70px;display:block;margin:.4rem 0;cursor:pointer}
-.analysis .rhythm rect{fill:#b8b2a7}
-.analysis .rhythm rect.run{fill:#6f8fb5}
-.analysis .rhythm rect.long{fill:#d9a441}
-.analysis .rhythm rect:hover{fill:var(--fg)}
-.analysis .rhythm .avg{stroke:var(--mut);stroke-dasharray:3 3;stroke-width:1;vector-effect:non-scaling-stroke}
-.chips{display:flex;flex-wrap:wrap;gap:.35rem;margin:.4rem 0}
-.chip-btn{font:13px -apple-system,Helvetica,Arial,sans-serif;border:1px solid var(--line);background:transparent;color:var(--fg);border-radius:999px;padding:.1rem .6rem;cursor:pointer}
-.chip-btn small{color:var(--mut)}
-.chip-btn.on{outline:2px solid #d4a000;background:#fff4c2;color:#1d1d1f}
-.key{padding:0 .2em}
-/* analysis marks in the text */
-.an-flat{box-shadow:inset 0 -3px 0 #9fb4d3}
-.an-echo{border-bottom:2px solid #e8833a}
-.an-open{outline:1.5px solid #b06ad0;border-radius:3px}
-.an-focus{outline:2px solid #d4a000;border-radius:3px}
-
-/* Word lists panel */
-.lists .groups{columns:30rem;column-gap:2.5rem}
-.lists .group{break-inside:avoid;padding-bottom:.6rem}
-.lists .group h3{margin-top:.4rem}
-.lists h3 small{color:var(--mut);font-weight:normal}
-.swatch{display:inline-block;width:.8em;height:.8em;border-radius:3px;margin-right:.4em;vertical-align:-1px;border:1px solid var(--line)}
-.tags{display:flex;flex-wrap:wrap;gap:.3rem;align-items:center}
-.tag{border:1px solid var(--line);border-radius:4px;padding:0 .1rem 0 .45rem;cursor:text;white-space:nowrap}
-.tag:hover{border-color:var(--mut)}
-.tag button{border:0;background:transparent;color:var(--mut);cursor:pointer;padding:0 .3rem;font:inherit}
-.tag button:hover{color:#c62828}
-.tag input,.tags input{font:inherit;border:1px solid var(--line);border-radius:4px;padding:0 .3rem;background:var(--bg);color:var(--fg)}
-.chip-btn .plus{margin-left:.35rem;padding:0 .3rem;border-radius:999px;border:1px solid var(--line);color:var(--mut)}
-.chip-btn .plus:hover{color:var(--fg);border-color:var(--fg)}
-
-/* Chapter table: managing chapters */
-.panel .tools{display:flex;align-items:center;flex-wrap:wrap;gap:1.2rem;padding:.6rem 0 .2rem}
-.panel .tools label{margin:0}
-.panel .tools button,.outside button,.modal button{font:14px -apple-system,Helvetica,Arial,sans-serif;border:1px solid #c9c6bf;background:#fff;color:var(--fg);border-radius:6px;padding:.2rem .75rem;box-shadow:0 1px 1px rgba(0,0,0,.06);cursor:pointer}
-.panel button.link,.panel .tools button.link{font:inherit;border:0;background:none;box-shadow:none;color:#0a63d9;padding:0;cursor:pointer}
-.switch{display:inline-flex !important;align-items:center;gap:.5rem;cursor:pointer}
-.switch input{position:absolute;opacity:0;pointer-events:none}
-.switch i{width:34px;height:20px;border-radius:10px;background:#d1d1d6;position:relative;display:inline-block;transition:background .15s}
-.switch i::after{content:"";position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.3);transition:left .15s}
-.switch input:checked+i{background:#34c759}
-.switch input:checked+i::after{left:16px}
-.switch input:focus-visible+i{outline:2px solid #0a63d9;outline-offset:2px}
-td.grip,th.grip{width:18px;text-align:center;color:#a9a59c;cursor:grab;padding:.25rem .2rem;user-select:none;touch-action:none}
-tr.total td.grip{cursor:default}
-td.more,th.more{width:20px;text-align:center;padding:.15rem .3rem}
-td.more button{border:0;box-shadow:none;background:none;padding:0 .3rem;color:var(--mut);font-size:16px;line-height:1}
-td.more button:hover{background:#e8e5de;color:var(--fg)}
-tr.lift td{background:#fff;opacity:.75}
-tr.drop-before td{box-shadow:inset 0 3px 0 #0a63d9}
-tr.drop-after td{box-shadow:inset 0 -3px 0 #0a63d9}
-.outside{margin-top:.8rem}
-.outside .row{display:flex;align-items:center;gap:.8rem;padding:.25rem 0}
-.pop{position:absolute;background:#fff;border:1px solid #d8d5ce;border-radius:8px;box-shadow:0 10px 30px rgba(0,0,0,.18);padding:5px;font:14px -apple-system,Helvetica,Arial,sans-serif;min-width:220px;z-index:30}
-.pop div{padding:4px 10px;border-radius:5px;cursor:default}
-.pop div:hover:not(.off){background:#0a63d9;color:#fff}
-.pop div.off{color:#b5b2ab}
-.pop hr{border:0;border-top:1px solid #e6e3dc;margin:4px 6px}
-.pop .k{float:right;color:#9a978f;margin-left:1.5rem}
-.pop div:hover:not(.off) .k{color:#dce8ff}
-.modal-wrap{position:fixed;inset:0;z-index:40;background:rgba(0,0,0,.22);display:grid;place-items:start center}
-.modal{margin-top:12vh;width:430px;background:#f4f3f0;border-radius:12px;box-shadow:0 20px 60px rgba(0,0,0,.35);padding:22px 22px 16px;font:13px/1.45 -apple-system,Helvetica,Arial,sans-serif;text-align:center;color:#1d1d1f}
-.modal h4{font:700 14px -apple-system,Helvetica,Arial,sans-serif;margin:0 0 6px}
-.modal p{margin:0 0 10px;color:#3a3a3c}
-.modal ul{list-style:none;margin:0 0 12px;padding:6px 10px;background:#fff;border:1px solid #e0ded8;border-radius:8px;text-align:left;max-height:40vh;overflow:auto}
-.modal li{padding:1px 0;white-space:nowrap}
-.modal li b{font-weight:500;color:#1d7a35}
-.modal .mut{color:#8a877f}
-.modal-input{width:100%;box-sizing:border-box;font:14px -apple-system,Helvetica,Arial,sans-serif;padding:.35rem .5rem;border:1px solid #c9c6bf;border-radius:6px;margin:0 0 12px}
-.modal-check{display:flex;gap:.5rem;text-align:left;align-items:flex-start;background:#fff;border:1px solid #e0ded8;border-radius:8px;padding:.5rem .6rem;margin:6px 0 14px;cursor:pointer}
-.modal-btns{display:flex;gap:8px}
-.modal-btns button{flex:1;padding:.35rem}
-.modal button{color:#1d1d1f;background:#fff;border-color:#c9c6bf}
-.modal button.primary{background:#0a63d9;border-color:#0a63d9;color:#fff}
-.modal button.danger{background:#d93025;border-color:#d93025;color:#fff}
-@media (prefers-color-scheme:dark){
-  .panel .tools button,.outside button,.pop{background:#2c2c2e;border-color:#48484a;color:var(--fg)}
-  .panel button.link,td.more button{background:none}
-  td.more button:hover{background:#3a3a3c}
-  tr.lift td{background:#2c2c2e}
-  .pop hr{border-top-color:#48484a}
-}
-/* Word lists panel: list controls, color picker, the "-ly" switch */
-.lists .group{position:relative}
-.lists .group h3{display:flex;align-items:center;gap:.3rem}
-.lists .group h3 small{color:var(--mut);font-weight:normal}
-.lists .group h3 .act{margin-left:auto;display:flex;gap:.8rem;font-weight:normal}
-.lists .group h3 .act button{font-size:12px;color:var(--mut)}
-.lists .group h3 .act button:hover:not([disabled]){color:#0a63d9}
-.lists .group h3 .act button[disabled]{opacity:.3;cursor:default}
-.swatch.big{width:1.1em;height:1.1em;cursor:pointer;margin-right:.3em}
-.lists .lysw{margin:.6rem 0 .35rem;font-size:13px}
-.except .tag{font-size:12px}
-.tags button.link{font-size:13px}
-.colors{position:absolute;display:flex;gap:6px;background:#fff;border:1px solid #d8d5ce;border-radius:8px;padding:8px;box-shadow:0 8px 24px rgba(0,0,0,.16);z-index:9}
-.colors span{width:20px;height:20px;border-radius:5px;border:1px solid rgba(0,0,0,.12);cursor:pointer}
-.colors span.on{outline:2px solid #0a63d9;outline-offset:1px}
-@media (prefers-color-scheme:dark){.colors{background:#2c2c2e;border-color:#48484a}}
-
-td.num,th.num{text-align:right;color:var(--mut);font-variant-numeric:tabular-nums;width:2.2em}
 /* Format menu styles: underline, strike, code, math, comments */
 #editor .fmt-u{text-decoration:underline}
 #editor .fmt-s{text-decoration:line-through}
-#editor .fmt-code{font-family:Menlo,monospace;font-size:.88em;background:rgba(127,127,127,.13);border-radius:3px;padding:0 .15em}
+#editor .fmt-code{font-family:var(--mono);font-size:.88em;background:rgba(127,127,127,.13);border-radius:3px;padding:0 .15em}
 #editor .fmt-math{font-style:italic;color:#6a4fb0}
 #editor .fmt-comment{color:var(--mut);font-size:.9em}
 
+/* [NOTES] shown below, read-only */
+.notes{margin-top:3rem;border-top:1px solid var(--line);padding-top:1rem;color:var(--mut)}
+.notes pre{white-space:pre-wrap;font:15px/1.5 var(--serif);margin:.5rem 0 0}
+
 /* Manuscript format (William Shunn's modern edition): Times New Roman (or Courier New) 12 point,
    double-spaced, first lines indented half an inch, ragged right, on a letter-size page with
-   one-inch margins. On screen an inch is 96 pixels, so 12 point is 16 pixels. */
-body.ms #title,body.ms #editor{max-width:8.5in;box-sizing:border-box;padding-left:1in;padding-right:1in}
+   one-inch margins. On screen an inch is 96 pixels, so 12 point is 16 pixels.
+   When the column is too narrow for the whole page, the side margins give way first and the
+   6.5-inch line of text is kept for as long as it fits. */
+body.ms #title,body.ms #editor{max-width:8.5in;box-sizing:border-box;padding-left:clamp(1.25rem,calc((100% - 6.5in) / 2),1in);padding-right:clamp(1.25rem,calc((100% - 6.5in) / 2),1in)}
 body.ms #title,body.ms #editor{background:var(--page);border:1px solid var(--line)}
 body.ms #title{border-bottom:0}
 body.ms #editor{border-top:0;padding-bottom:1in}
-body.ms #title{font:bold 16px/2 'Times New Roman',Times,serif;color:var(--ink);text-align:center;margin:1rem auto 0;padding-top:1in;padding-bottom:2em}
-body.ms #editor .cm-scroller{font:16px/2 'Times New Roman',Times,serif}
-body.ms.courier #editor .cm-scroller,body.ms.courier #title{font-family:'Courier New',Courier,monospace}
+body.ms #title{font:bold 16px/2 var(--times);color:var(--ink);text-align:center;margin:1rem auto 0;padding-top:1in;padding-bottom:0}
+body.ms #editor .cm-scroller{font:16px/2 var(--times)}
+body.ms.courier #editor .cm-scroller,body.ms.courier #title{font-family:var(--courier)}
 body.ms #editor .cm-content{color:var(--ink);text-align:left}
 body.ms #editor .cm-line{text-indent:.5in}
 body.ms #editor .cm-line.dateline{text-indent:0}
 /* No extra space between paragraphs: the blank lines markdown needs stay thin. */
 body.ms #editor .cm-line.blank{line-height:2px;font-size:2px}
-:root{--page:#fff;--ink:#000}
-@media (prefers-color-scheme:dark){:root{--page:#232325;--ink:var(--fg)}}
-.panel .table-key{margin:.2rem 0 .8rem;max-width:60rem}
-/* status bar: word count and saved state, pinned to the bottom of the window */
-.statusbar{position:fixed;left:0;right:0;bottom:0;z-index:5;background:var(--bg);border-top:1px solid var(--line);padding:.2rem 16px;font:13px/1.5 -apple-system,Helvetica,Arial,sans-serif}
-/* zoom box (Mac app), top right like Typora's; fades out after a moment */
-#zoombox{position:fixed;top:.6rem;right:.8rem;z-index:30;display:flex;align-items:center;gap:.2rem;background:var(--bg);border:1px solid var(--line);border-radius:6px;box-shadow:0 2px 10px rgba(0,0,0,.18);padding:.25rem .5rem;font:14px/1.4 -apple-system,Helvetica,Arial,sans-serif;color:var(--fg);opacity:0;pointer-events:none;transition:opacity .4s}
-#zoombox.on{opacity:1;pointer-events:auto}
-#zoombox .pct{min-width:3.2em;margin-right:.3rem}
-#zoombox button{font:inherit;font-size:17px;line-height:1;background:none;border:0;color:var(--fg);padding:.1rem .4rem;cursor:pointer}
-#zoombox button.reset{font-size:14px;color:var(--link);border-left:1px solid var(--line);margin-left:.2rem;padding-left:.6rem}
 /* As the manuscript export lays a chapter out (100_Manuscript/Smooth/export/build.py):
-   "Chapter N" at the top of the page (the export puts it three inches down), the dateline lines under it centered and not bold,
-   one empty line, then the text; a scene break (two or more blank lines) is a centered "#";
-   the first paragraph of the chapter and after a break isn't indented. */
+   "Chapter N" at the top of the page (the export puts it three inches down; the app does not, it wastes space on screen),
+   the dateline lines under it centered and not bold, one empty line, then the text; a scene break
+   (two or more blank lines) is a centered "#"; the first paragraph of the chapter and after a break isn't indented. */
 #title .chap{display:none}
 body.ms #title .file{display:none}
 body.ms #title .chap{display:inline;font-weight:normal}
-/* The export drops "Chapter N" about three inches down the page; the app does not (wasted space on screen). */
-body.ms #title{padding-top:1in;padding-bottom:0}
 body.ms #editor .cm-line.top{font-weight:normal}
 body.ms #editor .cm-line.dateline:not(.top){text-align:left;text-indent:.5in}
 body.ms #editor .cm-line.first{text-indent:0}
@@ -230,32 +224,110 @@ body.ms #editor .cm-line.blank-break::before{content:"#"}
 /* outside manuscript format: the separator and the chapter's leading and trailing blank lines stay thin */
 #editor .cm-line.blank-edge{line-height:.9}
 
-/* Breakdown sheet and its questions: panels on the right, beside the chapter; plain text, flush left.
-   While the questions show, the chapter steps aside: questions on the left half, the sheet on the right. */
-.side{display:none}
-body.show-sheet{--sheet-w:min(42vw,40rem)}
-body.show-questions{--sheet-w:50vw}
-body.show-questions:not(.show-sheet){--sheet-w:0px}
-body.show-sheet #sheet,body.show-questions #questions{display:flex;flex-direction:column;position:fixed;top:var(--bar-h,90px);bottom:1.9rem;z-index:4;background:var(--bg);border-left:1px solid var(--line)}
-#sheet{right:0;width:var(--sheet-w)}
-#questions{left:0;right:var(--sheet-w,0px)}
-body.show-questions main{display:none}
-body.show-sheet main{margin-right:var(--sheet-w)}
-.side header{display:flex;flex-wrap:wrap;align-items:baseline;gap:.2rem .7rem;padding:.5rem 1rem;border-bottom:1px solid var(--line);font:14px/1.4 -apple-system,Helvetica,Arial,sans-serif}
-.side header h2{font:600 16px/1.4 -apple-system,Helvetica,Arial,sans-serif;margin:0}
-.side header .sub{flex-basis:100%;margin:0;color:var(--mut);font-size:12.5px}
-.side header .close{margin-left:auto;align-self:center;display:grid;place-items:center;width:24px;height:24px;padding:0;font:600 13px/1 -apple-system,Helvetica,Arial,sans-serif;color:var(--fg);background:transparent;border:1px solid var(--mut);border-radius:5px;cursor:pointer}
-.side header .close:hover{background:#c62828;border-color:#c62828;color:#fff}
-.side header .done{display:none;margin-left:auto;font:inherit;padding:.05rem .7rem}
-.side.editing-template header .done{display:inline-block}
-.side.editing-template header .done + .close{margin-left:0}
-.side-editor{flex:1;overflow:auto;padding:.6rem 1.2rem 30vh}
-.side-editor .cm-editor{background:transparent;color:var(--fg)}
-.side-editor .cm-editor.cm-focused{outline:none}
-.side-editor .cm-scroller{font:17px/1.6 Georgia,'Times New Roman',serif;overflow:visible}
-.side-editor .cm-content{padding:0;caret-color:var(--fg)}
-.side-editor .cm-line{padding:0;text-indent:0}
-.side-editor .misspelt{text-decoration:underline dotted #e0262b;text-decoration-thickness:2px;text-underline-offset:3px;text-decoration-skip-ink:none}
-.side.editing-template{box-shadow:inset 4px 0 0 #e0a000}
-.side-editor .md-mark{color:var(--mut);opacity:.5}
-.side-editor .plain-h{font-weight:bold;font-size:1.15em}
+/* ---------- the two big panels: Chapter table and Word lists. They open over the work area. ---------- */
+.panel{font:14px/1.5 var(--ui)}
+.panel.over{position:fixed;top:var(--top-h);bottom:var(--status-h);left:0;right:0;z-index:20;background:var(--bg);overflow:auto}
+.panel header{position:sticky;top:0;z-index:3;display:flex;align-items:baseline;gap:.7rem;background:var(--bg);border-bottom:1px solid var(--line);padding:.6rem 1rem}
+.panel header h2{font:600 18px/1.4 var(--ui);margin:0}
+.panel header .sub{color:var(--mut)}
+.panel header .close{margin-left:auto;align-self:center;display:grid;place-items:center;width:28px;height:28px;padding:0;font:600 13px/1 var(--ui);color:var(--fg);background:var(--btn);border:1px solid var(--btn-line);border-radius:6px;cursor:pointer}
+.panel header .close:hover{background:#c62828;border-color:#c62828;color:#fff}
+.panel-body{padding:.2rem 1rem .8rem}
+.panel.over .panel-body{padding-bottom:3rem}
+.panel p{max-width:62rem;margin:.3rem 0}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,30rem),1fr));gap:0 2.5rem}
+.panel h3{font:600 15px var(--ui);margin:1rem 0 .3rem}
+.panel .hint{color:var(--mut);font-size:13px}
+.panel label{display:block;margin:.4rem 0}
+.panel .tools{display:flex;align-items:center;flex-wrap:wrap;gap:1.2rem;padding:.6rem 0 .2rem}
+.panel .tools label{margin:0}
+.panel .table-key{margin:.2rem 0 .8rem;max-width:60rem}
+
+/* Chapter table */
+table{border-collapse:collapse;margin:.6rem 0}
+th,td{border:1px solid var(--line);padding:.25rem .5rem;text-align:right;white-space:nowrap}
+th{white-space:normal;vertical-align:bottom}
+th:first-child,td:first-child,td.num+td,th.num+th{text-align:left}
+td.grip,th.grip{border-right:0}td.grip+td,th.grip+th{border-left:0}
+small{color:var(--mut)}
+tr.current td{font-weight:bold}
+tr.total td{border-top:2px solid var(--line)}
+td.num,th.num{text-align:right;color:var(--mut);font-variant-numeric:tabular-nums;width:2.2em}
+td.grip,th.grip{width:18px;text-align:center;color:#a9a59c;cursor:grab;padding:.25rem .2rem;user-select:none;-webkit-user-select:none;touch-action:none}
+tr.total td.grip{cursor:default}
+td.more,th.more{width:20px;text-align:center;padding:.15rem .3rem}
+td.more button{border:0;box-shadow:none;background:none;padding:0 .3rem;color:var(--mut);font-size:16px;line-height:1;cursor:pointer}
+td.more button:hover{background:rgba(127,127,127,.2);color:var(--fg)}
+tr.lift td{background:var(--btn);opacity:.75}
+tr.drop-before td{box-shadow:inset 0 3px 0 var(--accent)}
+tr.drop-after td{box-shadow:inset 0 -3px 0 var(--accent)}
+.outside{margin-top:.8rem}
+.outside .row{display:flex;align-items:center;gap:.8rem;padding:.25rem 0}
+
+/* Word lists */
+.lists .groups{columns:30rem;column-gap:2.5rem}
+.lists .group{position:relative;break-inside:avoid;padding-bottom:.6rem}
+.lists .group h3{display:flex;align-items:center;gap:.3rem;margin-top:.4rem}
+.lists .group h3 small{color:var(--mut);font-weight:normal}
+.lists .group h3 .act{margin-left:auto;display:flex;gap:.8rem;font-weight:normal}
+.lists .group h3 .act button{font-size:12px;color:var(--mut)}
+.lists .group h3 .act button:hover:not([disabled]){color:var(--link)}
+.lists .group h3 .act button[disabled]{opacity:.3;cursor:default}
+.swatch{display:inline-block;width:.8em;height:.8em;border-radius:3px;margin-right:.4em;vertical-align:-1px;border:1px solid var(--line)}
+.swatch.big{width:1.1em;height:1.1em;cursor:pointer;margin-right:.3em}
+.tags{display:flex;flex-wrap:wrap;gap:.3rem;align-items:center}
+.tag{border:1px solid var(--line);border-radius:4px;padding:0 .1rem 0 .45rem;cursor:text;white-space:nowrap}
+.tag:hover{border-color:var(--mut)}
+.tag button{border:0;background:transparent;color:var(--mut);cursor:pointer;padding:0 .3rem;font:inherit}
+.tag button:hover{color:#c62828}
+.tag input,.tags input{font:inherit;border:1px solid var(--line);border-radius:4px;padding:0 .3rem;background:var(--bg);color:var(--fg)}
+.lists .lysw{margin:.6rem 0 .35rem;font-size:13px}
+.except .tag{font-size:12px}
+.tags button.link{font-size:13px}
+.colors{position:absolute;display:flex;gap:6px;background:var(--btn);border:1px solid var(--btn-line);border-radius:8px;padding:8px;box-shadow:0 8px 24px rgba(0,0,0,.16);z-index:9}
+.colors span{width:20px;height:20px;border-radius:5px;border:1px solid rgba(0,0,0,.12);cursor:pointer}
+.colors span.on{outline:2px solid var(--accent);outline-offset:1px}
+
+/* ---------- pop-up menus and questions, drawn by the page so they're the same in every shell ---------- */
+.pop{position:fixed;background:var(--btn);border:1px solid var(--btn-line);border-radius:8px;box-shadow:0 10px 30px rgba(0,0,0,.18);padding:5px;font:14px var(--ui);min-width:220px;z-index:30}
+.pop div{padding:4px 10px;border-radius:5px;cursor:default}
+.pop div:hover:not(.off){background:var(--accent);color:#fff}
+.pop div.off{color:#b5b2ab}
+.pop hr{border:0;border-top:1px solid var(--line);margin:4px 6px}
+.pop .k{float:right;color:#9a978f;margin-left:1.5rem}
+.pop div:hover:not(.off) .k{color:#dce8ff}
+.modal-wrap{position:fixed;inset:0;z-index:40;background:rgba(0,0,0,.22);display:grid;place-items:start center}
+.modal{color-scheme:light;margin-top:12vh;width:430px;max-width:calc(100vw - 32px);box-sizing:border-box;background:#f4f3f0;border-radius:12px;box-shadow:0 20px 60px rgba(0,0,0,.35);padding:22px 22px 16px;font:13px/1.45 var(--ui);text-align:center;color:#1d1d1f}
+.modal h4{font:700 14px var(--ui);margin:0 0 6px}
+.modal p{margin:0 0 10px;color:#3a3a3c}
+.modal ul{list-style:none;margin:0 0 12px;padding:6px 10px;background:#fff;border:1px solid #e0ded8;border-radius:8px;text-align:left;max-height:40vh;overflow:auto}
+.modal li{padding:1px 0;white-space:nowrap}
+.modal li b{font-weight:500;color:#1d7a35}
+.modal .mut{color:#8a877f}
+/* About: every size hangs off one font size, and --k undoes the page's zoom, so the window is the same size
+   on screen however far the text is zoomed. At --k:1 it is 330px wide: name 20px, version 15px, and the picture 140px (the size Dave asked to keep). */
+.modal.about{--k:1;font:calc(15px * var(--k))/1.4 var(--ui);width:22em;padding:1.7em 1.6em 1.3em;border-radius:.8em}
+.modal.about img{display:block;width:9.333em;height:9.333em;margin:0 auto .9em;border-radius:22%;box-shadow:0 .05em .3em rgba(0,0,0,.22)}
+.modal.about h4{font:700 1.333em/1.2 var(--ui);margin:0 0 .2em}
+.modal.about p{margin:0 0 1em;color:#1d1d1f}
+.modal.about .version{color:#3a3a3c;font-variant-numeric:tabular-nums}
+.modal.about .modal-btns{justify-content:center;margin-top:.2em}
+.modal.about .modal-btns button{flex:none;min-width:7em;height:2.1em;font-size:.867em}
+.modal-input{width:100%;box-sizing:border-box;font:14px var(--ui);padding:.35rem .5rem;border:1px solid #c9c6bf;border-radius:6px;margin:0 0 12px}
+.modal-check{display:flex;gap:.5rem;text-align:left;align-items:flex-start;background:#fff;border:1px solid #e0ded8;border-radius:8px;padding:.5rem .6rem;margin:6px 0 14px;cursor:pointer}
+.modal-btns{display:flex;gap:8px}
+.modal-btns button{flex:1;height:30px}
+.modal button{color:#1d1d1f;background:#fff;border-color:#c9c6bf}
+.modal button.primary{background:#0a63d9;border-color:#0a63d9;color:#fff}
+.modal button.danger{background:#d93025;border-color:#d93025;color:#fff}
+
+/* status bar: word count and saved state, pinned to the bottom of the window */
+.statusbar{position:fixed;left:0;right:0;bottom:0;height:var(--status-h);box-sizing:border-box;z-index:5;display:flex;align-items:center;background:var(--bg);border-top:1px solid var(--line);padding:0 16px;font:13px/1 var(--ui)}
+.status{color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.status.dirty{color:var(--fg)}
+/* zoom box (Mac app), top right like Typora's; fades out after a moment */
+#zoombox{position:fixed;top:.6rem;right:.8rem;z-index:30;display:flex;align-items:center;gap:.2rem;background:var(--bg);border:1px solid var(--line);border-radius:6px;box-shadow:0 2px 10px rgba(0,0,0,.18);padding:.25rem .5rem;font:14px/1.4 var(--ui);color:var(--fg);opacity:0;pointer-events:none;transition:opacity .4s}
+#zoombox.on{opacity:1;pointer-events:auto}
+#zoombox .pct{min-width:3.2em;margin-right:.3rem}
+#zoombox button{font:inherit;font-size:17px;line-height:1;background:none;border:0;color:var(--fg);padding:.1rem .4rem;cursor:pointer}
+#zoombox button.reset{font-size:14px;color:var(--link);border-left:1px solid var(--line);margin-left:.2rem;padding-left:.6rem}

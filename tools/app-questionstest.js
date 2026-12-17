@@ -1,12 +1,11 @@
-// Run like app-selftest.js, on a copy only. Checks breakdown questions: kept at the bottom of the
-// sheet's file, shown in their own panel, saved without touching the rest of the sheet.
+// Run like app-selftest.js, on a copy only. Checks the Scene Design questions (the Design tab): kept at the
+// bottom of the sheet's file, shown beside the sheet, saved without touching the rest of the sheet.
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 for (let i = 0; i < 50 && !(window.tell && tell.ready()); i++) await sleep(100);
 const out = [], ok = (what, yes) => out.push((yes ? "ok   " : "FAIL ") + what);
 const { api } = await import("./api.js");
 const has = c => document.body.classList.contains(c);
-if (has("show-sheet")) tell.toggleSheet();
-if (has("show-questions")) tell.toggleQuestions();
+tell.showTab("highlights");
 
 // An existing sheet with no questions: they're added when the panel opens, as an unsaved edit.
 const p = tell.chapters()[2], sp = p + " - cbs.md";
@@ -18,7 +17,8 @@ const qv = tell.questionsView();
 ok("the questions panel shows the questions", has("show-questions") && qv.state.doc.toString().startsWith("For each scene:"));
 ok("adding them counts as unsaved", tell.hasUnsaved());
 ok("the chapter steps aside: questions left, sheet right", getComputedStyle(document.querySelector("main")).display === "none" && has("show-sheet")
-  && document.getElementById("questions").getBoundingClientRect().left === 0 && Math.abs(document.getElementById("questions").getBoundingClientRect().right - document.getElementById("sheet").getBoundingClientRect().left) < 2);
+  && Math.abs(document.getElementById("questions").getBoundingClientRect().left - document.getElementById("chapters").getBoundingClientRect().right) < 2
+  && Math.abs(document.getElementById("questions").getBoundingClientRect().right - document.getElementById("sheet").getBoundingClientRect().left) < 2);
 ok("the panel is titled with the chapter", /^Scene Design - Chapter 3, /.test(document.getElementById("questions-name").textContent));
 const at = qv.state.doc.toString().indexOf("(should be your POV)") + "(should be your POV)".length;
 qv.dispatch({ changes: { from: at, insert: " ANSWER-ONE" } });
@@ -61,5 +61,5 @@ r = await api.read(sp3);
 ok("the next new sheet uses the edited template", r.text.includes("# Scene Design\n\nTEMPLATE-EDIT For each scene:"));
 
 tell.toggleQuestions(); await sleep(200);
-ok("unticking Questions brings the chapter back, and closes the sheet it opened", getComputedStyle(document.querySelector("main")).display !== "none" && !has("show-sheet"));
+ok("leaving Design brings the chapter back, on the tab you came from", getComputedStyle(document.querySelector("main")).display !== "none" && !has("show-sheet"));
 return out.join("\n");

@@ -367,12 +367,25 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
         web.navigationDelegate = self
         if #available(macOS 13.3, *) { web.isInspectable = true }
 
-        window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1000, height: 820),
+        window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1440, height: 900),
                           styleMask: [.titled, .closable, .miniaturizable, .resizable], backing: .buffered, defer: false)
         window.contentView = web
         window.delegate = self
         if !testing { window.setFrameAutosaveName("TellMain") }
-        if !window.setFrameUsingName("TellMain") { window.center() }
+        // Automated checks always run in a window of the same size, whatever size yours was left at.
+        if testing || !window.setFrameUsingName("TellMain") { window.center() }
+        // The Workbench has three columns (chapters, the page, the tools), so a window remembered
+        // at the older, narrower size is widened once. After that the size is yours to set.
+        if !testing, !UserDefaults.standard.bool(forKey: "widenedForWorkbench") {
+            UserDefaults.standard.set(true, forKey: "widenedForWorkbench")
+            if window.frame.width < 1280, let area = (window.screen ?? NSScreen.main)?.visibleFrame {
+                var f = window.frame
+                f.size.width = min(1440, area.width)
+                f.origin.x = max(area.minX, min(f.origin.x, area.maxX - f.size.width))
+                window.setFrame(f, display: true)
+            }
+        }
+        window.minSize = NSSize(width: 760, height: 480)
         window.title = "Do Tell"
         window.makeKeyAndOrderFront(nil)
         NSApp.activate(ignoringOtherApps: true)
@@ -409,6 +422,26 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
         guard let m = message.body as? [String: Any], let name = m["name"] as? String else { return replyHandler(nil, "bad request") }
         let body = m["body"] as? [String: Any] ?? [:]
         if name == "testRightClick", testing { return testRightClick(body, replyHandler) }
+        if name == "testMenu", testing {
+            // Automated checks only: choose a menu item by its titles, e.g. ["Do Tell", "About Do Tell"].
+            var menu = NSApp.mainMenu, found = false
+            let path = body["path"] as? [String] ?? []
+            for (n, title) in path.enumerated() {
+                guard let m = menu, let i = m.items.firstIndex(where: { $0.title == title }) else { break }
+                if n == path.count - 1 { m.performActionForItem(at: i); found = true } else { menu = m.items[i].submenu }
+            }
+            return replyHandler(["status": 200, "found": found], nil)
+        }
+        if name == "testKey", testing {
+            // Automated checks only: is this key one of the menu's? If so, run it, exactly as a real key press would.
+            var mods: NSEvent.ModifierFlags = []
+            for m in body["mods"] as? [String] ?? [] { mods.insert(["cmd": .command, "shift": .shift, "alt": .option, "ctrl": .control][m] ?? []) }
+            let k = body["key"] as? String ?? ""
+            let e = NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: mods, timestamp: ProcessInfo.processInfo.systemUptime,
+                                     windowNumber: window.windowNumber, context: nil, characters: body["chars"] as? String ?? k,
+                                     charactersIgnoringModifiers: k, isARepeat: false, keyCode: UInt16(body["code"] as? Int ?? 0))
+            return replyHandler(["status": 200, "handled": e.map { NSApp.mainMenu?.performKeyEquivalent(with: $0) ?? false } ?? false], nil)
+        }
         if name == "notify" {
             if body["what"] as? String == "contextWord" { web.contextWord = body["value"] as? String ?? "" }
             if body["what"] as? String == "numbered" { numbered = body["value"] as? Bool ?? false }
@@ -465,6 +498,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
 
     func js(_ code: String) { web.evaluateJavaScript("window.tell && (" + code + ")") }
 
+    // About Do Tell: the page draws it, at a readable size and the same on every computer.
+    // If the page can't (it hasn't loaded), the Mac's own small About window stands in, with the version shown once.
+    @objc func about(_ s: Any?) {
+        let v = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? ""
+        let quoted = String(data: (try? JSONEncoder().encode(v)) ?? Data("\"\"".utf8), encoding: .utf8) ?? "\"\""
+        web.evaluateJavaScript("window.tell && tell.about ? (tell.about(\(quoted), \(zoom)), true) : false") { r, _ in
+            if r as? Bool == true { return }
+            NSApp.orderFrontStandardAboutPanel(options: [.applicationVersion: v, .version: ""])
+        }
+    }
+
     // MARK: menu actions
     @objc func openFolder(_ s: Any?) {
         confirmUnsaved { [weak self] ok in
@@ -490,6 +534,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
     @objc func toggleTable(_ s: Any?) { js("tell.toggleTable()") }
     @objc func toggleAnalysis(_ s: Any?) { js("tell.toggleAnalysis()") }
     @objc func toggleLists(_ s: Any?) { js("tell.toggleLists()") }
+    @objc func toggleHighlights(_ s: Any?) { js("tell.toggleHighlights()") }
+    @objc func toggleChapterList(_ s: Any?) { js("tell.toggleChapterList()") }
+    @objc func toggleTools(_ s: Any?) { js("tell.toggleTools()") }
     @objc func addMyWord(_ s: Any?) { js("tell.addMyWord()") }
     @objc func saveCopy(_ s: Any?) { js("tell.saveCopy()") }
     @objc func toggleSheet(_ s: Any?) { js("tell.toggleSheet()") }
@@ -645,7 +692,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
         let sep = { NSMenuItem.separator() }
 
         _ = menu("Do Tell", [
-            item("About Do Tell", #selector(NSApplication.orderFrontStandardAboutPanel(_:))), sep(),
+            item("About Do Tell", #selector(about(_:)), target: self), sep(),
             item("Hide Do Tell", #selector(NSApplication.hide(_:)), "h"),
             item("Hide Others", #selector(NSApplication.hideOtherApplications(_:)), "h", [.command, .option]),
             item("Show All", #selector(NSApplication.unhideAllApplications(_:))), sep(),
@@ -683,12 +730,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
         // Typora's zoom keys: ⇧⌘0, ⇧⌘=, ⇧⌘-.
         func zoomItem(_ t: String, _ a: Selector, _ k: String) -> NSMenuItem { item(t, a, k, [.command, .shift], target: self) }
         // A key that works without its own line in the menu (⌘+ also zooms in).
-        func hidden(_ t: String, _ a: Selector, _ k: String) -> NSMenuItem {
-            let i = item(t, a, k, .command, target: self)
+        func hiddenKey(_ t: String, _ a: Selector, _ k: String, _ mods: NSEvent.ModifierFlags) -> NSMenuItem {
+            let i = item(t, a, k, mods, target: self)
             i.isHidden = true
             i.allowsKeyEquivalentWhenHidden = true
             return i
         }
+        func hidden(_ t: String, _ a: Selector, _ k: String) -> NSMenuItem { hiddenKey(t, a, k, .command) }
         // A switch the page keeps (manuscript format, smart quotes), shown with a checkmark.
         func flagItem(_ t: String, _ name: String) -> NSMenuItem {
             let i = item(t, #selector(toggleFlag(_:)), target: self)
@@ -715,17 +763,28 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
         _ = menu("View", [
             item("Previous Chapter", #selector(prevChapter(_:)), "[", [.command, .option], target: self),
             item("Next Chapter", #selector(nextChapter(_:)), "]", [.command, .option], target: self), sep(),
-            item("Dialog and Inner Monologue", #selector(toggleDialog(_:)), "d", [.command, .option], target: self),
-            item("Dialog Only", #selector(toggleDialogOnly(_:)), "d", [.command, .option, .shift], target: self),
-            item("Word Lists", #selector(toggleLists(_:)), "l", [.command, .option], target: self),
-            item("Analysis", #selector(toggleAnalysis(_:)), "a", [.command, .option], target: self),
+            // The two side columns. ⇧⌘L is Typora's key for its sidebar.
+            item("Chapter List", #selector(toggleChapterList(_:)), "l", [.command, .shift], target: self),
+            item("Tools", #selector(toggleTools(_:)), "0", [.command, .option], target: self), sep(),
+            // The four tabs of the tools column, in order. The same key again puts the tab away.
+            item("Highlights", #selector(toggleHighlights(_:)), "1", [.command, .option], target: self),
+            item("Analysis", #selector(toggleAnalysis(_:)), "2", [.command, .option], target: self),
+            item("Breakdown", #selector(toggleSheet(_:)), "3", [.command, .option], target: self),
+            item("Design", #selector(toggleQuestions(_:)), "4", [.command, .option], target: self),
+            // The keys these had before the tabs still work.
+            hiddenKey("Analysis", #selector(toggleAnalysis(_:)), "a", [.command, .option]),
+            hiddenKey("Breakdown", #selector(toggleSheet(_:)), "b", [.command, .option]),
+            hiddenKey("Design", #selector(toggleQuestions(_:)), "k", [.command, .option]), sep(),
+            item("Color Dialog and Inner Monologue", #selector(toggleDialog(_:)), "d", [.command, .option], target: self),
+            item("Fade the Narration", #selector(toggleDialogOnly(_:)), "d", [.command, .option, .shift], target: self), sep(),
             item("Chapter Table", #selector(toggleTable(_:)), "t", [.command, .option], target: self),
-            item("Breakdown Sheet", #selector(toggleSheet(_:)), "b", [.command, .option], target: self),
-            item("Scene Design", #selector(toggleQuestions(_:)), "k", [.command, .option], target: self), sep(),
+            item("Word Lists", #selector(toggleLists(_:)), "l", [.command, .option], target: self), sep(),
             zoomItem("Actual Size", #selector(actualSize(_:)), "0"),
             zoomItem("Zoom In", #selector(zoomIn(_:)), "="),
             zoomItem("Zoom Out", #selector(zoomOut(_:)), "-"),
-            hidden("Zoom In", #selector(zoomIn(_:)), "+"), sep(),
+            // The usual keys work too, without their own lines in the menu: ⌘+ (or ⌘=), ⌘- and ⌘0.
+            hidden("Zoom In", #selector(zoomIn(_:)), "+"), hidden("Zoom In", #selector(zoomIn(_:)), "="),
+            hidden("Zoom Out", #selector(zoomOut(_:)), "-"), hidden("Actual Size", #selector(actualSize(_:)), "0"), sep(),
             flagItem("Manuscript Format", "ms"),
             flagItem("Courier New", "courier"), sep(),
             item("Reload from Disk", #selector(reloadPage(_:)), "r", target: self),

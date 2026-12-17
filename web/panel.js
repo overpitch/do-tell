@@ -1,4 +1,4 @@
-// The Analysis panel: sentence rhythm, most-used words, sentence openings.
+// The Analysis tab: sentence rhythm, most-used words, sentence openings.
 // It updates as you type (shortly after you pause) and can mark what it finds
 // in the text. Click a bar in the rhythm chart to jump to that sentence; click
 // a word or an opening to mark every place it occurs.
@@ -36,7 +36,7 @@ export function initPanel(c) {
   applyShown();
 }
 
-// Marks show only while the panel is open.
+// Marks show only while the Analysis tab is open.
 function applyShown() {
   const open = !ctx.el.hidden;
   for (const k of KINDS) showMark(k, open && ctx.store.get("mark-" + k) === "1");
@@ -108,35 +108,42 @@ function chart(sents, r, body) {
 
 function render() {
   const { sents, r, over, ech, op, others } = last;
-  const box = k => `<input type="checkbox" data-mark="${k}"${ctx.store.get("mark-" + k) === "1" ? " checked" : ""}>`;
+  // One line per kind of mark: what it marks, how many it found, and its switch.
+  const mark = (k, text, n) => `<label class="row switch"><span class="name">${text} <span class="key an-${k}">like this</span></span><span class="n">${n}</span>` +
+    `<input type="checkbox" data-mark="${k}"${ctx.store.get("mark-" + k) === "1" ? " checked" : ""}><i></i></label>`;
   const isFocus = (kind, w) => focus && focus.kind === kind && focus.w === w ? " on" : "";
   const quote = s => esc(last.body.slice(s.from, s.to).replace(/\*/g, "").slice(0, 70));
   let h = `<h3>Sentence rhythm</h3>`;
   h += sents.length ? `<p>${sents.length} sentences, averaging ${r.mean.toFixed(1)} words. Shortest ${r.min}, longest ${r.max}. ` +
     `Variety ±${r.sd.toFixed(1)} words: the higher this is, the less flat the rhythm tends to read.</p>` + chart(sents, r, last.body) +
     `<p class="hint">Each bar is one sentence, in order; the line is the average. Blue bars are same-length runs, amber bars are sentences of 30 words or more. Click a bar to go to that sentence.</p>` +
-    `<label>${box("flat")} Mark same-length runs in the text <span class="key an-flat">like this</span>: ${r.runs.length} found (4 or more sentences in a row within 3 words of each other)</label>`
+    mark("flat", "Mark same-length runs", r.runs.length) +
+    `<p class="hint">A run is 4 or more sentences in a row within 3 words of each other.</p>`
     : `<p>No sentences yet.</p>`;
 
-  h += `<div class="cols"><section><h3>Most-used words</h3>`;
+  h += `<h3>Most-used words</h3>`;
   h += over.length ? `<div class="chips">` + over.map(o =>
     `<button data-w="${esc(o.w)}" class="chip-btn${isFocus("word", o.w)}">${esc(o.w)} <b>${o.n}</b>` +
     (o.onlyHere ? ` <small>only in this chapter</small>` : o.ratio && o.ratio >= 2 ? ` <small>×${o.ratio.toFixed(1)}</small>` : "") +
     `<span class="plus" data-plus="${esc(o.w)}" title="Flag “${esc(o.w)}” as a word to avoid">+</span></button>`).join("") + `</div>` : `<p>No word is used three or more times yet.</p>`;
   h += `<p class="hint">Leaves out short common words and names. Click a word to mark it everywhere in this chapter, or its + to flag it as a word to avoid${others ? "; “×2” means twice as often as in the other chapters" : ""}.</p>`;
-  h += `<label>${box("echo")} Mark close repeats <span class="key an-echo">like this</span>: ${ech.length} found (the same word again within 40 words)</label>`;
+  h += mark("echo", "Mark close repeats", ech.length);
+  let echoHint = "A close repeat is the same word again within 40 words.";
   if (ech.length) {
     const byWord = new Map();
     ech.forEach(e => byWord.set(e.w, (byWord.get(e.w) || 0) + 1));
-    h += `<p class="hint">Most often: ` + [...byWord].sort((a, b) => b[1] - a[1]).slice(0, 8).map(([w, n]) => `${esc(w)} (${n})`).join(", ") + `.</p>`;
+    echoHint += ` Most often: ` + [...byWord].sort((a, b) => b[1] - a[1]).slice(0, 8).map(([w, n]) => `${esc(w)} (${n})`).join(", ") + `.`;
   }
+  h += `<p class="hint">${echoHint}</p>`;
 
-  h += `</section><section><h3>Sentence openings</h3>`;
+  h += `<h3>Sentence openings</h3>`;
   h += op.common.length ? `<div class="chips">` + op.common.map(o =>
     `<button data-o="${esc(o.w)}" class="chip-btn${isFocus("open", o.w)}">${esc(o.w.charAt(0).toUpperCase() + o.w.slice(1))}… <b>${o.n}</b> <small>${Math.round(o.share * 100)}%</small></button>`).join("") + `</div>`
     : `<p>No opening word is used three or more times.</p>`;
   h += `<p class="hint">The words that most often start a sentence, with the share of all sentences. Click one to mark those sentences.</p>`;
-  h += `<label>${box("open")} Mark back-to-back sentences that start with the same word <span class="key an-open">like this</span>: ${op.repeats.length} found</label>`;
-  if (op.repeats.length) h += `<p class="hint">First one: “${quote(last.sents[op.repeats[0] - 1])}” then “${quote(last.sents[op.repeats[0]])}”.</p>`;
-  ctx.el.querySelector(".panel-body").innerHTML = h + `</section></div>`;
+  h += mark("open", "Mark repeated openings", op.repeats.length);
+  h += `<p class="hint">Back-to-back sentences that start with the same word.` +
+    (op.repeats.length ? ` First one: “${quote(last.sents[op.repeats[0] - 1])}” then “${quote(last.sents[op.repeats[0]])}”.` : "") + `</p>`;
+  h += `<p class="hint">The marks show in the text while this tab is open.</p>`;
+  ctx.el.querySelector(".panel-body").innerHTML = h;
 }

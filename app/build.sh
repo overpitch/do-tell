@@ -18,6 +18,7 @@ ICONSET=build/Tell.iconset
 rm -rf "$ICONSET"
 swift app/make-icon.swift "$ICONSET" >/dev/null
 iconutil -c icns "$ICONSET" -o "$APP/Contents/Resources/Tell.icns"
+cp "$ICONSET/icon_256x256.png" "$APP/Contents/Resources/web/icon.png"   # the picture in About Do Tell
 rm -rf "$ICONSET"
 
 VERSION=$(date +%Y.%m.%d)
@@ -35,7 +36,6 @@ cat > "$APP/Contents/Info.plist" <<EOF
   <key>CFBundleVersion</key><string>$VERSION</string>
   <key>LSMinimumSystemVersion</key><string>13.0</string>
   <key>NSHighResolutionCapable</key><true/>
-  <key>NSHumanReadableCopyright</key><string>Do Tell: chapters with writing patterns, live.</string>
   <key>CFBundleDocumentTypes</key><array><dict>
     <key>CFBundleTypeName</key><string>Folder</string>
     <key>CFBundleTypeRole</key><string>Editor</string>
