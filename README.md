@@ -125,6 +125,10 @@ Point it at any folder of .md chapters.
   If only the frontmatter or notes changed, it takes those and keeps your edits.
 - Unsaved edits in several chapters are all kept while you move between chapters. The chapter list marks them with •, and a chapter with a clash gets ⚠.
 
+## License
+
+MIT. See the `LICENSE` file. The editor library kept in `web/vendor/codemirror.js` is also MIT; its notices are in `web/vendor/codemirror-LICENSES.txt`.
+
 ## Files
 
 - `web/`: the page itself. `analysis.js` holds the matching rules, copied from review.py. `book.js` handles chapter order and the frontmatter and NOTES split. `editor.js` does the coloring. `app.js` does saving, watching and the Workbench layout. `platform.js` holds the few words that differ between computers (⌘S or Ctrl+S, Trash or Recycle Bin), so the rest of the page has no Mac-only wording.
