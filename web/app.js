@@ -946,7 +946,8 @@ function tableEvents() {
 }
 
 // ---------- the Workbench: which columns show, which tab, and the two big panels ----------
-const TABS = ["highlights", "analysis", "breakdown", "design", "defects", "prep", "todo"];
+// In the order the work goes: getting ready to write, then revising, then the list for the whole book.
+const TABS = ["prep", "design", "breakdown", "highlights", "analysis", "defects", "todo"];
 const pageEl = document.querySelector("main");
 const ui = { tab: "highlights", back: "highlights", backHidden: false, hideList: false, hideTools: false };
 let over = null;        // the big panel open over the work area: "table", "lists" or none

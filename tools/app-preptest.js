@@ -10,7 +10,7 @@ await api.prefWrite("prep", DEFAULT_PREP);
 tell.showTab("highlights"); await sleep(300);
 ok("Prep is hidden until asked for", !shown($("prep")));
 const bar = document.querySelector(".tabs");
-const fits = () => bar.scrollWidth <= bar.clientWidth && $("tab-highlights").getBoundingClientRect().left >= $("tools").getBoundingClientRect().left + 8;
+const fits = () => bar.scrollWidth <= bar.clientWidth && document.querySelector(".tabs button").getBoundingClientRect().left >= $("tools").getBoundingClientRect().left + 8;
 ok("all the tabs fit at the narrowest width", fits() && $("tab-prep").textContent === "Prep");
 tell.togglePrep(); await sleep(400);
 const v = tell.prepView(), text = () => v.state.doc.toString();

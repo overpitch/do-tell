@@ -29,7 +29,7 @@ Three columns under a slim top bar. Everything in it is drawn by the page itself
 
 - **Chapters, on the left.** One row per chapter: its number, name and word count. Click a row to open it. A • marks unsaved changes and ⚠ a clash with another app. Drag a row to move the chapter. Right-click a row, or click its ⋯, to move, rename or remove it. The + at the top adds a chapter. "Not in the book" lists files the book doesn't use yet, each with an Add button. At the bottom are the whole book's word count and the **Chapter table** button.
 - **The page, in the middle.** It scrolls on its own, and keeps your place when a side column opens, closes or changes width.
-- **The tools, on the right**, as seven tabs: **Highlights**, **Analysis**, **Breakdown**, **Design**, **Defects**, **Prep** and **To Do** (View menu, ⌥⌘1 to ⌥⌘7; the same key again puts the tools away). The older keys ⌥⌘A, ⌥⌘B and ⌥⌘K still work.
+- **The tools, on the right**, as seven tabs: **Prep**, **Design** and **Breakdown** for getting ready to write, **Highlights**, **Analysis** and **Defects** for revising, and **To Do** (View menu, ⌥⌘1 to ⌥⌘7; the same key again puts the tools away). The older keys ⌥⌘A, ⌥⌘B and ⌥⌘K still work.
 - The button at each end of the top bar hides or shows the column on its side (View ▸ Chapter List ⇧⌘L, View ▸ Tools ⌥⌘0), for when you just want the page.
 - The status bar at the bottom has the chapter's word count and whether it is saved. There is no Save button: ⌘S and the File menu save.
 
@@ -55,13 +55,13 @@ Lists in a sheet are shown indented. A line that starts with a number, a letter 
 
 ### Scene Design (the Design tab: the questions before the sheet)
 
-The questions you answer before filling in a sheet ("For each scene: Who has the most to lose?…") live at the bottom of the same sheet file, under "# Scene Design", below some blank space so they stay out of the way in Typora. No extra file. Open the **Design** tab (View ▸ Design, ⌥⌘4) to see them. While they show, the chapter steps aside: the questions fill the left half of the work area and the sheet the right. Any other tab brings the chapter back, at the line you left. The sheet stops just above the questions, so nothing shows twice. ⌘S saves both into the one file, and the sheet part is kept exactly as it was.
+The questions you answer before filling in a sheet ("For each scene: Who has the most to lose?…") live at the bottom of the same sheet file, under "# Scene Design", below some blank space so they stay out of the way in Typora. No extra file. Open the **Design** tab (View ▸ Design, ⌥⌘2) to see them. While they show, the chapter steps aside: the questions fill the left half of the work area and the sheet the right. Any other tab brings the chapter back, at the line you left. The sheet stops just above the questions, so nothing shows twice. ⌘S saves both into the one file, and the sheet part is kept exactly as it was.
 
 Every new sheet gets a fresh copy of the questions. An older sheet without them gets them when you open the Design tab for it, as an unsaved edit that ⌘S keeps. The questions come from Do Tell's own questions template ("Edit the Scene Design template…" at the top of the tab, or Chapter ▸ Edit Scene Design Template…).
 
 ## Prep (your notes for getting ready to write)
 
-Open the **Prep** tab (View ▸ Prep, ⌥⌘6) to read your pre-writing notes beside the chapter. Click in the text to change it, and ⌘S saves it. **Tab** and **Shift-Tab** move list items in and out, as in a breakdown sheet. The notes are the same for every chapter and every book: Do Tell keeps them with its own settings, so nothing is added to the book's folder.
+Open the **Prep** tab (View ▸ Prep, ⌥⌘1) to read your pre-writing notes beside the chapter. Click in the text to change it, and ⌘S saves it. **Tab** and **Shift-Tab** move list items in and out, as in a breakdown sheet. The notes are the same for every chapter and every book: Do Tell keeps them with its own settings, so nothing is added to the book's folder.
 
 ## To Do (things to do for the book, or for one chapter)
 
@@ -75,7 +75,7 @@ The list is kept in "To Do.md" in the book's folder, as an ordinary checklist wi
 
 ## Defects (a list of things to fix in a chapter)
 
-Open the **Defects** tab (View ▸ Defects, ⌥⌘5) to keep a list of things to fix in the open chapter, for example a proofreader's notes or the list an AI gave you. Click **Add Defects…**, paste the list, and click **Add to the List**. No special layout is needed: each bullet becomes one defect, and with no bullets each line does. Pasting the same list twice adds nothing new.
+Open the **Defects** tab (View ▸ Defects, ⌥⌘6) to keep a list of things to fix in the open chapter, for example a proofreader's notes or the list an AI gave you. Click **Add Defects…**, paste the list, and click **Add to the List**. No special layout is needed: each bullet becomes one defect, and with no bullets each line does. Pasting the same list twice adds nothing new.
 
 - Tick a defect when you've fixed it. Click **Keep as is** when you disagree and are leaving the passage alone. The line at the top says how many are still open, "3 of 8 open", and "All 8 handled" when the chapter is done. The tick box opens a defect again. A defect's ⋯ (or a right-click) can also remove it, and "Remove the handled ones" clears out everything that's done.
 - Wording in "quotes" is looked up in the chapter. If it's there, it's underlined in the list: click it to go to it, selected and ready to type over. Wording that isn't in the chapter now is grey, which is usually a sign you've already changed it. The match forgives curly or straight quotes, capitals, spacing, italics marks and a quote cut short with "…", but it has to be whole words.
@@ -119,7 +119,7 @@ The Chapter table (⌥⌘T, or the button under the chapter list) and the Word l
 - **Words to avoid** is your own list of words to catch and cut, with its own color and switch. It is separate from the spelling dictionary. To add to it, right-click a word and choose Flag as a Word to Avoid, or select a word or phrase and press ⇧⌘M (also in the Edit menu). With nothing selected, ⇧⌘M flags the word at the cursor. You can also click the + on a word in the Analysis tab.
 - Changes are saved as soon as you make them, and the colors update at once.
 
-## Analysis (the Analysis tab, ⌥⌘2)
+## Analysis (the Analysis tab, ⌥⌘5)
 
 Beside the chapter, updating as you type:
 

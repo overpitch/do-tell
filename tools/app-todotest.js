@@ -20,7 +20,7 @@ const chapters = tell.chapters().slice(), name = p => titleOf(p.split("/").pop()
 tell.showTab("highlights"); tell.toggleTodo(); await sleep(400);
 const bar = document.querySelector(".tabs");
 ok("the tab opens beside the chapter, and all the tabs fit", tell.layout().tab === "todo" && shown($("todo")) && shown($("editor")) && $("tab-todo").textContent === "To Do"
-  && $("tab-highlights").getBoundingClientRect().left >= $("tools").getBoundingClientRect().left + 8 && bar.scrollWidth <= bar.clientWidth);
+  && document.querySelector(".tabs button").getBoundingClientRect().left >= $("tools").getBoundingClientRect().left + 8 && bar.scrollWidth <= bar.clientWidth);
 ok("empty to begin with", $("todo-count").textContent === "Nothing on the list yet." && !tell.hasUnsaved());
 
 await add("Check the tides");
@@ -58,7 +58,7 @@ ok("ticked", row("Pick a title").classList.contains("fixed") && $("todo-count").
 $("todo-show-done").click(); await sleep(120);
 ok("finished ones can be hidden", !row("Pick a title"));
 $("todo-show-done").click(); await sleep(120);
-row("ask Ann").querySelector(".words").click(); await sleep(120);
+row("ask Ann").querySelector(".words").click();   // no wait here: another window taking the focus would close the box
 let b = $("todo-lists").querySelector("textarea");
 b.value = "ask Bea"; await tell.save(); await sleep(200);
 ok("reworded in place, and saving keeps it", !!row("ask Bea") && (await disk()).includes("   - [ ] ask Bea\n") && (await disk()).includes("- [x] Pick a title\n"));

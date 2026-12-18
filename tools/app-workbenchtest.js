@@ -13,7 +13,7 @@ let l = box($("chapters")), m = box(page), t = box($("tools"));
 ok("chapters, page and tools sit side by side", l.left === 0 && Math.abs(l.right - m.left) < 1 && Math.abs(m.right - t.left) < 1 && Math.abs(t.right - W) < 1, JSON.stringify([l.right, m.left, m.right, t.left, W]));
 ok("the manuscript page fits its column", box($("editor")).right <= m.right && box($("editor")).left >= m.left);
 ok("all the tabs fit in the tools column", document.querySelector(".tabs").scrollWidth <= document.querySelector(".tabs").clientWidth
-  && [...document.querySelectorAll(".tabs [data-tab]")].map(b => b.textContent).join(" ") === "Highlights Analysis Breakdown Design Defects Prep To Do");
+  && [...document.querySelectorAll(".tabs [data-tab]")].map(b => b.textContent).join(" ") === "Prep Design Breakdown Highlights Analysis Defects To Do");
 
 // Each tab shows its own pane, and only that one.
 const panes = { highlights: "highlights", analysis: "analysis", breakdown: "sheet", design: "sheet" };

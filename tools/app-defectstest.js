@@ -18,8 +18,8 @@ const sheetBefore = (await api.read(sp)).text;
 
 // The tab.
 tell.toggleDefects(); await sleep(400);
-ok("Defects is the fifth tab, and they all fit", tell.layout().tab === "defects" && shown($("defects")) && $("tab-defects").getAttribute("aria-selected") === "true"
-  && $("tab-highlights").getBoundingClientRect().left >= $("tools").getBoundingClientRect().left + 8);
+ok("Defects opens from its command, and all the tabs fit", tell.layout().tab === "defects" && shown($("defects")) && $("tab-defects").getAttribute("aria-selected") === "true"
+  && document.querySelector(".tabs button").getBoundingClientRect().left >= $("tools").getBoundingClientRect().left + 8);
 ok("titled with the chapter", /^Defects - Chapter 2, /.test($("defects-name").textContent));
 ok("an empty list says so and offers the box to paste into", $("defects-count").textContent === "No defects are listed for this chapter." && shown($("defects-text")) && !shown($("defects-open-paste")));
 
