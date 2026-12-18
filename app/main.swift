@@ -543,6 +543,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
     @objc func toggleQuestions(_ s: Any?) { js("tell.toggleQuestions()") }
     @objc func editQuestionsTemplate(_ s: Any?) { js("tell.editQuestionsTemplate()") }
     @objc func toggleDefects(_ s: Any?) { js("tell.toggleDefects()") }
+    @objc func togglePrep(_ s: Any?) { js("tell.togglePrep()") }
+    @objc func toggleTodo(_ s: Any?) { js("tell.toggleTodo()") }
     @objc func format(_ s: NSMenuItem) {
         guard let name = s.representedObject as? String else { return }
         js("tell.format('\(name)')")
@@ -766,12 +768,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
             // The two side columns. ⇧⌘L is Typora's key for its sidebar.
             item("Chapter List", #selector(toggleChapterList(_:)), "l", [.command, .shift], target: self),
             item("Tools", #selector(toggleTools(_:)), "0", [.command, .option], target: self), sep(),
-            // The five tabs of the tools column, in order. The same key again puts the tab away.
+            // The seven tabs of the tools column, in order. The same key again puts the tab away.
             item("Highlights", #selector(toggleHighlights(_:)), "1", [.command, .option], target: self),
             item("Analysis", #selector(toggleAnalysis(_:)), "2", [.command, .option], target: self),
             item("Breakdown", #selector(toggleSheet(_:)), "3", [.command, .option], target: self),
             item("Design", #selector(toggleQuestions(_:)), "4", [.command, .option], target: self),
             item("Defects", #selector(toggleDefects(_:)), "5", [.command, .option], target: self),
+            item("Prep", #selector(togglePrep(_:)), "6", [.command, .option], target: self),
+            item("To Do", #selector(toggleTodo(_:)), "7", [.command, .option], target: self),
             // The keys these had before the tabs still work.
             hiddenKey("Analysis", #selector(toggleAnalysis(_:)), "a", [.command, .option]),
             hiddenKey("Breakdown", #selector(toggleSheet(_:)), "b", [.command, .option]),

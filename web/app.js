@@ -17,6 +17,8 @@ import { showDialog, popMenu, showAbout } from "./dialog.js";
 import { key, modKey, isMac, TRASH } from "./platform.js";
 import { format } from "./format.js";
 import { initDefects, setDefectsOpen, refreshDefects, refreshDefectsMark, resetDefects } from "./defectspanel.js";
+import { initTodo, setTodoOpen, refreshTodo, refreshTodoMark, openTodos, saveTodo, watchTodo, todoUnsaved, todoRenamed } from "./todopanel.js";
+import { initPrep, savePrep, prepUnsaved, prepView } from "./prep.js";
 import { openDefects, syncHeadings, sameApartFromHeading, templateText, initSheet, ensureSheet, showSheet, saveSheets, watchSheets, unsavedSheets, renamed as sheetsRenamed, editTemplate, closeTemplate, editingTemplate, sheetView, questionsView, newSheetText } from "./sheet.js";
 
 const $ = id => document.getElementById(id);
@@ -155,6 +157,9 @@ async function start() {
     defectsChanged: () => { refreshDefects(); refreshMarks(); } });
   initDefects({ view: () => view, current: () => current, store, changed: () => refreshMarks(),
     label: p => { const n = book.chapters.indexOf(p) + 1, name = nameOf(p).replace(/^\d+[\s_.-]+/, ""); return n ? `Chapter ${n}, ${name}` : name; } });
+  await initTodo({ current: () => current, chapters: () => book.chapters, store, changed: () => showStatus(""), status: t => showStatus(t),
+    label: p => { const n = book.chapters.indexOf(p) + 1; return `Chapter ${n}, ${titleOf(nameOf(p))}`; } });
+  await initPrep({ changed: () => showStatus(""), saveAll: () => save(current) });
   initPanel({ el: $("analysis"), view: () => view, store, addWord: w => addMyWord(w),
     otherLists: () => book.chapters.filter(p => p !== current && docs.get(p)).map(p => docs.get(p).stats.wordList) });
   panelsReady = true;
@@ -272,9 +277,13 @@ function refreshMarks() {
   for (const r of $("chapter-list").querySelectorAll(".ch[data-open]")) {
     const m = mark(r.dataset.open), el = r.querySelector(".mark");
     if (el.textContent !== m) { el.textContent = m; el.title = m === "•" ? "Unsaved changes" : m ? "Changed in another app" : ""; }
-    // How many defects are still open in the chapter (the style sheet shows this only on the Defects tab).
-    const n = openDefects(r.dataset.open), todo = r.querySelector(".todo"), t = n ? String(n) : "";
-    if (todo.textContent !== t) { todo.textContent = t; todo.title = n ? `${n} open defect${n === 1 ? "" : "s"}` : ""; }
+    // How many defects are still open in the chapter, or to-dos on the To Do tab (the style sheet shows this only on those two).
+    const tasks = shownTab() === "todo";
+    const n = (tasks ? openTodos : openDefects)(r.dataset.open), todo = r.querySelector(".todo"), t = n ? String(n) : "";
+    const tip = n ? `${n} ${tasks ? "to-do" : "open defect"}${n === 1 ? "" : "s"}` : "";
+    // A class, not the style sheet's :empty: the Mac's web engine doesn't notice when that changes.
+    if (todo.textContent !== t) { todo.textContent = t; todo.classList.toggle("some", !!n); }
+    if (todo.title !== tip) todo.title = tip;
   }
 }
 
@@ -415,6 +424,7 @@ function scheduleStats() {
 }
 
 // ---------- status line ----------
+const hasUnsaved = () => [...docs.values()].some(isDirty) || unsavedSheets().length > 0 || prepUnsaved() || todoUnsaved();
 let statusExtra = "";
 function showStatus(extra) {
   if (extra !== undefined) statusExtra = extra;
@@ -423,11 +433,12 @@ function showStatus(extra) {
   const dirty = isDirty(d);
   const st = $("status");
   st.className = "status" + (dirty ? " dirty" : "");
-  api.notify("unsaved", [...docs.values()].some(isDirty) || unsavedSheets().length > 0);
+  api.notify("unsaved", hasUnsaved());
   st.textContent = `${d.stats.words.toLocaleString("en-US")} words · ` +
     (d.conflict ? "Changed in another app, see the top of the page" : dirty ? "Unsaved changes" : statusExtra || "Saved");
   refreshMarks();
   refreshDefectsMark();
+  refreshTodoMark();
 }
 
 // ---------- opening a chapter ----------
@@ -459,6 +470,7 @@ async function openChapter(path) {
   if (sheetOpen() || questionsOpen()) await showSheet(path); else await ensureSheet(path);
   resetDefects();
   refreshDefects();
+  refreshTodo();
   refreshMarks();
 }
 
@@ -472,11 +484,15 @@ async function saveCopy() {
   if (r.status === 200) showStatus("Copy saved");
   else if (r.status !== 204) alert("Do Tell couldn't save the copy: " + (r.error || "unknown problem"));
 }
-const unsavedNames = () => [...docs.values()].filter(isDirty).map(d => nameOf(d.path)).concat(unsavedSheets().map(s => nameOf(s.path).replace(/\.md$/, "")));
+const unsavedNames = () => [...docs.values()].filter(isDirty).map(d => nameOf(d.path)).concat(unsavedSheets().map(s => nameOf(s.path).replace(/\.md$/, "")), prepUnsaved() ? ["Prep"] : [], todoUnsaved() ? ["To Do"] : []);
+
+// The Prep notes and the To Do list. Resolves to true if either was saved.
+async function saveExtras() { const a = await savePrep(), b = await saveTodo(); return a || b; }
 
 async function save(path = current) {
   let sheetSaved = false;
   if (unsavedSheets().length && !busy) { busy = true; try { sheetSaved = await saveSheets(); } finally { busy = false; } }
+  if (!busy) { busy = true; try { sheetSaved = await saveExtras() || sheetSaved; } finally { busy = false; } }
   const d = docs.get(path);
   if (!d || busy) return;
   if (d.conflict) { showBanner(); return; }
@@ -507,6 +523,7 @@ async function save(path = current) {
 async function saveAll() {
   for (const p of book.chapters) { const d = docs.get(p); if (d && isDirty(d) && !d.conflict) await save(p); }
   if (unsavedSheets().length) { busy = true; try { await saveSheets(); } finally { busy = false; } showStatus(""); }
+  if (await saveExtras()) showStatus("");
 }
 
 // ---------- changes made in other apps ----------
@@ -668,6 +685,7 @@ async function watch() {
       renderTable();
     }
     if (!busy) await watchSheets();
+    if (!busy) await watchTodo();
   } catch (e) {
     showStatus("Can't reach the Do Tell helper. Is it still running?");
   }
@@ -719,6 +737,7 @@ async function applyChapters(order, { label, renameTo = new Map(), numberedNow =
       alert("Do Tell couldn't update " + indexPath + ", so it put everything back as it was.");
       return false;
     }
+    await todoRenamed(order, names);
     // Open chapters follow their files to the new names.
     const moved = new Map(pairs.filter(([a]) => old.has(a) || order.includes(a)).map(([a, b]) => [dirPrefix() + a, dirPrefix() + b]));
     for (const [a, b] of moved) {
@@ -755,6 +774,7 @@ async function refreshBook() {
   } else setTitle(current);
   renderTable();
   await syncHeadings(book.chapters);
+  refreshTodo();
 }
 
 // Files beside the chapters that aren't in the book (breakdown sheets never count).
@@ -926,7 +946,7 @@ function tableEvents() {
 }
 
 // ---------- the Workbench: which columns show, which tab, and the two big panels ----------
-const TABS = ["highlights", "analysis", "breakdown", "design", "defects"];
+const TABS = ["highlights", "analysis", "breakdown", "design", "defects", "prep", "todo"];
 const pageEl = document.querySelector("main");
 const ui = { tab: "highlights", back: "highlights", backHidden: false, hideList: false, hideTools: false };
 let over = null;        // the big panel open over the work area: "table", "lists" or none
@@ -953,6 +973,7 @@ function layoutClasses() {
   b.classList.toggle("show-questions", tab === "design");
   $("highlights").hidden = tab !== "highlights";
   $("defects").hidden = tab !== "defects";
+  $("todo").hidden = tab !== "todo";
 }
 layoutClasses();
 const sheetOpen = () => document.body.classList.contains("show-sheet");
@@ -1004,6 +1025,8 @@ function applyLayout() {
   layoutClasses();
   setPanelOpen(tab === "analysis");
   setDefectsOpen(tab === "defects");
+  setTodoOpen(tab === "todo");
+  refreshMarks();
   if (wasDesign && tab !== "design") pageEl.scrollTop = pagePlace;
   if (tab !== "design") putPlace(place);
   for (const t of document.querySelectorAll(".tabs [data-tab]")) {
@@ -1058,7 +1081,7 @@ const toggleOver = which => setOver(over === which ? null : which);
 
 tableEvents();
 listEvents();
-// Each tab's tip names its key (the app's View menu has the same five, in the same order).
+// Each tab's tip names its key (the app's View menu has the same seven, in the same order).
 document.querySelectorAll(".tabs [data-tab]").forEach((t, i) => { t.dataset.label = t.textContent; t.title = `${t.textContent} (${key("mod+alt+" + (i + 1))})`; });
 document.querySelector(".tabs").addEventListener("click", e => { const t = e.target.closest("[data-tab]"); if (t) showTab(t.dataset.tab); });
 document.querySelector(".tabs").addEventListener("keydown", e => {
@@ -1078,7 +1101,7 @@ window.addEventListener("keydown", e => {
   e.preventDefault();
   setOver(null);
 });
-const focusedView = () => [sheetView(), questionsView()].find(v => v && v.hasFocus) || view;
+const focusedView = () => [sheetView(), questionsView(), prepView()].find(v => v && v.hasFocus) || view;
 
 $("table").addEventListener("click", e => {
   const a = e.target.closest("a[data-open]");
@@ -1178,7 +1201,7 @@ const step = n => { const i = book.chapters.indexOf(current) + n; if (i >= 0 && 
 // About Do Tell: the shell passes its version and how far the page is zoomed; the picture is put beside the page when the app is built.
 // Just the picture, the name and the version: no tagline and no license line (Dave's choice; the license is undecided).
 window.tell = { about: (version, zoom) => showAbout({ name: "Do Tell", version, zoom, icon: "icon.png" }),
-  save, saveAll, openChapter, hasUnsaved: () => [...docs.values()].some(isDirty) || unsavedSheets().length > 0,
+  save, saveAll, openChapter, hasUnsaved,
   chapters: () => book.chapters, current: () => current, docs, book,
   undo: () => view && undo(focusedView()), redo: () => view && redo(focusedView()),
   find: () => view && openSearchPanel(view),
@@ -1194,6 +1217,8 @@ window.tell = { about: (version, zoom) => showAbout({ name: "Do Tell", version, 
   editTemplate: () => editTemplateOn("sheet"),
   toggleQuestions: () => toggleTab("design"), questionsView,
   toggleDefects: () => toggleTab("defects"),
+  toggleTodo: () => toggleTab("todo"),
+  togglePrep: () => toggleTab("prep"), prepView,
   editQuestionsTemplate: () => editTemplateOn("questions"),
   undoChapter, chapterCommand, moveChapter, newChapter, addToBook, removeFromBook, trashChapter, renameChapter, setNumbering, isNumbered,
   view: () => view, ready: () => !!(view && current),

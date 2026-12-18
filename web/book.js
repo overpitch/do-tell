@@ -55,7 +55,7 @@ function unquote(s) {
 // Files that are never chapters.
 export function isSkipped(name) {
   return name.startsWith("00_") || /\s-\scbs$/i.test(name) ||
-    name === "Index" || name === "Review Patterns";
+    name === "Index" || name === "Review Patterns" || name === "To Do";
 }
 
 // Natural sort, so "2 Deal" comes before "10 Wake".

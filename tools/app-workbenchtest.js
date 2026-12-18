@@ -1,5 +1,5 @@
 // Run like app-selftest.js, on a copy only. Checks the Workbench layout in the Mac app:
-// the three columns, the four tabs, the two hide buttons, the chapter list and the two big panels.
+// the three columns, the tabs, the two hide buttons, the chapter list and the two big panels.
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 for (let i = 0; i < 50 && !(window.tell && tell.ready()); i++) await sleep(100);
 const $ = i => document.getElementById(i), out = [], ok = (what, yes, extra = "") => out.push((yes ? "ok   " : "FAIL ") + what + (yes ? "" : " " + extra));
@@ -12,8 +12,8 @@ tell.showTab("highlights"); await sleep(300);
 let l = box($("chapters")), m = box(page), t = box($("tools"));
 ok("chapters, page and tools sit side by side", l.left === 0 && Math.abs(l.right - m.left) < 1 && Math.abs(m.right - t.left) < 1 && Math.abs(t.right - W) < 1, JSON.stringify([l.right, m.left, m.right, t.left, W]));
 ok("the manuscript page fits its column", box($("editor")).right <= m.right && box($("editor")).left >= m.left);
-ok("all four tabs fit in the tools column", document.querySelector(".tabs").scrollWidth <= document.querySelector(".tabs").clientWidth
-  && [...document.querySelectorAll(".tabs [data-tab]")].map(b => b.textContent).join(" ") === "Highlights Analysis Breakdown Design Defects");
+ok("all the tabs fit in the tools column", document.querySelector(".tabs").scrollWidth <= document.querySelector(".tabs").clientWidth
+  && [...document.querySelectorAll(".tabs [data-tab]")].map(b => b.textContent).join(" ") === "Highlights Analysis Breakdown Design Defects Prep To Do");
 
 // Each tab shows its own pane, and only that one.
 const panes = { highlights: "highlights", analysis: "analysis", breakdown: "sheet", design: "sheet" };

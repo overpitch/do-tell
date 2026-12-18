@@ -20,7 +20,7 @@ The first time it opens, it asks for a book folder, and after that it reopens th
 - ⌥⌘[ and ⌥⌘] move to the previous and next chapter. ⌥⌘D switches the dialog color, ⇧⌥⌘D fades the narration, and ⌥⌘T shows the chapter table.
 - Misspelled words get a red dotted underline from the Mac spell checker. Tell draws the underline itself, so it shows as soon as a chapter opens. Right-click an underlined word for suggestions, to add it to the spelling dictionary, or to ignore it for this session (until you quit). The same menu can flag it as a word to avoid, under its own Style heading. Turn it off under Edit ▸ Spelling.
 
-To check the app on a copy of a book (never on the real one), run it with one of the test scripts in `tools/` (`app-selftest.js` for saving, `app-chaptertest.js` for chapter changes, `app-liststest.js` for the word lists, `app-menutest.js`, `app-workbenchtest.js` for the layout, `app-defectstest.js` for the Defects tab and sheet indenting). Test runs keep their settings in a scratch folder, apart from yours:
+To check the app on a copy of a book (never on the real one), run it with one of the test scripts in `tools/` (`app-selftest.js` for saving, `app-chaptertest.js` for chapter changes, `app-liststest.js` for the word lists, `app-menutest.js`, `app-workbenchtest.js` for the layout, `app-defectstest.js` for the Defects tab and sheet indenting, `app-preptest.js` for the Prep tab, `app-todotest.js` for the To Do tab). Test runs keep their settings in a scratch folder, apart from yours:
 `"build/Do Tell.app/Contents/MacOS/Tell" "<copy of book folder>" --test-script tools/app-selftest.js`
 
 ## The window: the Workbench
@@ -29,7 +29,7 @@ Three columns under a slim top bar. Everything in it is drawn by the page itself
 
 - **Chapters, on the left.** One row per chapter: its number, name and word count. Click a row to open it. A • marks unsaved changes and ⚠ a clash with another app. Drag a row to move the chapter. Right-click a row, or click its ⋯, to move, rename or remove it. The + at the top adds a chapter. "Not in the book" lists files the book doesn't use yet, each with an Add button. At the bottom are the whole book's word count and the **Chapter table** button.
 - **The page, in the middle.** It scrolls on its own, and keeps your place when a side column opens, closes or changes width.
-- **The tools, on the right**, as five tabs: **Highlights**, **Analysis**, **Breakdown**, **Design** and **Defects** (View menu, ⌥⌘1 to ⌥⌘5; the same key again puts the tools away). The older keys ⌥⌘A, ⌥⌘B and ⌥⌘K still work.
+- **The tools, on the right**, as seven tabs: **Highlights**, **Analysis**, **Breakdown**, **Design**, **Defects**, **Prep** and **To Do** (View menu, ⌥⌘1 to ⌥⌘7; the same key again puts the tools away). The older keys ⌥⌘A, ⌥⌘B and ⌥⌘K still work.
 - The button at each end of the top bar hides or shows the column on its side (View ▸ Chapter List ⇧⌘L, View ▸ Tools ⌥⌘0), for when you just want the page.
 - The status bar at the bottom has the chapter's word count and whether it is saved. There is no Save button: ⌘S and the File menu save.
 
@@ -58,6 +58,20 @@ Lists in a sheet are shown indented. A line that starts with a number, a letter 
 The questions you answer before filling in a sheet ("For each scene: Who has the most to lose?…") live at the bottom of the same sheet file, under "# Scene Design", below some blank space so they stay out of the way in Typora. No extra file. Open the **Design** tab (View ▸ Design, ⌥⌘4) to see them. While they show, the chapter steps aside: the questions fill the left half of the work area and the sheet the right. Any other tab brings the chapter back, at the line you left. The sheet stops just above the questions, so nothing shows twice. ⌘S saves both into the one file, and the sheet part is kept exactly as it was.
 
 Every new sheet gets a fresh copy of the questions. An older sheet without them gets them when you open the Design tab for it, as an unsaved edit that ⌘S keeps. The questions come from Do Tell's own questions template ("Edit the Scene Design template…" at the top of the tab, or Chapter ▸ Edit Scene Design Template…).
+
+## Prep (your notes for getting ready to write)
+
+Open the **Prep** tab (View ▸ Prep, ⌥⌘6) to read your pre-writing notes beside the chapter. Click in the text to change it, and ⌘S saves it. **Tab** and **Shift-Tab** move list items in and out, as in a breakdown sheet. The notes are the same for every chapter and every book: Do Tell keeps them with its own settings, so nothing is added to the book's folder.
+
+## To Do (things to do for the book, or for one chapter)
+
+Open the **To Do** tab (View ▸ To Do, ⌥⌘7) for a list of things to do. General ones come first, then the open chapter's, then the other chapters' (a switch hides those). Type one and press Return to add it to General, or click **Add to This Chapter**. A pasted list works too: each bullet, or each line, becomes one to-do, and indented bullets become steps under the one above.
+
+- Tick one when it's done. A switch hides the finished ones, and a link under the list clears them out.
+- Click a to-do to change its wording. Its ⋯ (or a right-click) moves it to this chapter, to another chapter or back to General, or removes it. Steps go along with the to-do they're under. Moving and removing can be undone from the line under the buttons.
+- While the tab is open, the chapter list shows how many to-dos each chapter has left.
+
+The list is kept in "To Do.md" in the book's folder, as an ordinary checklist with a heading for each chapter that has any. Do Tell makes the file the first time you save a to-do, and it's saved with everything else (⌘S). Headings use the chapter's name without its number, so moving chapters doesn't affect them, and renaming a chapter in Do Tell renames its heading. If another app changes the file, the list reloads, and Do Tell never writes over a newer version without asking.
 
 ## Defects (a list of things to fix in a chapter)
 
@@ -149,5 +163,6 @@ MIT. See the `LICENSE` file. The editor library kept in `web/vendor/codemirror.j
 - `tools/parity.mjs`: checks that Tell's colors and counts match review.py exactly:
   `node tools/parity.mjs "test-book/The Falconer's Wife" "test-book/Review Patterns.md"`
 - `tools/review_reference.py`: an untouched copy of review.py, used only by that check.
+- `tools/todo-test.mjs`: checks for the To Do list rules, with made-up text (`node tools/todo-test.mjs`).
 - `tools/defects-test.mjs`: checks for the Defects list rules, with made-up text (`node tools/defects-test.mjs`).
 - `tools/chapters-test.mjs` and `tools/lists-test.mjs`: checks for the Index.md editing, renaming and word lists rules (`node tools/chapters-test.mjs`). The lists check confirms that Tell's copy of the lists colors every chapter exactly as Review Patterns.md did.

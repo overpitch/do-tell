@@ -53,6 +53,8 @@
     <button role="tab" id="tab-breakdown" data-tab="breakdown" aria-controls="sheet">Breakdown</button>
     <button role="tab" id="tab-design" data-tab="design" aria-controls="questions">Design</button>
     <button role="tab" id="tab-defects" data-tab="defects" aria-controls="defects">Defects</button>
+    <button role="tab" id="tab-prep" data-tab="prep" aria-controls="prep">Prep</button>
+    <button role="tab" id="tab-todo" data-tab="todo" aria-controls="todo">To Do</button>
   </div>
   <section id="highlights" class="pane scroll" role="tabpanel" aria-labelledby="tab-highlights">
     <div id="toggles"></div>
@@ -83,6 +85,27 @@
     <p class="hint">Underlined wording is in the chapter: click it to go there. Grey wording isn't in the chapter now, perhaps because you've already changed it.</p>
     <p class="hint">While this tab is open, each open defect's passage is underlined in the chapter, like <span class="key an-defect">this</span>, and the chapter list shows how many are open in each chapter.</p>
     <p class="hint">The list is kept at the bottom of this chapter's breakdown sheet file, under “# Defects”, and is saved with the chapter.</p>
+  </section>
+  <section id="prep" class="pane side" role="tabpanel" aria-labelledby="tab-prep">
+    <header><h2 id="prep-name">Prep</h2>
+    <p id="prep-sub" class="sub"></p></header>
+    <div id="prep-editor" class="side-editor"></div>
+  </section>
+  <section id="todo" class="pane scroll defects" role="tabpanel" aria-labelledby="tab-todo" hidden>
+    <h3 id="todo-name">To Do</h3>
+    <p id="todo-clash" class="hint said" hidden>“To Do.md” was changed in another app while you had unsaved changes here. Your changes are kept. Saving asks which version to keep.</p>
+    <p id="todo-count" class="count"></p>
+    <textarea id="todo-text" rows="1" spellcheck="false" aria-label="A new to-do" placeholder="Add a to-do"></textarea>
+    <div class="btns"><button id="todo-add" class="btn" title="Return does the same">Add to General</button><button id="todo-add-here" class="btn">Add to This Chapter</button></div>
+    <p id="todo-said" class="hint said" hidden></p>
+    <div id="todo-lists"></div>
+    <label id="todo-all-row" class="row switch" hidden><span class="name">Show the other chapters' to-dos</span><input id="todo-show-all" type="checkbox"><i></i></label>
+    <label id="todo-done-row" class="row switch" hidden><span class="name">Show the finished ones</span><input id="todo-show-done" type="checkbox"><i></i></label>
+    <button id="todo-clear" class="link" hidden></button>
+    <p class="hint">Return adds to General. You can paste a whole list: each bullet, or each line, becomes one to-do, and indented bullets become steps under the one above.</p>
+    <p class="hint">Click a to-do to change its wording. Its ⋯, or a right-click, moves it to a chapter or back to General, or removes it.</p>
+    <p class="hint">While this tab is open, the chapter list shows how many to-dos each chapter has left.</p>
+    <p class="hint">The list is kept in “To Do.md” in the book's folder, and is saved when you save.</p>
   </section>
 </aside>
 

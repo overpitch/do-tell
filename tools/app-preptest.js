@@ -1,0 +1,35 @@
+// Run like app-selftest.js, on a copy only. Checks the Prep tab: it starts with the built-in notes, can be
+// edited in place, saves with everything else, and stays the same from chapter to chapter.
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+for (let i = 0; i < 50 && !(window.tell && tell.ready()); i++) await sleep(100);
+const out = [], ok = (what, yes) => out.push((yes ? "ok   " : "FAIL ") + what);
+const { api } = await import("./api.js");
+const { DEFAULT_PREP } = await import("./prep.js");
+const $ = id => document.getElementById(id), shown = el => el.getClientRects().length > 0;
+await api.prefWrite("prep", DEFAULT_PREP);
+tell.showTab("highlights"); await sleep(300);
+ok("Prep is hidden until asked for", !shown($("prep")));
+const bar = document.querySelector(".tabs");
+const fits = () => bar.scrollWidth <= bar.clientWidth && $("tab-highlights").getBoundingClientRect().left >= $("tools").getBoundingClientRect().left + 8;
+ok("all the tabs fit at the narrowest width", fits() && $("tab-prep").textContent === "Prep");
+tell.togglePrep(); await sleep(400);
+const v = tell.prepView(), text = () => v.state.doc.toString();
+ok("the tab shows the notes, beside the chapter", tell.layout().tab === "prep" && shown($("prep")) && shown($("editor")) && text().startsWith("# Pre-writing PROCESS"));
+ok("nested bullets sit further in", document.querySelectorAll("#prep-editor .cm-line.li").length >= 10);
+ok("looking at it changes nothing", !tell.hasUnsaved());
+const before = text(), path = tell.current(), chapter = (await api.read(path.endsWith(".md") ? path : path + ".md")).text;
+v.dispatch({ changes: { from: v.state.doc.length, insert: "- A made-up extra step\n" } }); await sleep(200);
+ok("an edit counts as unsaved, and the quit question can name it", tell.hasUnsaved() && $("prep-name").textContent === "Prep •" && tell.unsavedNames().includes("Prep"));
+await tell.openChapter(tell.chapters()[1]); await sleep(300);
+ok("the same notes, unsaved edit and all, in another chapter", text() === before + "- A made-up extra step\n");
+await tell.save(); await sleep(300);
+let r = await api.prefRead("prep");
+ok("saving keeps exactly what was typed", r.text === before + "- A made-up extra step\n" && !tell.hasUnsaved() && $("prep-name").textContent === "Prep");
+v.dispatch({ changes: { from: 0, to: v.state.doc.length, insert: before } }); await tell.saveAll();
+r = await api.prefRead("prep");
+ok("Save All saves it too", r.text === before && !tell.hasUnsaved());
+ok("the chapter's file is untouched", (await api.read(path.endsWith(".md") ? path : path + ".md")).text === chapter);
+tell.togglePrep(); await sleep(200);
+ok("the same key again puts it away", !tell.layout().tools);
+tell.showTab("highlights");
+return out.join("\n");
