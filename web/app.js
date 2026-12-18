@@ -16,7 +16,8 @@ import { numbered, unnumbered, looksNumbered, titleOf, setScenes, unignore, newI
 import { showDialog, popMenu, showAbout } from "./dialog.js";
 import { key, modKey, isMac, TRASH } from "./platform.js";
 import { format } from "./format.js";
-import { syncHeadings, sameApartFromHeading, templateText, initSheet, ensureSheet, showSheet, saveSheets, watchSheets, unsavedSheets, renamed as sheetsRenamed, editTemplate, closeTemplate, editingTemplate, sheetView, questionsView, newSheetText } from "./sheet.js";
+import { initDefects, setDefectsOpen, refreshDefects, refreshDefectsMark, resetDefects } from "./defectspanel.js";
+import { openDefects, syncHeadings, sameApartFromHeading, templateText, initSheet, ensureSheet, showSheet, saveSheets, watchSheets, unsavedSheets, renamed as sheetsRenamed, editTemplate, closeTemplate, editingTemplate, sheetView, questionsView, newSheetText } from "./sheet.js";
 
 const $ = id => document.getElementById(id);
 const POLL_MS = 1500;
@@ -150,7 +151,10 @@ async function start() {
   renderLists();
   initSheet({ chapterLabel: p => { const n = book.chapters.indexOf(p) + 1, name = nameOf(p).replace(/^\d+[\s_.-]+/, ""); return n ? `Chapter ${n}, ${name}` : name; },
     status: t => showStatus(t), changed: () => showStatus(""), saveAll: () => save(current),
-    editTemplate: kind => editTemplateOn(kind), afterTemplate: () => { if (current) showSheet(current); } });
+    editTemplate: kind => editTemplateOn(kind), afterTemplate: () => { if (current) showSheet(current); },
+    defectsChanged: () => { refreshDefects(); refreshMarks(); } });
+  initDefects({ view: () => view, current: () => current, store, changed: () => refreshMarks(),
+    label: p => { const n = book.chapters.indexOf(p) + 1, name = nameOf(p).replace(/^\d+[\s_.-]+/, ""); return n ? `Chapter ${n}, ${name}` : name; } });
   initPanel({ el: $("analysis"), view: () => view, store, addWord: w => addMyWord(w),
     otherLists: () => book.chapters.filter(p => p !== current && docs.get(p)).map(p => docs.get(p).stats.wordList) });
   panelsReady = true;
@@ -158,6 +162,7 @@ async function start() {
   const last = store.get("last:" + book.folder);
   await openChapter(book.chapters.includes(last) ? last : book.chapters[0]);
   await syncHeadings(book.chapters);
+  refreshMarks();
   setInterval(watch, POLL_MS);
 }
 
@@ -249,6 +254,7 @@ function renderChapterList() {
     total += words;
     return `<div class="ch${p === current ? " current" : ""}" data-i="${i}" data-open="${esc(p)}" tabindex="0" role="button" title="${esc(nameOf(p))}"${p === current ? ' aria-current="true"' : ""}>` +
       `<span class="num">${i + 1}</span><span class="name">${esc(titleOf(nameOf(p)))}</span><span class="mark"${m ? ` title="${m === "•" ? "Unsaved changes" : "Changed in another app"}"` : ""}>${m}</span>` +
+      `<span class="todo"></span>` +
       `<span class="n">${words.toLocaleString("en-US")}</span>` +
       `<button class="more" data-more="${i}" tabindex="-1" aria-label="Move, rename or remove this chapter" title="Move, rename or remove this chapter">⋯</button></div>`;
   }).join("");
@@ -266,6 +272,9 @@ function refreshMarks() {
   for (const r of $("chapter-list").querySelectorAll(".ch[data-open]")) {
     const m = mark(r.dataset.open), el = r.querySelector(".mark");
     if (el.textContent !== m) { el.textContent = m; el.title = m === "•" ? "Unsaved changes" : m ? "Changed in another app" : ""; }
+    // How many defects are still open in the chapter (the style sheet shows this only on the Defects tab).
+    const n = openDefects(r.dataset.open), todo = r.querySelector(".todo"), t = n ? String(n) : "";
+    if (todo.textContent !== t) { todo.textContent = t; todo.title = n ? `${n} open defect${n === 1 ? "" : "s"}` : ""; }
   }
 }
 
@@ -401,6 +410,7 @@ function scheduleStats() {
     renderTable();
     showStatus();
     runAnalysis();
+    refreshDefects();
   }, 350);
 }
 
@@ -417,6 +427,7 @@ function showStatus(extra) {
   st.textContent = `${d.stats.words.toLocaleString("en-US")} words · ` +
     (d.conflict ? "Changed in another app, see the top of the page" : dirty ? "Unsaved changes" : statusExtra || "Saved");
   refreshMarks();
+  refreshDefectsMark();
 }
 
 // ---------- opening a chapter ----------
@@ -446,6 +457,9 @@ async function openChapter(path) {
   if (here) here.scrollIntoView({ block: "nearest" });
   // Every chapter has a breakdown sheet: made from the template if it's missing.
   if (sheetOpen() || questionsOpen()) await showSheet(path); else await ensureSheet(path);
+  resetDefects();
+  refreshDefects();
+  refreshMarks();
 }
 
 // ---------- saving ----------
@@ -912,7 +926,7 @@ function tableEvents() {
 }
 
 // ---------- the Workbench: which columns show, which tab, and the two big panels ----------
-const TABS = ["highlights", "analysis", "breakdown", "design"];
+const TABS = ["highlights", "analysis", "breakdown", "design", "defects"];
 const pageEl = document.querySelector("main");
 const ui = { tab: "highlights", back: "highlights", backHidden: false, hideList: false, hideTools: false };
 let over = null;        // the big panel open over the work area: "table", "lists" or none
@@ -938,6 +952,7 @@ function layoutClasses() {
   b.classList.toggle("show-sheet", tab === "breakdown" || tab === "design");
   b.classList.toggle("show-questions", tab === "design");
   $("highlights").hidden = tab !== "highlights";
+  $("defects").hidden = tab !== "defects";
 }
 layoutClasses();
 const sheetOpen = () => document.body.classList.contains("show-sheet");
@@ -988,6 +1003,7 @@ function applyLayout() {
   if (tab === "design" && !wasDesign) { pagePlace = pageEl.scrollTop; designPlace = place; }
   layoutClasses();
   setPanelOpen(tab === "analysis");
+  setDefectsOpen(tab === "defects");
   if (wasDesign && tab !== "design") pageEl.scrollTop = pagePlace;
   if (tab !== "design") putPlace(place);
   for (const t of document.querySelectorAll(".tabs [data-tab]")) {
@@ -1042,7 +1058,7 @@ const toggleOver = which => setOver(over === which ? null : which);
 
 tableEvents();
 listEvents();
-// Each tab's tip names its key (the app's View menu has the same four, in the same order).
+// Each tab's tip names its key (the app's View menu has the same five, in the same order).
 document.querySelectorAll(".tabs [data-tab]").forEach((t, i) => { t.dataset.label = t.textContent; t.title = `${t.textContent} (${key("mod+alt+" + (i + 1))})`; });
 document.querySelector(".tabs").addEventListener("click", e => { const t = e.target.closest("[data-tab]"); if (t) showTab(t.dataset.tab); });
 document.querySelector(".tabs").addEventListener("keydown", e => {
@@ -1177,6 +1193,7 @@ window.tell = { about: (version, zoom) => showAbout({ name: "Do Tell", version, 
   toggleSheet: () => toggleTab("breakdown"), sheetView,
   editTemplate: () => editTemplateOn("sheet"),
   toggleQuestions: () => toggleTab("design"), questionsView,
+  toggleDefects: () => toggleTab("defects"),
   editQuestionsTemplate: () => editTemplateOn("questions"),
   undoChapter, chapterCommand, moveChapter, newChapter, addToBook, removeFromBook, trashChapter, renameChapter, setNumbering, isNumbered,
   view: () => view, ready: () => !!(view && current),

@@ -52,6 +52,7 @@
     <button role="tab" id="tab-analysis" data-tab="analysis" aria-controls="analysis">Analysis</button>
     <button role="tab" id="tab-breakdown" data-tab="breakdown" aria-controls="sheet">Breakdown</button>
     <button role="tab" id="tab-design" data-tab="design" aria-controls="questions">Design</button>
+    <button role="tab" id="tab-defects" data-tab="defects" aria-controls="defects">Defects</button>
   </div>
   <section id="highlights" class="pane scroll" role="tabpanel" aria-labelledby="tab-highlights">
     <div id="toggles"></div>
@@ -64,6 +65,24 @@
     <p id="sheet-sub" class="sub"></p>
     <button id="sheet-template" class="link">Edit the sheet template…</button></header>
     <div id="sheet-editor" class="side-editor"></div>
+  </section>
+  <section id="defects" class="pane scroll defects" role="tabpanel" aria-labelledby="tab-defects" hidden>
+    <h3 id="defects-name">Defects</h3>
+    <p id="defects-count" class="count"></p>
+    <div id="defects-list"></div>
+    <label id="defects-handled-row" class="row switch" hidden><span class="name">Show the ones already handled</span><input id="defects-show-handled" type="checkbox" checked><i></i></label>
+    <div id="defects-paste" hidden>
+      <textarea id="defects-text" rows="7" spellcheck="false" aria-label="A list of defects to add" placeholder="Paste a list here, or type one."></textarea>
+      <p class="hint">Each bullet, or each line, becomes one defect. Put the passage in "quotes" and Do Tell can take you to it in the chapter.</p>
+      <div class="btns"><button id="defects-add" class="btn">Add to the List</button><button id="defects-cancel" class="btn">Cancel</button></div>
+    </div>
+    <p id="defects-said" class="hint said" hidden></p>
+    <div class="btns"><button id="defects-open-paste" class="btn">Add Defects…</button></div>
+    <button id="defects-clear" class="link" hidden></button>
+    <p class="hint">Tick a defect when you've fixed it. Choose “Keep as is” when you disagree and are leaving the passage alone. The chapter is done when none are open.</p>
+    <p class="hint">Underlined wording is in the chapter: click it to go there. Grey wording isn't in the chapter now, perhaps because you've already changed it.</p>
+    <p class="hint">While this tab is open, each open defect's passage is underlined in the chapter, like <span class="key an-defect">this</span>, and the chapter list shows how many are open in each chapter.</p>
+    <p class="hint">The list is kept at the bottom of this chapter's breakdown sheet file, under “# Defects”, and is saved with the chapter.</p>
   </section>
 </aside>
 

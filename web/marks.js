@@ -1,10 +1,11 @@
 // Analysis marks in the text: same-length runs, close repeats, back-to-back
 // openings, and the word you picked in the analysis panel. They're drawn as
 // underlines and outlines, so they sit alongside the pattern colors.
+// The Defects tab marks its passages the same way (kind "defect").
 
 import { ViewPlugin, Decoration, StateEffect } from "./vendor/codemirror.js";
 
-export const setMarks = StateEffect.define();     // value: {kind: [{from, to}], ...}
+export const setMarks = StateEffect.define();     // value: {kind: [{from, to}], ...}; kinds not named keep their marks
 export const marksChanged = StateEffect.define(); // which kinds are shown changed
 const shown = new Set();
 export function showMark(kind, on) { on ? shown.add(kind) : shown.delete(kind); }
@@ -25,7 +26,7 @@ export const analysisMarks = ViewPlugin.fromClass(class {
       dirty = true;
     }
     for (const t of u.transactions) for (const e of t.effects) {
-      if (e.is(setMarks)) { this.marks = e.value; dirty = true; }
+      if (e.is(setMarks)) { this.marks = { ...this.marks, ...e.value }; dirty = true; }
       if (e.is(marksChanged)) dirty = true;
     }
     if (dirty) this.build(u.state.doc.length);

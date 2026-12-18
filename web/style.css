@@ -2,15 +2,15 @@
    The page itself keeps Pattern Review's look: Georgia, warm paper, one centered column.
    Fonts are named with fallbacks so the same page reads right on a Mac, on Windows and on Linux. */
 :root{--bg:#fbfaf7;--fg:#1d1d1f;--mut:#6b6b70;--line:#d9d6cf;--link:#0b57d0;--warn:#fff3cd;--warn-line:#e0c36a;
-  --sel:#e9e6df;--btn:#fff;--btn-line:#c9c6bf;--accent:#0a63d9;--sw-off:#8e8a82;--page:#fff;--ink:#000;
+  --sel:#e9e6df;--btn:#fff;--btn-line:#c9c6bf;--accent:#0a63d9;--sw-off:#8e8a82;--page:#fff;--ink:#000;--defect:#c2185b;--ok:#2e7d32;
   --ui:-apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,Roboto,"Helvetica Neue","Noto Sans","Liberation Sans",Arial,sans-serif;
   --serif:Georgia,"Times New Roman","Liberation Serif","DejaVu Serif",serif;
   --times:"Times New Roman",Times,"Liberation Serif","Nimbus Roman",serif;
   --courier:"Courier New",Courier,"Liberation Mono","Nimbus Mono PS",monospace;
   --mono:Menlo,Consolas,"Liberation Mono","DejaVu Sans Mono",monospace;
-  --top-h:48px;--status-h:28px;--tabs-h:42px;--list-w:232px;--tools-w:336px}
+  --top-h:48px;--status-h:28px;--tabs-h:42px;--list-w:232px;--tools-w:392px}
 @media (prefers-color-scheme:dark){:root{--bg:#1c1c1e;--fg:#e8e6e1;--mut:#9a9aa0;--line:#3a3a3e;--link:#8ab4f8;--warn:#3b3420;--warn-line:#7a6a30;
-  --sel:#323236;--btn:#2c2c2e;--btn-line:#48484a;--sw-off:#636366;--page:#232325;--ink:var(--fg)}}
+  --sel:#323236;--btn:#2c2c2e;--btn-line:#48484a;--sw-off:#636366;--page:#232325;--ink:var(--fg);--defect:#f06292;--ok:#66bb6a}}
 
 /* ---------- the frame ---------- */
 html,body{height:100%;margin:0;overflow:hidden}
@@ -19,7 +19,7 @@ body{background:var(--bg);color:var(--fg);font:18px/1.7 var(--serif)}
 [hidden]{display:none !important}
 a{color:var(--link)}
 /* The Breakdown tab needs room to write in, so the tools column widens; Design shares the work area in halves. */
-body.tab-breakdown{--tools-w:clamp(336px,38vw,480px)}
+body.tab-breakdown{--tools-w:clamp(392px,38vw,480px)}
 body.tab-design{--tools-w:calc((100vw - var(--list-w)) / 2)}
 body.hide-list{--list-w:0px}
 body.hide-tools{--tools-w:0px}
@@ -71,6 +71,8 @@ button:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--accent);ou
 .ch .name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ch .mark{flex:none;color:var(--mut);font-weight:400}
 .ch .mark:empty{display:none}
+.ch .todo{display:none}
+body.tab-defects .ch .todo:not(:empty){display:inline-block;flex:none;min-width:8px;padding:0 5px;border-radius:9px;background:var(--defect);color:#fff;font:600 11px/17px var(--ui);text-align:center;font-variant-numeric:tabular-nums}
 .ch .n{flex:none;color:var(--mut);font-weight:400;font-variant-numeric:tabular-nums}
 .ch .more{flex:none;width:20px;height:24px;padding:0;border:0;border-radius:4px;background:none;color:var(--mut);font:16px/1 var(--ui);cursor:pointer;visibility:hidden}
 .ch:hover .more,.ch:focus-within .more,.ch.current .more{visibility:visible}
@@ -85,8 +87,8 @@ button:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--accent);ou
 .out span{flex:1;min-width:0;overflow-wrap:anywhere}
 #chapters>footer{flex:none;border-top:1px solid var(--line);padding:10px 16px 12px;display:flex;flex-direction:column;align-items:flex-start;gap:8px;color:var(--mut);font-size:13px}
 
-/* ---------- the tools column (right): four tabs ---------- */
-.tabs{flex:none;display:flex;justify-content:flex-end;gap:14px;height:var(--tabs-h);box-sizing:border-box;padding:0 16px;border-bottom:1px solid var(--line)}
+/* ---------- the tools column (right): five tabs ---------- */
+.tabs{flex:none;display:flex;justify-content:flex-end;gap:12px;height:var(--tabs-h);box-sizing:border-box;padding:0 14px;border-bottom:1px solid var(--line)}
 .tabs button{display:inline-flex;flex-direction:column;justify-content:center;font:14px/1.2 var(--ui);background:none;border:0;border-bottom:2px solid transparent;border-top:2px solid transparent;color:var(--mut);padding:0 2px;margin-bottom:-1px;cursor:pointer}
 .tabs button:hover{color:var(--fg)}
 .tabs button[aria-selected="true"]{color:var(--fg);font-weight:600;border-bottom-color:var(--fg)}
@@ -124,6 +126,36 @@ button:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--accent);ou
 .chip-btn .plus{margin-left:.35rem;padding:0 .3rem;border-radius:999px;border:1px solid var(--line);color:var(--mut)}
 .chip-btn .plus:hover{color:var(--fg);border-color:var(--fg)}
 .key{padding:0 .2em;white-space:nowrap}
+/* Defects tab */
+.defects .count{font:600 15px/1.4 var(--ui);margin:2px 0 8px}
+.defects .count.done{color:var(--ok)}
+.defect{display:flex;align-items:flex-start;gap:8px;padding:7px 0;border-top:1px solid var(--line)}
+.defect:last-child{border-bottom:1px solid var(--line)}
+.defect .box{flex:none;width:18px;height:18px;margin-top:1px;padding:0;border:1.5px solid var(--mut);border-radius:4px;background:var(--btn);color:#fff;font:700 13px/15px var(--ui);cursor:pointer}
+.defect .box:hover{border-color:var(--fg)}
+.defect.fixed .box{background:var(--ok);border-color:var(--ok)}
+.defect.fixed .box::before{content:"✓"}
+.defect.kept .box{background:var(--mut);border-color:var(--mut)}
+.defect.kept .box::before{content:"–"}
+.defect .what{flex:1;min-width:0;cursor:default}
+.defect .what p{font:13.5px/1.45 var(--ui);margin:0;overflow-wrap:anywhere}
+.defect.fixed .what p,.defect.kept .what p{color:var(--mut)}
+.defect .q{text-decoration:underline;text-decoration-color:var(--defect);text-decoration-thickness:2px;text-underline-offset:3px;cursor:pointer;border-radius:2px}
+.defect .q:hover{background:var(--sel)}
+.defect .gone{color:var(--mut)}
+.defect.fixed .q,.defect.kept .q{text-decoration-color:var(--line)}
+.defect .link,.defect .tag{display:inline-block;font:12.5px/1.4 var(--ui);margin-top:3px}
+.defect .tag{color:var(--mut);font-style:italic}
+.defect .more{flex:none;width:20px;height:22px;padding:0;border:0;border-radius:4px;background:none;color:var(--mut);font:16px/1 var(--ui);cursor:pointer;visibility:hidden}
+.defect:hover .more,.defect:focus-within .more{visibility:visible}
+.defect .more:hover{background:rgba(127,127,127,.2);color:var(--fg)}
+.defects textarea{display:block;width:100%;box-sizing:border-box;margin-top:12px;padding:8px;border:1px solid var(--btn-line);border-radius:6px;background:var(--page);color:var(--fg);font:13px/1.45 var(--ui);resize:vertical}
+.defects .btns{display:flex;gap:8px;margin:10px 0 4px}
+.defects .btns:has(> [hidden]:only-child){display:none}
+.defects .said{color:var(--fg)}
+.defects #defects-clear{display:block;font:12.5px/1.5 var(--ui);margin:8px 0}
+.defects #defects-clear[hidden],.defects .row[hidden]{display:none !important}
+.an-defect{text-decoration:underline;text-decoration-color:var(--defect);text-decoration-thickness:2px;text-underline-offset:4px;text-decoration-skip-ink:none}
 /* analysis marks in the text */
 .an-flat{box-shadow:inset 0 -3px 0 #9fb4d3}
 .an-echo{border-bottom:2px solid #e8833a}
@@ -156,6 +188,13 @@ body.show-questions main{display:none}
 .side.editing-template{box-shadow:inset 4px 0 0 #e0a000}
 .side-editor .md-mark{color:var(--mut);opacity:.5}
 .side-editor .plain-h{font-weight:bold;font-size:1.15em}
+/* Lists and indenting: a list item sits one stop in; blank space at the start of a line moves it in a stop at a time.
+   Lines that wrap line up under their own text. Only how it's drawn; the file keeps what was typed. */
+.side-editor{--stop:1.7em;--mk:1.5em}
+.side-editor .cm-line.li{padding-left:calc((var(--d) + 1) * var(--stop) + var(--mk));text-indent:calc(-1 * (var(--d) * var(--stop) + var(--mk)))}
+.side-editor .cm-line.ind{padding-left:calc(var(--d) * var(--stop));text-indent:calc(-1 * var(--d) * var(--stop))}
+.side-editor .lead{display:inline-block;width:calc(var(--d) * var(--stop));white-space:pre;text-indent:0}
+.side-editor .li-mark{display:inline-block;min-width:var(--mk);white-space:pre;text-indent:0}
 
 /* ---------- the page (middle) ---------- */
 /* banner for files changed in another app: stays at the top of the page column until you choose */

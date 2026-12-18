@@ -7,11 +7,15 @@
 // the bottom of the same sheet file, under "# Scene Design", below some blank space, and
 // show on the Design tab, beside the sheet. The sheet shows only what's above that heading.
 // The file is always saved as exactly: sheet part + the blank space and heading + the answers.
+//
+// Defects: the chapter's list of things to fix (the Defects tab, defectspanel.js) is kept in the same
+// file too, under "# Defects" at the very bottom. This file only carries that text and saves it.
 
 import { api } from "./api.js";
 import { makePlainState, makeView } from "./editor.js";
 import { sheetOf } from "./chapters.js";
-import { DEFAULT_QUESTIONS, splitSheet, questionsBlock, joinSheet } from "./sheetparts.js";
+import { DEFAULT_QUESTIONS, splitSheet, questionsBlock, defectsBlock, joinSheet } from "./sheetparts.js";
+import { countOpen } from "./defects.js";
 import { key } from "./platform.js";
 
 const TEMPLATE = Symbol("template");
@@ -27,8 +31,9 @@ const TEMPLATES = {
   questions: { pref: "questions-template", def: DEFAULT_QUESTIONS, name: "Scene Design template", saved: "Scene Design template saved" },
 };
 
-let ctx = null;        // { status(text), changed(), editTemplate(kind), afterTemplate(kind), chapterLabel(path), saveAll() } from app.js
-const sheets = new Map();  // sheet file path -> { path, hash, saved, state, block, qstate, conflict }
+let ctx = null;        // { status(text), changed(), editTemplate(kind), afterTemplate(kind), chapterLabel(path), saveAll(), defectsChanged() } from app.js
+const sheets = new Map();  // sheet file path -> { path, hash, saved, state, block, qstate, dblock, dtail, dfirst, conflict }
+const openCounts = new Map();  // sheet file path -> open defects, for sheets that aren't loaded
 // The two panels. Each shows one sheet's part (path in .shown), or TEMPLATE while editing its template.
 const P = {
   sheet: { el: "sheet", key: "state", view: null, shown: null, template: null },
@@ -41,7 +46,8 @@ const eolOf = t => (t.includes("\r\n") ? "\r\n" : "\n");
 const isOpen = kind => document.body.classList.contains(kind === "sheet" ? "show-sheet" : "show-questions");
 export const sheetPath = chapterPath => sheetOf(chapterPath) + ".md";
 
-const textOf = s => joinSheet(s.state.doc.toString(), s.block, s.qstate ? s.qstate.doc.toString() : null);
+const textWith = (s, head) => joinSheet(head, s.block, s.qstate ? s.qstate.doc.toString() : null, s.dblock, s.dtail, s.dfirst);
+const textOf = s => textWith(s, s.state.doc.toString());
 export const isDirtySheet = s => !!s.state && textOf(s) !== s.saved;
 export const unsavedSheets = () => { remember(); return [...sheets.values()].filter(isDirtySheet); };
 
@@ -60,9 +66,10 @@ function stateFor(text, eol) {
 }
 // Loads a sheet's text into its two parts.
 function load(s, text) {
-  const { head, block, tail } = splitSheet(text), eol = eolOf(text);
+  const { head, block, tail, dblock, dtail, dfirst } = splitSheet(text), eol = eolOf(text);
   s.eol = eol;
   s.block = block;
+  Object.assign(s, { dblock, dtail, dfirst });
   s.state = stateFor(head, eol);
   s.qstate = tail === null ? null : stateFor(tail, eol);
 }
@@ -106,7 +113,7 @@ export async function syncHeadings(chapterPaths) {
       if (!m || m[0] === want) continue;
       const tr = s.state.update({ changes: { from: m.index, to: m.index + m[0].length, insert: want } });
       if (!isDirtySheet(s) && !s.conflict) {
-        const text = joinSheet(tr.state.doc.toString(), s.block, s.qstate ? s.qstate.doc.toString() : null);
+        const text = textWith(s, tr.state.doc.toString());
         const w = await api.write(path, text, s.hash);
         if (w.status !== 200) continue;
         Object.assign(s, { hash: w.hash, saved: text });
@@ -117,7 +124,8 @@ export async function syncHeadings(chapterPaths) {
       continue;
     }
     const r = await api.read(path);
-    if (!r.exists) continue;
+    if (!r.exists) { openCounts.delete(path); continue; }
+    openCounts.set(path, countOpen(splitSheet(r.text).dtail));   // for the chapter list, while this sheet isn't open
     const m = r.text.match(HEADING);
     if (!m || m[0] === want) continue;
     const w = await api.write(path, withHeading(r.text, ctx.chapterLabel(cp)), r.hash);
@@ -237,7 +245,33 @@ export async function watchSheets() {
       shownHere = true;
     }
     if (shownHere) { refreshHeaders(); ctx.status("Sheet reloaded, changed in another app"); }
+    ctx.defectsChanged();
   }
+}
+
+// ---------- the defects list, kept at the bottom of the sheet's file ----------
+const loaded = chapterPath => { const s = sheets.get(sheetPath(chapterPath)); return s && !s.gone && s.state ? s : null; };
+// The list's text for a chapter ("" if it has none), or null while the chapter's sheet isn't loaded.
+export function defectsText(chapterPath) { const s = loaded(chapterPath); return s ? s.dtail || "" : null; }
+// Replaces a chapter's list (an unsaved edit, saved with the chapter). An empty list takes its heading away too.
+export function setDefectsText(chapterPath, text) {
+  const s = loaded(chapterPath);
+  if (!s) return false;
+  remember();
+  if (!text.trim()) { s.dblock = null; s.dtail = null; if (!s.qstate) s.dfirst = false; }
+  else {
+    if (s.dblock === null) s.dblock = defectsBlock(s.dfirst ? s.state.doc.toString() : textWith({ ...s, dblock: null, dtail: null }, s.state.doc.toString()), s.eol);
+    s.dtail = text;
+  }
+  refreshHeaders();
+  ctx.changed();
+  return true;
+}
+export const sheetUnsaved = chapterPath => { const s = loaded(chapterPath); return !!s && isDirtySheet(s); };
+// How many of a chapter's defects are still open.
+export function openDefects(chapterPath) {
+  const s = loaded(chapterPath);
+  return s ? countOpen(s.dtail) : openCounts.get(sheetPath(chapterPath)) || 0;
 }
 
 // After chapters are renamed: sheets are renamed with them, so forget old paths (unsaved edits are kept).

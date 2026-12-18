@@ -232,6 +232,86 @@ export function makeState(text, { eol = "\n", onSave, onChange }) {
 const PLAIN_MARKS = /^#{1,6}\s|\*\*|&nbsp;/g;
 const faintMark = Decoration.mark({ class: "md-mark" });
 const headingLine = Decoration.line({ class: "plain-h" });
+
+// Lists and indenting in plain notes. A line that starts with a number, a letter or a bullet ("1.", "a.", "ii)",
+// "-", "•") is a list item and is shown one stop in. Blank space at the start of any line moves it in further:
+// one stop for each tab, or for each three spaces (two or four count as one). Lines that wrap line up under
+// their own text. This is only how the sheet is drawn: the file holds exactly what was typed.
+const ROMAN = ["i", "ii", "iii", "iv", "v", "vi", "vii", "viii", "ix", "x", "xi", "xii", "xiii", "xiv", "xv", "xvi", "xvii", "xviii", "xix", "xx", "xxi"];
+const LIST = /^([ \t]*)((?:\d{1,3}|[A-Za-z]|[ivx]{1,5}|[IVX]{1,5})[.)]|[-*+•◦▪])([ \t]+|$)/;
+const STOP = "   ";   // what Tab adds: three spaces, which is also what nests a numbered item in Typora
+export function stopsOf(lead) {
+  let tabs = 0, spaces = 0;
+  for (const c of lead) c === "\t" ? tabs++ : spaces++;
+  return tabs + (spaces < 2 ? 0 : Math.max(1, Math.round(spaces / 3)));
+}
+const leadMark = Decoration.mark({ class: "lead" }), listMark = Decoration.mark({ class: "li-mark" });
+const lineDeco = {};
+const indentLine = (list, d) => (lineDeco[list + d] ||= Decoration.line({ class: list ? "li" : "ind", attributes: { style: "--d:" + d } }));
+
+// Tab moves the line (or every line selected) one stop in; Shift-Tab moves it one stop back out.
+function indentLines(view, dir) {
+  const { state } = view, changes = [], seen = new Set();
+  for (const r of state.selection.ranges) {
+    for (let pos = r.from; ;) {
+      const line = state.doc.lineAt(pos);
+      if (!seen.has(line.number)) {
+        seen.add(line.number);
+        if (dir > 0) { if (line.text.trim() || r.empty) changes.push({ from: line.from, insert: STOP }); }
+        else { const m = /^(?:\t| {1,3})/.exec(line.text); if (m) changes.push({ from: line.from, to: line.from + m[0].length }); }
+      }
+      if (line.to >= r.to) break;
+      pos = line.to + 1;
+    }
+  }
+  // One numbered item on its own takes the number that fits where it lands: the next one after the item above
+  // it at its new level, or the first ("1.", "a.", "i.") if it starts a new list there.
+  if (changes.length === 1 && seen.size === 1) {
+    const line = state.doc.lineAt(changes[0].from), m = LIST.exec(line.text);
+    const lead = m && (dir > 0 ? STOP + m[1] : m[1].slice(changes[0].to - changes[0].from));
+    const mk = m && /[.)]$/.test(m[2]) ? markerAt(state.doc, line.number, stopsOf(lead), m[2]) : null;
+    if (mk && mk !== m[2]) changes.push({ from: line.from + m[1].length, to: line.from + m[1].length + m[2].length, insert: mk });
+  }
+  if (changes.length) view.dispatch(state.update({ changes, userEvent: dir > 0 ? "input.indent" : "delete.dedent", scrollIntoView: true }));
+  return true;
+}
+// The marker for a numbered item at line n once it sits depth stops in.
+function markerAt(doc, n, depth, mk) {
+  for (let i = n - 1; i >= 1; i--) {
+    const t = doc.line(i).text, m = LIST.exec(t);
+    if (!t.trim()) break;
+    const d = stopsOf(m ? m[1] : /^[ \t]*/.exec(t)[0]);
+    if (d < depth) break;
+    if (d === depth && m) return /[.)]$/.test(m[2]) ? nextMarker(m[2]) : mk;
+  }
+  const [, w, end] = /^(.*?)([.)])$/.exec(mk), low = w.toLowerCase();
+  const first = /^\d+$/.test(w) ? "1" : ROMAN.includes(low) ? "i" : "a";
+  return (w === low ? first : first.toUpperCase()) + end;
+}
+// The next marker in a list: 1. then 2., a. then b., ii. then iii.; a bullet stays a bullet.
+export function nextMarker(mk) {
+  const m = /^(.*?)([.)])$/.exec(mk);
+  if (!m) return mk;
+  const [, w, end] = m, low = w.toLowerCase(), r = ROMAN.indexOf(low);
+  if (/^\d+$/.test(w)) return (+w + 1) + end;
+  if (r >= 0 && r + 1 < ROMAN.length) { const n = ROMAN[r + 1]; return (w === low ? n : n.toUpperCase()) + end; }
+  if (/^[A-Ya-y]$/.test(w)) return String.fromCharCode(w.charCodeAt(0) + 1) + end;
+  return mk;
+}
+// Enter at the end of a list item starts the next one, with its number. Enter on an item with nothing in it ends the list.
+function listEnter(view) {
+  const { state } = view, sel = state.selection.main;
+  if (state.selection.ranges.length > 1 || !sel.empty) return false;
+  const line = state.doc.lineAt(sel.head), m = LIST.exec(line.text);
+  if (!m || sel.head < line.from + m[0].length) return false;
+  if (!line.text.slice(m[0].length).trim()) {
+    view.dispatch(state.update({ changes: { from: line.from, to: line.to }, selection: { anchor: line.from }, userEvent: "delete", scrollIntoView: true }));
+    return true;
+  }
+  const insert = state.lineBreak + m[1] + nextMarker(m[2]) + (m[3] || " ");
+  view.dispatch(state.update({ changes: { from: sel.head, insert }, selection: { anchor: sel.head + insert.length }, userEvent: "input", scrollIntoView: true }));
+  return true;
+}
 const plainMarks = ViewPlugin.fromClass(class {
   constructor(view) { this.decorations = this.build(view); }
   update(u) { if (u.docChanged || u.viewportChanged) this.decorations = this.build(u.view); }
@@ -241,6 +321,12 @@ const plainMarks = ViewPlugin.fromClass(class {
       for (let pos = from; pos <= to;) {
         const line = view.state.doc.lineAt(pos);
         if (/^#{1,6}\s/.test(line.text)) b.add(line.from, line.from, headingLine);
+        const li = LIST.exec(line.text), lead = li ? li[1] : /^[ \t]*/.exec(line.text)[0];
+        if (line.text.trim() && (li || stopsOf(lead))) {
+          b.add(line.from, line.from, indentLine(li ? 1 : 0, stopsOf(lead)));
+          if (lead) b.add(line.from, line.from + lead.length, leadMark);
+          if (li) b.add(line.from + lead.length, line.from + li[0].length, listMark);
+        }
         for (const m of line.text.matchAll(PLAIN_MARKS)) b.add(line.from + m.index, line.from + m.index + m[0].length, faintMark);
         pos = line.to + 1;
       }
@@ -261,6 +347,9 @@ export function makePlainState(text, { eol = "\n", onSave, onChange }) {
       keymap.of([
         { key: "Mod-s", preventDefault: true, run: () => { onSave(); return true; } },
         ...KEYS.map(k => ({ key: k.key, preventDefault: true, run: v => format(v, k.run) })),
+        { key: "Tab", preventDefault: true, run: v => indentLines(v, 1) },
+        { key: "Shift-Tab", preventDefault: true, run: v => indentLines(v, -1) },
+        { key: "Enter", run: listEnter },
         ...searchKeymap, ...historyKeymap, ...defaultKeymap,
       ]),
       EditorView.lineWrapping,

@@ -20,7 +20,7 @@ The first time it opens, it asks for a book folder, and after that it reopens th
 - ⌥⌘[ and ⌥⌘] move to the previous and next chapter. ⌥⌘D switches the dialog color, ⇧⌥⌘D fades the narration, and ⌥⌘T shows the chapter table.
 - Misspelled words get a red dotted underline from the Mac spell checker. Tell draws the underline itself, so it shows as soon as a chapter opens. Right-click an underlined word for suggestions, to add it to the spelling dictionary, or to ignore it for this session (until you quit). The same menu can flag it as a word to avoid, under its own Style heading. Turn it off under Edit ▸ Spelling.
 
-To check the app on a copy of a book (never on the real one), run it with one of the test scripts in `tools/` (`app-selftest.js` for saving, `app-chaptertest.js` for chapter changes, `app-liststest.js` for the word lists, `app-menutest.js`, `app-workbenchtest.js` for the layout). Test runs keep their settings in a scratch folder, apart from yours:
+To check the app on a copy of a book (never on the real one), run it with one of the test scripts in `tools/` (`app-selftest.js` for saving, `app-chaptertest.js` for chapter changes, `app-liststest.js` for the word lists, `app-menutest.js`, `app-workbenchtest.js` for the layout, `app-defectstest.js` for the Defects tab and sheet indenting). Test runs keep their settings in a scratch folder, apart from yours:
 `"build/Do Tell.app/Contents/MacOS/Tell" "<copy of book folder>" --test-script tools/app-selftest.js`
 
 ## The window: the Workbench
@@ -29,7 +29,7 @@ Three columns under a slim top bar. Everything in it is drawn by the page itself
 
 - **Chapters, on the left.** One row per chapter: its number, name and word count. Click a row to open it. A • marks unsaved changes and ⚠ a clash with another app. Drag a row to move the chapter. Right-click a row, or click its ⋯, to move, rename or remove it. The + at the top adds a chapter. "Not in the book" lists files the book doesn't use yet, each with an Add button. At the bottom are the whole book's word count and the **Chapter table** button.
 - **The page, in the middle.** It scrolls on its own, and keeps your place when a side column opens, closes or changes width.
-- **The tools, on the right**, as four tabs: **Highlights**, **Analysis**, **Breakdown** and **Design** (View menu, ⌥⌘1 to ⌥⌘4; the same key again puts the tools away). The older keys ⌥⌘A, ⌥⌘B and ⌥⌘K still work.
+- **The tools, on the right**, as five tabs: **Highlights**, **Analysis**, **Breakdown**, **Design** and **Defects** (View menu, ⌥⌘1 to ⌥⌘5; the same key again puts the tools away). The older keys ⌥⌘A, ⌥⌘B and ⌥⌘K still work.
 - The button at each end of the top bar hides or shows the column on its side (View ▸ Chapter List ⇧⌘L, View ▸ Tools ⌥⌘0), for when you just want the page.
 - The status bar at the bottom has the chapter's word count and whether it is saved. There is no Save button: ⌘S and the File menu save.
 
@@ -51,11 +51,23 @@ Each chapter has a breakdown sheet beside it, "<chapter> - cbs.md": your freefor
 
 A chapter without a sheet gets one when you open it (the status bar says so), and New Chapter makes one too. Sheets move and rename with their chapters, and each sheet's heading names its chapter, "# Chapter Breakdown Sheet - Chapter 11, Wake", kept up to date as chapters move. That heading is the only line Do Tell ever changes in a sheet. New sheets copy Do Tell's own template ("Edit the sheet template…" at the top of the tab, or Chapter ▸ Edit Breakdown Sheet Template…), which started as the vault's Chapter Breakdown Sheet Template without its top block.
 
+Lists in a sheet are shown indented. A line that starts with a number, a letter or a bullet ("1.", "a.", "ii.", "-") sits one stop in, and blank space at the start of any line moves it in further, one stop for each three spaces or each tab. Lines that wrap line up under their own text. **Tab** moves the line you're on (or every line you've selected) one stop in, by adding three spaces, and **Shift-Tab** moves it back out. A numbered item moved this way takes the number that fits where it lands. **Return** at the end of a list item starts the next one with its number; Return on an item with nothing in it ends the list. The indenting is only how the sheet is drawn: the file holds exactly what you typed.
+
 ### Scene Design (the Design tab: the questions before the sheet)
 
 The questions you answer before filling in a sheet ("For each scene: Who has the most to lose?…") live at the bottom of the same sheet file, under "# Scene Design", below some blank space so they stay out of the way in Typora. No extra file. Open the **Design** tab (View ▸ Design, ⌥⌘4) to see them. While they show, the chapter steps aside: the questions fill the left half of the work area and the sheet the right. Any other tab brings the chapter back, at the line you left. The sheet stops just above the questions, so nothing shows twice. ⌘S saves both into the one file, and the sheet part is kept exactly as it was.
 
 Every new sheet gets a fresh copy of the questions. An older sheet without them gets them when you open the Design tab for it, as an unsaved edit that ⌘S keeps. The questions come from Do Tell's own questions template ("Edit the Scene Design template…" at the top of the tab, or Chapter ▸ Edit Scene Design Template…).
+
+## Defects (a list of things to fix in a chapter)
+
+Open the **Defects** tab (View ▸ Defects, ⌥⌘5) to keep a list of things to fix in the open chapter, for example a proofreader's notes or the list an AI gave you. Click **Add Defects…**, paste the list, and click **Add to the List**. No special layout is needed: each bullet becomes one defect, and with no bullets each line does. Pasting the same list twice adds nothing new.
+
+- Tick a defect when you've fixed it. Click **Keep as is** when you disagree and are leaving the passage alone. The line at the top says how many are still open, "3 of 8 open", and "All 8 handled" when the chapter is done. The tick box opens a defect again. A defect's ⋯ (or a right-click) can also remove it, and "Remove the handled ones" clears out everything that's done.
+- Wording in "quotes" is looked up in the chapter. If it's there, it's underlined in the list: click it to go to it, selected and ready to type over. Wording that isn't in the chapter now is grey, which is usually a sign you've already changed it. The match forgives curly or straight quotes, capitals, spacing, italics marks and a quote cut short with "…", but it has to be whole words.
+- While the tab is open, the first quoted passage of each open defect is underlined in the chapter, and the chapter list shows how many defects are open in each chapter.
+
+The list is kept at the bottom of the chapter's breakdown sheet file, under "# Defects", as an ordinary checklist ("- [ ]" open, "- [x]" fixed, "- [x] (kept)" kept as is), so Typora and Obsidian show it with tick boxes too and a tick made there shows up in Do Tell. No extra file. ⌘S saves it with the chapter. The Breakdown and Design tabs never show it, and removing the last defect takes the heading away again.
 
 ## Zoom
 
@@ -137,4 +149,5 @@ MIT. See the `LICENSE` file. The editor library kept in `web/vendor/codemirror.j
 - `tools/parity.mjs`: checks that Tell's colors and counts match review.py exactly:
   `node tools/parity.mjs "test-book/The Falconer's Wife" "test-book/Review Patterns.md"`
 - `tools/review_reference.py`: an untouched copy of review.py, used only by that check.
+- `tools/defects-test.mjs`: checks for the Defects list rules, with made-up text (`node tools/defects-test.mjs`).
 - `tools/chapters-test.mjs` and `tools/lists-test.mjs`: checks for the Index.md editing, renaming and word lists rules (`node tools/chapters-test.mjs`). The lists check confirms that Tell's copy of the lists colors every chapter exactly as Review Patterns.md did.
