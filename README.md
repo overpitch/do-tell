@@ -1,8 +1,6 @@
 # Do Tell
 
-An editor for a novel's markdown chapters that colors writing patterns as you type.
-It does everything Pattern Review did, in a page you can also edit, and keeps its own word lists.
-Pattern Review.html, review.py, Review Patterns.md and "Keep Pattern Review Fresh.command" are no longer needed. Tell never deletes or changes them; remove them yourself whenever you like.
+An editor for a novel writer.
 
 ## The Mac app
 
