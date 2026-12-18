@@ -170,7 +170,7 @@ function setNote(list = { usedIndex: !!book.indexPath }, problems = []) {
 
 // ---------- the Highlights tab: one switch per kind of color ----------
 // The switches only turn CSS rules on and off, so flipping one is instant.
-const boxKey = b => (b.dataset.c === "only-dialog" || b.dataset.c === "on-dlg" ? b.dataset.c
+const boxKey = b => (b.dataset.c === "only-dialog" ? b.dataset.c
   : "on-" + groups[+b.dataset.c.slice(4)].name);   // remembered by name, so reordering the lists is harmless
 function setBox(b, on) {
   b.checked = on;
@@ -183,7 +183,6 @@ let soloBack = null;   // which lists were on before one was shown alone
 function buildToggles() {
   const t = $("toggles");
   let html = `<h3 class="sect">Dialog</h3>` +
-    `<label class="row switch"><span class="dot" style="background:var(--dlg)"></span><span class="name">Color dialog and inner monologue</span><input type="checkbox" data-c="on-dlg"><i></i></label>` +
     `<label class="row switch"><span class="name">Fade the narration</span><input type="checkbox" data-c="only-dialog"><i></i></label>` +
     `<p class="hint">Dialog is text in quotes, and inner monologue is text in italics. Fading the narration leaves only those easy to read.</p>` +
     `<h3 class="sect">Word lists<span class="links"><button class="link" data-all="1" title="Color every list">All</button><button class="link" data-all="0" title="Color none of the lists">None</button></span></h3>`;
@@ -197,7 +196,6 @@ function buildToggles() {
   });
   html += `<p class="hint">The numbers count this chapter. Click a list's name to show that list alone.</p>` +
     `<button class="btn" id="open-lists" title="Add, change or remove words and lists">Edit word lists…</button>`;
-  css += "body.on-dlg #editor .dlg{color:#1d1d1f}\n";
   $("group-colors").textContent = css;
   t.innerHTML = html;
   soloBack = null;
@@ -1169,7 +1167,7 @@ window.tell = { about: (version, zoom) => showAbout({ name: "Do Tell", version, 
   undo: () => view && undo(focusedView()), redo: () => view && redo(focusedView()),
   find: () => view && openSearchPanel(view),
   next: () => step(1), prev: () => step(-1),
-  toggleDialogOnly: () => toggleBox("only-dialog"), toggleDialog: () => toggleBox("on-dlg"),
+  toggleDialogOnly: () => toggleBox("only-dialog"),
   toggleTable: () => toggleOver("table"), toggleLists: () => toggleOver("lists"),
   toggleHighlights: () => toggleTab("highlights"), toggleAnalysis: () => toggleTab("analysis"),
   toggleChapterList: () => setList(ui.hideList), toggleTools: () => setTools(ui.hideTools),

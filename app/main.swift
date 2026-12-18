@@ -530,7 +530,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
     @objc func nextChapter(_ s: Any?) { js("tell.next()") }
     @objc func prevChapter(_ s: Any?) { js("tell.prev()") }
     @objc func toggleDialogOnly(_ s: Any?) { js("tell.toggleDialogOnly()") }
-    @objc func toggleDialog(_ s: Any?) { js("tell.toggleDialog()") }
     @objc func toggleTable(_ s: Any?) { js("tell.toggleTable()") }
     @objc func toggleAnalysis(_ s: Any?) { js("tell.toggleAnalysis()") }
     @objc func toggleLists(_ s: Any?) { js("tell.toggleLists()") }
@@ -775,7 +774,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
             hiddenKey("Analysis", #selector(toggleAnalysis(_:)), "a", [.command, .option]),
             hiddenKey("Breakdown", #selector(toggleSheet(_:)), "b", [.command, .option]),
             hiddenKey("Design", #selector(toggleQuestions(_:)), "k", [.command, .option]), sep(),
-            item("Color Dialog and Inner Monologue", #selector(toggleDialog(_:)), "d", [.command, .option], target: self),
             item("Fade the Narration", #selector(toggleDialogOnly(_:)), "d", [.command, .option, .shift], target: self), sep(),
             item("Chapter Table", #selector(toggleTable(_:)), "t", [.command, .option], target: self),
             item("Word Lists", #selector(toggleLists(_:)), "l", [.command, .option], target: self), sep(),

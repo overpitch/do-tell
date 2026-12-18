@@ -1,7 +1,7 @@
 /* Do Tell's Workbench: the chapter list on the left, the page in the middle, the tools on the right.
    The page itself keeps Pattern Review's look: Georgia, warm paper, one centered column.
    Fonts are named with fallbacks so the same page reads right on a Mac, on Windows and on Linux. */
-:root{--bg:#fbfaf7;--fg:#1d1d1f;--mut:#6b6b70;--line:#d9d6cf;--link:#0b57d0;--dlg:#cfe3ff;--warn:#fff3cd;--warn-line:#e0c36a;
+:root{--bg:#fbfaf7;--fg:#1d1d1f;--mut:#6b6b70;--line:#d9d6cf;--link:#0b57d0;--warn:#fff3cd;--warn-line:#e0c36a;
   --sel:#e9e6df;--btn:#fff;--btn-line:#c9c6bf;--accent:#0a63d9;--sw-off:#8e8a82;--page:#fff;--ink:#000;
   --ui:-apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,Roboto,"Helvetica Neue","Noto Sans","Liberation Sans",Arial,sans-serif;
   --serif:Georgia,"Times New Roman","Liberation Serif","DejaVu Serif",serif;
@@ -178,7 +178,6 @@ body.show-questions main{display:none}
 #editor .cm-panels{background:var(--bg);color:var(--fg);border-color:var(--line);font:14px var(--ui)}
 #editor .cm-searchMatch{outline:1px solid #e0a000}
 #editor .cm-searchMatch-selected{background:#ffd76e66}
-body.on-dlg #editor .dlg{background:var(--dlg)}
 body.only-dialog #editor .nar{opacity:.13}
 /* Format menu styles: underline, strike, code, math, comments */
 #editor .fmt-u{text-decoration:underline}
