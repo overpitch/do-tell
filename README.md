@@ -79,6 +79,15 @@ Right-click an underlined name or term, such as "optio", and choose **Add “opt
 
 The list is kept in "Book Dictionary.md" in the book's folder, one word per line. Do Tell makes the file the first time you add a word, and saves each word straight away. If another app changes the file, the list reloads.
 
+## Grammar (a blue wavy underline)
+
+Do Tell marks likely grammar mistakes in the chapter, such as "it's" for "its", "could of" and "taller then". Spelling is a red dotted line, grammar a blue wavy one. Rest the pointer on a mark to see what's wrong, or right-click it to change it, to choose **Ignore in This Sentence**, or to choose **Never Mark This Kind of Mistake**.
+
+- Edit ▸ Grammar ▸ **Check Grammar While Typing** turns it on or off. **Mark Ignored Grammar Again…** undoes every "ignore" and "never".
+- Names in the book's dictionary count as words it knows.
+- It looks for mistakes, not style: spelling, spacing, long sentences and swearing are left alone. It doesn't catch everything, and dialog that breaks the rules on purpose may be marked.
+- The checker is Harper, kept inside Do Tell. It works offline and sends nothing anywhere. What you've ignored is kept with Do Tell's own settings, not in the book's folder.
+
 ## Defects (a list of things to fix in a chapter)
 
 Open the **Defects** tab (View ▸ Defects, ⌥⌘6) to keep a list of things to fix in the open chapter, for example a proofreader's notes or the list an AI gave you. Click **Add Defects…**, paste the list, and click **Add to the List**. No special layout is needed: each bullet becomes one defect, and with no bullets each line does. Pasting the same list twice adds nothing new.
@@ -159,12 +168,14 @@ Point it at any folder of .md chapters.
 
 ## License
 
-MIT. See the `LICENSE` file. The editor library kept in `web/vendor/codemirror.js` is also MIT; its notices are in `web/vendor/codemirror-LICENSES.txt`.
+MIT. See the `LICENSE` file. The editor library kept in `web/vendor/codemirror.js` is also MIT; its notices are in `web/vendor/codemirror-LICENSES.txt`. The grammar checker in `web/vendor/harper/` is Harper, under the Apache License 2.0, which travels with it in that folder.
 
 ## Files
 
 - `web/`: the page itself. `analysis.js` holds the matching rules, copied from review.py. `book.js` handles chapter order and the frontmatter and NOTES split. `editor.js` does the coloring. `app.js` does saving, watching and the Workbench layout. `platform.js` holds the few words that differ between computers (⌘S or Ctrl+S, Trash or Recycle Bin), so the rest of the page has no Mac-only wording.
 - `web/vendor/codemirror.js`: the editor library, kept here so Tell works offline. `build-cm/` rebuilds it. `web/vendor/codemirror-LICENSES.txt` holds that library's own license notices, which have to travel with it.
+- `web/vendor/harper/`: Harper, the grammar checker, unmodified (about 20 MB). `grammar.js` draws the marks and the menu, `grammar-worker.js` runs Harper in the background, and `grammar-rules.js` says which of its rules are used.
+- `tools/grammar-test.mjs`: checks for the grammar rules, with made-up text (`node tools/grammar-test.mjs`). `tools/app-grammartest.js` checks the marks in the app.
 - `tell.py`: the small helper that reads and saves files for the browser version.
 - `tools/parity.mjs`: checks that Tell's colors and counts match review.py exactly:
   `node tools/parity.mjs "test-book/The Falconer's Wife" "test-book/Review Patterns.md"`

@@ -189,7 +189,7 @@ class Book:
         return 200, {}
 
 
-TYPES = {".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml"}
+TYPES = {".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml", ".wasm": "application/wasm"}
 
 
 def make_handler(book, port):
@@ -203,7 +203,7 @@ def make_handler(book, port):
             if isinstance(body, (dict, list)):
                 body = json.dumps(body).encode()
             self.send_response(code)
-            self.send_header("Content-Type", ctype + "; charset=utf-8")
+            self.send_header("Content-Type", ctype if ctype.endswith("wasm") else ctype + "; charset=utf-8")
             self.send_header("Cache-Control", "no-store")
             self.send_header("Content-Length", str(len(body)))
             self.end_headers()

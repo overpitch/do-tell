@@ -9,6 +9,7 @@ import {
 } from "./vendor/codemirror.js";
 import { analyzeParagraph, unwiki } from "./analysis.js";
 import { spelling, nativeSpelling } from "./spelling.js";
+import { grammar } from "./grammar.js";
 import { analysisMarks } from "./marks.js";
 import { KEYS, format, formatStyles } from "./format.js";
 export { undo, redo, openSearchPanel };
@@ -219,6 +220,7 @@ export function makeState(text, { eol = "\n", onSave, onChange }) {
       // In the Mac app Tell draws its own spelling underlines (spelling.js); in a browser, the browser does.
       EditorView.contentAttributes.of({ spellcheck: nativeSpelling ? "false" : "true", autocorrect: "off", autocapitalize: "sentences" }),
       spelling,
+      grammar,
       analysisMarks,
       EditorView.updateListener.of(u => { if (u.docChanged) onChange(u); }),
       highlighter,

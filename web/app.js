@@ -8,6 +8,7 @@ import { parsePatterns, chapterStats } from "./analysis.js";
 import { splitChapter, joinChapter, parseIndex, chapterList } from "./book.js";
 import { makeState, makeView, setGroups, setSmartQuotes, refresh, undo, redo, openSearchPanel } from "./editor.js";
 import { setSpelling, spellRefresh } from "./spelling.js";
+import { initGrammar, setGrammar, setGrammarWords, grammarRefresh, hiddenGrammar, restoreGrammar } from "./grammar.js";
 import { sentences, rhythm, wordList } from "./analytics.js";
 import { initPanel, runAnalysis, setPanelOpen, resetFocus } from "./panel.js";
 import { initLists, render as renderLists } from "./listspanel.js";
@@ -18,7 +19,7 @@ import { key, modKey, isMac, TRASH } from "./platform.js";
 import { format } from "./format.js";
 import { initDefects, setDefectsOpen, refreshDefects, refreshDefectsMark, resetDefects } from "./defectspanel.js";
 import { initTodo, setTodoOpen, refreshTodo, refreshTodoMark, openTodos, saveTodo, watchTodo, todoUnsaved, todoRenamed } from "./todopanel.js";
-import { initBookWords, addBookWord, readBookWords, saveBookWords, watchBookWords, baseOf, FILE as DICTIONARY } from "./bookwords.js";
+import { initBookWords, bookWords, addBookWord, readBookWords, saveBookWords, watchBookWords, baseOf, FILE as DICTIONARY } from "./bookwords.js";
 import { initPrep, savePrep, prepUnsaved, prepView } from "./prep.js";
 import { openDefects, syncHeadings, sameApartFromHeading, templateText, initSheet, ensureSheet, showSheet, saveSheets, watchSheets, unsavedSheets, renamed as sheetsRenamed, editTemplate, closeTemplate, editingTemplate, sheetView, questionsView, newSheetText } from "./sheet.js";
 
@@ -163,6 +164,7 @@ async function start() {
   await initPrep({ changed: () => showStatus(""), saveAll: () => save(current) });
   initPanel({ el: $("analysis"), view: () => view, store, addWord: w => addMyWord(w),
     otherLists: () => book.chapters.filter(p => p !== current && docs.get(p)).map(p => docs.get(p).stats.wordList) });
+  await initGrammar({ status: t => showStatus(t), flagWord: w => addMyWord(w), redraw: redrawGrammar });
   await initBookWords(redrawSpelling);
   panelsReady = true;
   applyLayout();
@@ -650,8 +652,19 @@ function addMyWord(word) {
   editLists(x => L.addWord(x, L.MY_WORDS, word)).then(saved => { if (saved) showStatus(`Added “${word}” to ${L.MY_WORDS}`); });
 }
 
+// Grammar marks (grammar.js): drawn in the chapter only, not in the breakdown sheets or notes.
+function redrawGrammar() { if (view) view.dispatch({ effects: grammarRefresh.of(null) }); }
+async function restoreIgnoredGrammar() {
+  const { kinds, places } = hiddenGrammar(), n = (c, one, many) => c + " " + (c === 1 ? one : many);
+  if (!kinds && !places) { await showDialog({ title: "Nothing is being ignored", text: "The grammar check is already marking everything it finds." }); return; }
+  const what = [places && n(places, "ignored place", "ignored places"), kinds && n(kinds, "kind of mistake you turned off", "kinds of mistake you turned off")].filter(Boolean).join(" and ");
+  const r = await showDialog({ title: "Mark Ignored Grammar Again?", text: `This brings back ${what}.`, buttons: [{ label: "Mark Again", value: "ok", kind: "primary" }] });
+  if (r.button) await restoreGrammar();
+}
+
 // The book's own dictionary (Book Dictionary.md): words the spell check accepts in this book only.
 function redrawSpelling() {
+  setGrammarWords(bookWords());
   for (const v of [view, sheetView(), questionsView(), prepView()]) if (v) v.dispatch({ effects: spellRefresh.of(null) });
 }
 async function addToDictionary(word) {
@@ -1179,12 +1192,12 @@ function setTitle(p) {
 
 // ---------- page settings: manuscript format, its font, smart quotes ----------
 // Each is remembered on this computer and shown as a checkmark in the app's menus.
-const FLAGS = { ms: true, courier: false, smart: true };
+const FLAGS = { ms: true, courier: false, smart: true, grammar: true };
 const flag = name => { const v = store.get("flag-" + name); return v === null ? FLAGS[name] : v === "1"; };
 function applyFlags() {
   for (const name of Object.keys(FLAGS)) {
     const on = flag(name);
-    if (name === "smart") setSmartQuotes(on); else document.body.classList.toggle(name, on);
+    if (name === "smart") setSmartQuotes(on); else if (name === "grammar") setGrammar(on); else document.body.classList.toggle(name, on);
     api.notify("flag-" + name, on);
   }
   if (view) view.requestMeasure();
@@ -1248,6 +1261,7 @@ window.tell = { about: (version, zoom) => showAbout({ name: "Do Tell", version, 
   showTab, layout: () => ({ tab: shownTab(), remembered: ui.tab, chapterList: !ui.hideList, tools: !ui.hideTools, over }),
   addMyWord: word => addMyWord(word),
   addBookWord: word => addToDictionary(word), editDictionary,
+  restoreGrammar: restoreIgnoredGrammar,
   format: name => format(focusedView(), name), toggleFlag, flag, showZoom, saveCopy, unsavedNames,
   toggleSheet: () => toggleTab("breakdown"), sheetView,
   editTemplate: () => editTemplateOn("sheet"),

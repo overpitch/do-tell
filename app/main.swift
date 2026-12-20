@@ -160,7 +160,7 @@ final class Book {
 final class PageFiles: NSObject, WKURLSchemeHandler {
     let root: URL
     init(_ root: URL) { self.root = root }
-    static let types = ["html": "text/html", "js": "text/javascript", "css": "text/css", "svg": "image/svg+xml"]
+    static let types = ["html": "text/html", "js": "text/javascript", "css": "text/css", "svg": "image/svg+xml", "wasm": "application/wasm"]
 
     func webView(_ webView: WKWebView, start task: WKURLSchemeTask) {
         guard let url = task.request.url else { return }
@@ -173,7 +173,7 @@ final class PageFiles: NSObject, WKURLSchemeHandler {
         }
         let type = PageFiles.types[file.pathExtension] ?? "application/octet-stream"
         let resp = HTTPURLResponse(url: url, statusCode: 200, httpVersion: "HTTP/1.1",
-                                   headerFields: ["Content-Type": type + "; charset=utf-8", "Cache-Control": "no-store"])!
+                                   headerFields: ["Content-Type": type.hasPrefix("text/") ? type + "; charset=utf-8" : type, "Cache-Control": "no-store"])!
         task.didReceive(resp)
         task.didReceive(data)
         task.didFinish()
@@ -545,6 +545,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
     @objc func toggleChapterList(_ s: Any?) { js("tell.toggleChapterList()") }
     @objc func toggleTools(_ s: Any?) { js("tell.toggleTools()") }
     @objc func editDictionary(_ s: Any?) { js("tell.editDictionary()") }
+    @objc func restoreGrammar(_ s: Any?) { js("tell.restoreGrammar()") }
     @objc func addMyWord(_ s: Any?) { js("tell.addMyWord()") }
     @objc func saveCopy(_ s: Any?) { js("tell.saveCopy()") }
     @objc func toggleSheet(_ s: Any?) { js("tell.toggleSheet()") }
@@ -721,6 +722,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
         spelling.addItem(item("This Book's Dictionary…", #selector(editDictionary(_:)), target: self))
         let spellItem = NSMenuItem(title: "Spelling", action: nil, keyEquivalent: "")
         spellItem.submenu = spelling
+        // The grammar check is the page's own; its switch is kept there, like Smart Quotes.
+        let grammar = NSMenu(title: "Grammar")
+        let grammarSwitch = item("Check Grammar While Typing", #selector(toggleFlag(_:)), target: self)
+        grammarSwitch.representedObject = "grammar"
+        grammar.addItem(grammarSwitch)
+        grammar.addItem(item("Mark Ignored Grammar Again…", #selector(restoreGrammar(_:)), target: self))
+        let grammarItem = NSMenuItem(title: "Grammar", action: nil, keyEquivalent: "")
+        grammarItem.submenu = grammar
         _ = menu("Edit", [
             item("Undo", #selector(undoEdit(_:)), "z", target: self),
             item("Redo", #selector(redoEdit(_:)), "z", [.command, .shift], target: self),
@@ -731,7 +740,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
             item("Select All", #selector(NSText.selectAll(_:)), "a"), sep(),
             item("Find…", #selector(find(_:)), "f", target: self), sep(),
             item("Flag as a Word to Avoid", #selector(addMyWord(_:)), "m", [.command, .shift], target: self), sep(),
-            spellItem,
+            spellItem, grammarItem,
         ])
         // Format: the same commands and shortcuts as Typora's Format menu.
         func fmt(_ t: String, _ name: String, _ k: String, _ mods: NSEvent.ModifierFlags) -> NSMenuItem {

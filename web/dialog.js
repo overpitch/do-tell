@@ -66,7 +66,7 @@ export function showAbout(o) {
   wrap.querySelector("button").focus();
 }
 
-// A pop-up menu: items [{label, key, run, disabled}] or "-" for a line. It opens under an element,
+// A pop-up menu: items [{label, key, run, disabled}], {note} for a line of explanation, or "-" for a line. It opens under an element,
 // or at a point {x, y} (a right-click). Drawn by the page, so it is the same menu in every shell.
 let openMenu = null;
 export function popMenu(anchor, items) {
@@ -74,7 +74,7 @@ export function popMenu(anchor, items) {
   const m = document.createElement("div");
   m.className = "pop";
   m.setAttribute("role", "menu");
-  m.innerHTML = items.map((it, i) => it === "-" ? "<hr>" :
+  m.innerHTML = items.map((it, i) => it === "-" ? "<hr>" : it.note ? `<p>${esc(it.note)}</p>` :
     `<div data-i="${i}" role="menuitem" class="${it.disabled ? "off" : ""}">${esc(it.label)}${it.key ? `<span class="k">${esc(it.key)}</span>` : ""}</div>`).join("");
   document.body.appendChild(m);
   const point = !(anchor instanceof Element);

@@ -80,6 +80,13 @@ const plugin = ViewPlugin.fromClass(class {
   }
 }, { decorations: v => v.decorations });
 
+// Is the word at this place underlined as misspelled?
+export function misspelledAt(view, pos) {
+  if (!enabled) return false;
+  const line = view.state.doc.lineAt(pos);
+  return (cache.get(line.text) || []).some(([s, l]) => pos >= line.from + s && pos <= line.from + s + l && !isBookWord(line.text.slice(s, s + l)));
+}
+
 // Right-click on an underlined word: suggestions, the book's dictionary, the Mac's dictionary, Ignore.
 const menu = EditorView.domEventHandlers({
   contextmenu(e, view) {
