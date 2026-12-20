@@ -2,23 +2,34 @@
 // file into the part you edit and the parts Tell must leave alone.
 
 // ---------- chapter file: frontmatter / body / [NOTES] ----------
-// The frontmatter (--- ... --- at the very top) and everything from a line
-// starting "[NOTES]" onward are set aside and put back byte for byte on save.
+// The frontmatter (--- ... --- at the very top) is set aside and put back byte for byte on save.
+// Everything after a line starting "[NOTES]" is the chapter's notes: editable in its own box
+// below the chapter, but kept out of the word counts and highlights. `notesHead` is the
+// "[NOTES]" marker and the blank lines after it, kept as they were.
 export function splitChapter(raw) {
   let head = "", rest = raw;
   const bom = rest.startsWith("\uFEFF") ? "\uFEFF" : "";
   rest = rest.slice(bom.length);
   const fm = rest.match(/^---\r?\n[\s\S]*?\r?\n---(?:\r?\n|$)/);
   if (fm) { head = fm[0]; rest = rest.slice(head.length); }
-  let notes = "";
-  const nm = rest.match(/^\[NOTES\]/m);
-  if (nm) { notes = rest.slice(nm.index); rest = rest.slice(0, nm.index); }
+  let notesHead = "", notes = "";
+  const nm = rest.match(/^\[NOTES\][ \t]*(?:(?:\r?\n[ \t]*(?=\r?\n))*\r?\n)?/m);
+  if (nm) { notesHead = nm[0]; notes = rest.slice(nm.index + nm[0].length); rest = rest.slice(0, nm.index); }
   const eol = /\r\n/.test(raw) ? "\r\n" : "\n";
-  return { head: bom + head, body: rest, notes, eol };
+  return { head: bom + head, body: rest, notesHead, notes, eol };
 }
 
-export function joinChapter(parts, body) {
-  return parts.head + body + parts.notes;
+// Puts a chapter file back together. A chapter that had no [NOTES] section gets one,
+// after a blank line, only once there's some notes text to keep.
+export function joinChapter(parts, body, notes = parts.notes) {
+  let notesHead = parts.notesHead;
+  if (!notesHead && notes.trim()) {
+    const eol = parts.eol;
+    const gap = body === "" ? "" : body.endsWith(eol + eol) ? "" : body.endsWith(eol) ? eol : eol + eol;
+    return parts.head + body + gap + "[NOTES]" + eol + eol + notes;
+  }
+  if (!notesHead) return parts.head + body;
+  return parts.head + body + notesHead + notes;
 }
 
 // ---------- Longform Index.md ----------

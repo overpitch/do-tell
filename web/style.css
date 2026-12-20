@@ -235,9 +235,13 @@ body.only-dialog #editor .nar{opacity:.13}
 #editor .fmt-math{font-style:italic;color:#6a4fb0}
 #editor .fmt-comment{color:var(--mut);font-size:.9em}
 
-/* [NOTES] shown below, read-only */
-.notes{margin-top:3rem;border-top:1px solid var(--line);padding-top:1rem;color:var(--mut)}
-.notes pre{white-space:pre-wrap;font:15px/1.5 var(--serif);margin:.5rem 0 0}
+/* The chapter's [NOTES] section, below the chapter, editable as plain notes */
+.notes{margin-top:3rem;border-top:1px solid var(--line);padding-top:1rem}
+.notes-label{color:var(--mut);font-weight:600}
+.notes #notes-editor{flex:none;overflow:visible;padding:.4rem 0 .2rem;min-height:1.6em;cursor:text}
+.notes #notes-editor .cm-scroller{font:16px/1.55 var(--serif)}
+.notes-help{margin:.3rem 0 0;color:var(--mut);font:12.5px/1.4 var(--ui)}
+.notes.empty #notes-editor{border-bottom:1px dashed var(--line)}
 
 /* Manuscript format (William Shunn's modern edition): Times New Roman (or Courier New) 12 point,
    double-spaced, first lines indented half an inch, ragged right, on a letter-size page with

@@ -6,7 +6,7 @@
 import { api } from "./api.js";
 import { parsePatterns, chapterStats } from "./analysis.js";
 import { splitChapter, joinChapter, parseIndex, chapterList } from "./book.js";
-import { makeState, makeView, setGroups, setSmartQuotes, refresh, undo, redo, openSearchPanel } from "./editor.js";
+import { makeState, makePlainState, makeView, setGroups, setSmartQuotes, refresh, undo, redo, openSearchPanel } from "./editor.js";
 import { setSpelling, spellRefresh } from "./spelling.js";
 import { initGrammar, setGrammar, setGrammarWords, grammarRefresh, hiddenGrammar, restoreGrammar } from "./grammar.js";
 import { sentences, rhythm, wordList } from "./analytics.js";
@@ -35,6 +35,7 @@ const docs = new Map(); // chapter path -> chapter record
 let groups = [];
 let current = null;
 let view = null;
+let notesView = null; // the open chapter's [NOTES] section, below the chapter
 let busy = false;       // true while saving, so the watcher doesn't trip over our own save
 let lastNote = "";
 
@@ -58,7 +59,12 @@ function statsFor(body) {
 }
 
 function bodyOf(d) { const s = stateOf(d); return s ? s.doc.toString() : d.savedBody; }
-function isDirty(d) { const s = stateOf(d); return s ? s.doc.toString() !== d.savedBody : false; }
+// The chapter's notes (everything after "[NOTES]"), edited in their own box below the chapter.
+function notesStateOf(d) { return d.path === current && notesView ? notesView.state : d.notesState; }
+function notesOf(d) { const s = notesStateOf(d); return s ? s.doc.toString() : d.savedNotes; }
+const bodyDirty = d => { const s = stateOf(d); return s ? s.doc.toString() !== d.savedBody : false; };
+const notesDirty = d => { const s = notesStateOf(d); return s ? s.doc.toString() !== d.savedNotes : false; };
+function isDirty(d) { return bodyDirty(d) || notesDirty(d); }
 
 // ---------- loading the book ----------
 async function findIndex(rootFiles) {
@@ -125,7 +131,7 @@ async function loadChapter(path) {
   if (!r.exists) return null;
   const parts = splitChapter(r.text);
   const d = docs.get(path) || { path, state: null, conflict: null, scroll: 0 };
-  Object.assign(d, { raw: r.text, hash: r.hash, parts, savedBody: parts.body });
+  Object.assign(d, { raw: r.text, hash: r.hash, parts, savedBody: parts.body, savedNotes: parts.notes });
   d.stats = statsFor(parts.body);
   docs.set(path, d);
   return d;
@@ -145,6 +151,7 @@ async function start() {
   renderTable();
   if (api.native) setSpelling((await api.spellingOn()).on !== false);
   view = makeView($("editor"));
+  notesView = makeView($("notes-editor"));
   initLists({ el: $("lists"), groups: () => book.lists, edit: editLists, exportLists, about: () => {
     // Where the lists came from, said once, in the Word lists panel.
     const from = book.listsFrom;
@@ -449,7 +456,7 @@ function showStatus(extra) {
 async function openChapter(path) {
   if (!path) return;
   const old = docs.get(current);
-  if (old && view) { old.state = view.state; old.scroll = pageScroll(); }
+  if (old && view) { old.state = view.state; old.notesState = notesView.state; old.scroll = pageScroll(); }
   let d = docs.get(path) || await loadChapter(path);
   if (!d) return;
   if (!d.state) d.state = makeState(d.savedBody, {
@@ -457,8 +464,14 @@ async function openChapter(path) {
     onSave: () => save(d.path),   // d.path follows the file if the chapter is renamed
     onChange: () => { scheduleStats(); showStatus(""); },
   });
+  if (!d.notesState) d.notesState = makePlainState(d.savedNotes, {
+    eol: d.parts.eol,
+    onSave: () => save(d.path),
+    onChange: () => { showStatus(""); showNotes(d); },
+  });
   current = path;
   view.setState(d.state);
+  notesView.setState(d.notesState);
   store.set("last:" + book.folder, path);
   setTitle(path);
   showNotes(d);
@@ -484,7 +497,7 @@ async function openChapter(path) {
 async function saveCopy() {
   const d = docs.get(current);
   if (!d) return;
-  const r = await api.exportText(nameOf(current) + ".md", joinChapter(d.parts, bodyOf(d)));
+  const r = await api.exportText(nameOf(current) + ".md", joinChapter(d.parts, bodyOf(d), notesOf(d)));
   if (r.status === 200) showStatus("Copy saved");
   else if (r.status !== 204) alert("Do Tell couldn't save the copy: " + (r.error || "unknown problem"));
 }
@@ -503,12 +516,13 @@ async function save(path = current) {
   if (!isDirty(d)) { showStatus(sheetSaved ? "Saved " + clock() : "Saved (nothing changed)"); return; }
   busy = true;
   showStatus("Saving…");
-  const body = bodyOf(d);
-  const text = joinChapter(d.parts, body);
+  const body = bodyOf(d), notes = notesOf(d);
+  const text = joinChapter(d.parts, body, notes);
   try {
     const r = await api.write(file(path), text, d.hash);
     if (r.status === 200) {
-      Object.assign(d, { raw: text, hash: r.hash, savedBody: body });
+      // Split again: a chapter that just got its first notes now has a [NOTES] heading.
+      Object.assign(d, { raw: text, hash: r.hash, parts: splitChapter(text), savedBody: body, savedNotes: notes });
       if (path === current) showStatus("Saved " + clock());
     } else if (r.status === 409) {
       await enterConflict(d);
@@ -552,18 +566,31 @@ function replaceText(d, body) {
   else d.state = st.update({ changes }).state;
 }
 
+// The same for the notes box.
+function replaceNotes(d, notes) {
+  const st = notesStateOf(d);
+  if (!st) return;
+  const old = st.doc.toString();
+  if (old === notes) return;
+  const changes = { from: 0, to: old.length, insert: notes };
+  if (d.path === current && notesView) { notesView.dispatch({ changes }); d.notesState = notesView.state; }
+  else d.notesState = st.update({ changes }).state;
+}
+
 function takeDisk(d, raw, hash) {
   const parts = splitChapter(raw);
-  Object.assign(d, { raw, hash, parts, savedBody: parts.body, conflict: null });
+  Object.assign(d, { raw, hash, parts, savedBody: parts.body, savedNotes: parts.notes, conflict: null });
   replaceText(d, parts.body);
+  replaceNotes(d, parts.notes);
   d.stats = statsFor(parts.body);
   showNotes(d);
 }
 
+// The notes box is always there, so notes can be added to any chapter. A chapter with no
+// notes gets a [NOTES] section in its file only once something is typed in the box.
 function showNotes(d) {
   if (d.path !== current) return;
-  $("notes").hidden = !d.parts.notes;
-  $("notes-text").textContent = d.parts.notes.replace(/^\[NOTES\]\s*/, "");
+  $("notes").classList.toggle("empty", !d.parts.notesHead && !notesOf(d).trim());
 }
 
 function showBanner() {
@@ -582,18 +609,20 @@ function showBanner() {
     $("show-theirs").onclick = () => {
       const pre = $("theirs");
       pre.hidden = !pre.hidden;
-      pre.textContent = splitChapter(d.conflict.raw).body.trim();
+      const p = splitChapter(d.conflict.raw);
+      pre.textContent = p.body.trim() + (p.notesHead ? "\n\n[NOTES]\n\n" + p.notes.trim() : "");
     };
   }
 }
 
 async function keepMine(d) {
-  // Keep my text, but take the frontmatter and [NOTES] from the newer file, since Do Tell never edits those.
+  // Keep my chapter and my notes, but take the frontmatter from the newer file, since Do Tell doesn't show it.
   const r = await api.read(file(d.path));
   if (r.exists) d.parts = splitChapter(r.text);
   d.hash = r.exists ? r.hash : null;
   d.conflict = null;
   d.savedBody = null; // force a save
+  d.savedNotes = null;
   showBanner();
   showNotes(d);
   await save(d.path);
@@ -665,7 +694,7 @@ async function restoreIgnoredGrammar() {
 // The book's own dictionary (Book Dictionary.md): words the spell check accepts in this book only.
 function redrawSpelling() {
   setGrammarWords(bookWords());
-  for (const v of [view, sheetView(), questionsView(), prepView()]) if (v) v.dispatch({ effects: spellRefresh.of(null) });
+  for (const v of [view, notesView, sheetView(), questionsView(), prepView()]) if (v) v.dispatch({ effects: spellRefresh.of(null) });
 }
 async function addToDictionary(word) {
   const r = await addBookWord(word);
@@ -719,11 +748,16 @@ async function watch() {
       if (!r.exists) continue;
       if (isDirty(d)) {
         const parts = splitChapter(r.text);
-        if (parts.body === d.savedBody) {
-          // Only the frontmatter or [NOTES] changed: take those, keep your unsaved edits, no need to ask.
-          Object.assign(d, { raw: r.text, hash: r.hash, parts });
-          showNotes(d);
-        } else await enterConflict(d);
+        const bodyNew = parts.body !== d.savedBody, notesNew = parts.notes !== d.savedNotes;
+        if ((bodyNew && bodyDirty(d)) || (notesNew && notesDirty(d))) { await enterConflict(d); continue; }
+        // The other app changed only parts you haven't touched here (the frontmatter, or the chapter
+        // while you edit the notes, or the other way round): take those, keep your unsaved edits.
+        Object.assign(d, { raw: r.text, hash: r.hash, parts });
+        if (bodyNew) { d.savedBody = parts.body; replaceText(d, parts.body); d.stats = statsFor(parts.body); }
+        if (notesNew) { d.savedNotes = parts.notes; replaceNotes(d, parts.notes); }
+        showNotes(d);
+        if (p === current) showStatus(); else refreshMarks();
+        renderTable();
         continue;
       }
       takeDisk(d, r.text, r.hash);
@@ -1149,7 +1183,7 @@ window.addEventListener("keydown", e => {
   e.preventDefault();
   setOver(null);
 });
-const focusedView = () => [sheetView(), questionsView(), prepView()].find(v => v && v.hasFocus) || view;
+const focusedView = () => [notesView, sheetView(), questionsView(), prepView()].find(v => v && v.hasFocus) || view;
 
 $("table").addEventListener("click", e => {
   const a = e.target.closest("a[data-open]");
@@ -1271,7 +1305,7 @@ window.tell = { about: (version, zoom) => showAbout({ name: "Do Tell", version, 
   togglePrep: () => toggleTab("prep"), prepView,
   editQuestionsTemplate: () => editTemplateOn("questions"),
   undoChapter, chapterCommand, moveChapter, newChapter, addToBook, removeFromBook, trashChapter, renameChapter, setNumbering, isNumbered,
-  view: () => view, ready: () => !!(view && current),
+  view: () => view, notesView: () => notesView, ready: () => !!(view && current),
   setSpelling: on => { setSpelling(on); if (view) view.dispatch({ effects: [spellRefresh.of(null), refresh.of(null)] }); } };
 
 start().catch(e => {
