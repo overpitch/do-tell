@@ -18,9 +18,9 @@ The first time it opens, it asks for a book folder, and after that it reopens th
 - ⌘S saves the chapter, and ⌥⌘S saves every chapter with changes.
 - If any chapter has unsaved edits, the red close button shows a dot. Tell then asks before quitting or switching books.
 - ⌥⌘[ and ⌥⌘] move to the previous and next chapter. ⌥⌘D switches the dialog color, ⇧⌥⌘D fades the narration, and ⌥⌘T shows the chapter table.
-- Misspelled words get a red dotted underline from the Mac spell checker. Tell draws the underline itself, so it shows as soon as a chapter opens. Right-click an underlined word for suggestions, to add it to the spelling dictionary, or to ignore it for this session (until you quit). The same menu can flag it as a word to avoid, under its own Style heading. Turn it off under Edit ▸ Spelling.
+- Misspelled words get a red dotted underline from the Mac spell checker. Tell draws the underline itself, so it shows as soon as a chapter opens. Right-click an underlined word for suggestions, to add it to this book's dictionary or to the Mac's (which every app uses), or to ignore it for this session (until you quit). The same menu can flag it as a word to avoid, under its own Style heading. Turn it off under Edit ▸ Spelling.
 
-To check the app on a copy of a book (never on the real one), run it with one of the test scripts in `tools/` (`app-selftest.js` for saving, `app-chaptertest.js` for chapter changes, `app-liststest.js` for the word lists, `app-menutest.js`, `app-workbenchtest.js` for the layout, `app-defectstest.js` for the Defects tab and sheet indenting, `app-preptest.js` for the Prep tab, `app-todotest.js` for the To Do tab). Test runs keep their settings in a scratch folder, apart from yours:
+To check the app on a copy of a book (never on the real one), run it with one of the test scripts in `tools/` (`app-selftest.js` for saving, `app-chaptertest.js` for chapter changes, `app-liststest.js` for the word lists, `app-menutest.js`, `app-workbenchtest.js` for the layout, `app-defectstest.js` for the Defects tab and sheet indenting, `app-preptest.js` for the Prep tab, `app-todotest.js` for the To Do tab, `app-dictionarytest.js` for the book's dictionary). Test runs keep their settings in a scratch folder, apart from yours:
 `"build/Do Tell.app/Contents/MacOS/Tell" "<copy of book folder>" --test-script tools/app-selftest.js`
 
 ## The window: the Workbench
@@ -72,6 +72,12 @@ Open the **To Do** tab (View ▸ To Do, ⌥⌘7) for a list of things to do. Gen
 - While the tab is open, the chapter list shows how many to-dos each chapter has left.
 
 The list is kept in "To Do.md" in the book's folder, as an ordinary checklist with a heading for each chapter that has any. Do Tell makes the file the first time you save a to-do, and it's saved with everything else (⌘S). Headings use the chapter's name without its number, so moving chapters doesn't affect them, and renaming a chapter in Do Tell renames its heading. If another app changes the file, the list reloads, and Do Tell never writes over a newer version without asking.
+
+## The book's dictionary (words the spell check should accept)
+
+Right-click an underlined name or term, such as "optio", and choose **Add “optio” to This Book's Dictionary**. It's accepted everywhere in this book from then on, and in no other book. Capitals don't matter, and a possessive ("optio's") is covered too, but a plural is a word of its own. To see the whole list, take a word out or type in several at once, choose Edit ▸ Spelling ▸ **This Book's Dictionary…**.
+
+The list is kept in "Book Dictionary.md" in the book's folder, one word per line. Do Tell makes the file the first time you add a word, and saves each word straight away. If another app changes the file, the list reloads.
 
 ## Defects (a list of things to fix in a chapter)
 
@@ -164,5 +170,6 @@ MIT. See the `LICENSE` file. The editor library kept in `web/vendor/codemirror.j
   `node tools/parity.mjs "test-book/The Falconer's Wife" "test-book/Review Patterns.md"`
 - `tools/review_reference.py`: an untouched copy of review.py, used only by that check.
 - `tools/todo-test.mjs`: checks for the To Do list rules, with made-up text (`node tools/todo-test.mjs`).
+- `tools/bookwords-test.mjs`: checks for the book's dictionary rules, with made-up text (`node tools/bookwords-test.mjs`).
 - `tools/defects-test.mjs`: checks for the Defects list rules, with made-up text (`node tools/defects-test.mjs`).
 - `tools/chapters-test.mjs` and `tools/lists-test.mjs`: checks for the Index.md editing, renaming and word lists rules (`node tools/chapters-test.mjs`). The lists check confirms that Tell's copy of the lists colors every chapter exactly as Review Patterns.md did.

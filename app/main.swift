@@ -228,7 +228,7 @@ final class Speller: NSObject {
     }
 
     /// Shows the right-click menu for a misspelled word at (x, y) in the page.
-    /// Replies {choice: "replace", word} / {choice: "ignore"} / {choice: "learn"} / {choice: null}.
+    /// Replies {choice: "replace", word} / {choice: "ignore"} / {choice: "learn"} / {choice: "book"} / {choice: null}.
     func menu(_ body: [String: Any], in view: NSView, reply: @escaping ([String: Any]) -> Void) {
         let word = body["word"] as? String ?? ""
         let x = body["x"] as? Double ?? 0, y = body["y"] as? Double ?? 0
@@ -249,9 +249,11 @@ final class Speller: NSObject {
             i.target = self; i.representedObject = "replace:" + g
             m.addItem(i)
         }
-        // Two very different lists, so each choice sits under its own heading and says what it does.
+        // Very different lists, so each choice sits under its own heading and says what it does.
+        let base = body["base"] as? String ?? word   // "optio's" goes into the book's dictionary as "optio"
         for (heading, choices) in [
-            ("Spelling", [("Add “\(word)” to the Spelling Dictionary", "learn"), ("Ignore “\(word)” for This Session", "ignore")]),
+            ("Spelling", [("Add “\(base)” to This Book's Dictionary", "book"),
+                          ("Add “\(word)” to the Mac's Dictionary, for All Apps", "learn"), ("Ignore “\(word)” for This Session", "ignore")]),
             ("Style", [(flagTitle(word), "myword")]),
         ] {
             m.addItem(.separator())
@@ -269,6 +271,7 @@ final class Speller: NSObject {
         m.popUp(positioning: nil, at: NSPoint(x: x, y: y), in: view)
         switch chosen {
         case let c? where c.hasPrefix("replace:"): reply(["status": 200, "choice": "replace", "word": String(c.dropFirst(8))])
+        case "book"?: reply(["status": 200, "choice": "book"])
         case "myword"?: reply(["status": 200, "choice": "myword"])
         case "ignore"?: checker.ignoreWord(word, inSpellDocumentWithTag: tag); reply(["status": 200, "choice": "ignore"])
         case "learn"?: checker.learnWord(word); reply(["status": 200, "choice": "learn"])
@@ -477,12 +480,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
         replyHandler(book.handle(name, body), nil)
     }
 
-    /// Automated checks only: a real right-click at (x, y); replies with the menu's titles, then picks the "Flag" item.
+    /// Automated checks only: a real right-click at (x, y); replies with the menu's titles, then picks the "Flag" item
+    /// (or the first one containing b["pick"]).
     func testRightClick(_ b: [String: Any], _ reply: @escaping (Any?, String?) -> Void) {
         let p = web.convert(NSPoint(x: b["x"] as? Double ?? 0, y: b["y"] as? Double ?? 0), to: nil)
+        let want = b["pick"] as? String
         let probe: (NSMenu) -> Void = { menu in
             let titles = menu.items.map { $0.title }
-            let pick = menu.items.firstIndex { $0.title.hasSuffix(" as a Word to Avoid") }
+            let pick = menu.items.firstIndex { want.map($0.title.contains) ?? $0.title.hasSuffix(" as a Word to Avoid") }
             let t = Timer(timeInterval: 0.2, repeats: false) { _ in
                 menu.cancelTrackingWithoutAnimation()
                 if let i = pick { menu.performActionForItem(at: i) }
@@ -539,6 +544,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
     @objc func toggleHighlights(_ s: Any?) { js("tell.toggleHighlights()") }
     @objc func toggleChapterList(_ s: Any?) { js("tell.toggleChapterList()") }
     @objc func toggleTools(_ s: Any?) { js("tell.toggleTools()") }
+    @objc func editDictionary(_ s: Any?) { js("tell.editDictionary()") }
     @objc func addMyWord(_ s: Any?) { js("tell.addMyWord()") }
     @objc func saveCopy(_ s: Any?) { js("tell.saveCopy()") }
     @objc func toggleSheet(_ s: Any?) { js("tell.toggleSheet()") }
@@ -712,6 +718,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
         ])
         let spelling = NSMenu(title: "Spelling")
         spelling.addItem(item("Check Spelling While Typing", #selector(toggleSpelling(_:)), target: self))
+        spelling.addItem(item("This Book's Dictionary…", #selector(editDictionary(_:)), target: self))
         let spellItem = NSMenuItem(title: "Spelling", action: nil, keyEquivalent: "")
         spellItem.submenu = spelling
         _ = menu("Edit", [

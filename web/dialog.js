@@ -2,9 +2,10 @@
 
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 
-// showDialog({title, text, list: [html], input: {value, placeholder}, check: {label, checked},
+// showDialog({title, text, list: [html], input: {value, placeholder}, area: {value, label}, check: {label, checked},
 //             buttons: [{label, value, kind: "primary" | "danger"}]})
-// Resolves to {button, input, check}; button is null if cancelled (Esc or Cancel).
+// area is a box for several lines, where Return starts a new line.
+// Resolves to {button, input, area, check}; button is null if cancelled (Esc or Cancel).
 export function showDialog(o) {
   return new Promise(resolve => {
     const wrap = document.createElement("div");
@@ -14,19 +15,20 @@ export function showDialog(o) {
       <h4>${esc(o.title)}</h4>${o.text ? `<p>${esc(o.text)}</p>` : ""}
       ${o.list ? `<ul>${o.list.map(l => `<li>${l}</li>`).join("")}</ul>` : ""}
       ${o.input ? `<input class="modal-input" value="${esc(o.input.value || "")}" placeholder="${esc(o.input.placeholder || "")}">` : ""}
+      ${o.area ? `<textarea class="modal-area" rows="12" spellcheck="false" aria-label="${esc(o.area.label)}">${esc(o.area.value)}</textarea>` : ""}
       ${o.check ? `<label class="modal-check"><input type="checkbox"${o.check.checked ? " checked" : ""}> <span>${esc(o.check.label)}</span></label>` : ""}
       <div class="modal-btns"><button data-v="">Cancel</button>${buttons.map((b, i) => `<button data-i="${i}" class="${b.kind || ""}">${esc(b.label)}</button>`).join("")}</div></div>`;
     document.body.appendChild(wrap);
-    const input = wrap.querySelector(".modal-input"), check = wrap.querySelector(".modal-check input");
+    const input = wrap.querySelector(".modal-input"), area = wrap.querySelector(".modal-area"), check = wrap.querySelector(".modal-check input");
     const done = b => {
       wrap.remove();
       document.removeEventListener("keydown", key, true);
-      resolve({ button: b ? b.value : null, input: input ? input.value.trim() : null, check: check ? check.checked : null });
+      resolve({ button: b ? b.value : null, input: input ? input.value.trim() : null, area: area ? area.value : null, check: check ? check.checked : null });
     };
     const main = buttons.find(b => b.kind === "primary") || buttons[buttons.length - 1];
     const key = e => {
       if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); done(null); }
-      if (e.key === "Enter" && main.kind !== "danger") { e.preventDefault(); e.stopPropagation(); done(main); }
+      if (e.key === "Enter" && main.kind !== "danger" && e.target !== area) { e.preventDefault(); e.stopPropagation(); done(main); }
     };
     document.addEventListener("keydown", key, true);
     wrap.addEventListener("click", e => {
@@ -34,7 +36,7 @@ export function showDialog(o) {
       if (btn) done(btn.dataset.i == null ? null : buttons[+btn.dataset.i]);
       else if (e.target === wrap) done(null);
     });
-    (input || wrap.querySelector(".modal-btns ." + (main.kind || "x")) || wrap.querySelector(".modal-btns button:last-child")).focus();
+    (input || area || wrap.querySelector(".modal-btns ." + (main.kind || "x")) || wrap.querySelector(".modal-btns button:last-child")).focus();
     if (input) input.select();
   });
 }

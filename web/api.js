@@ -22,7 +22,8 @@ export const api = {
   native: !!native,
   // Mac app only: spelling.
   spell: lines => call("spell", { lines }),
-  spellMenu: (word, x, y) => call("spellMenu", { word, x, y }),
+  // base: the word as the book's dictionary would keep it (without 's).
+  spellMenu: (word, base, x, y) => call("spellMenu", { word, base, x, y }),
   spellingOn: () => call("spellingOn"),
   info: () => call("info"),
   list: path => call("list", { path }),

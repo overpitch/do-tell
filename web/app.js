@@ -18,6 +18,7 @@ import { key, modKey, isMac, TRASH } from "./platform.js";
 import { format } from "./format.js";
 import { initDefects, setDefectsOpen, refreshDefects, refreshDefectsMark, resetDefects } from "./defectspanel.js";
 import { initTodo, setTodoOpen, refreshTodo, refreshTodoMark, openTodos, saveTodo, watchTodo, todoUnsaved, todoRenamed } from "./todopanel.js";
+import { initBookWords, addBookWord, readBookWords, saveBookWords, watchBookWords, baseOf, FILE as DICTIONARY } from "./bookwords.js";
 import { initPrep, savePrep, prepUnsaved, prepView } from "./prep.js";
 import { openDefects, syncHeadings, sameApartFromHeading, templateText, initSheet, ensureSheet, showSheet, saveSheets, watchSheets, unsavedSheets, renamed as sheetsRenamed, editTemplate, closeTemplate, editingTemplate, sheetView, questionsView, newSheetText } from "./sheet.js";
 
@@ -162,6 +163,7 @@ async function start() {
   await initPrep({ changed: () => showStatus(""), saveAll: () => save(current) });
   initPanel({ el: $("analysis"), view: () => view, store, addWord: w => addMyWord(w),
     otherLists: () => book.chapters.filter(p => p !== current && docs.get(p)).map(p => docs.get(p).stats.wordList) });
+  await initBookWords(redrawSpelling);
   panelsReady = true;
   applyLayout();
   const last = store.get("last:" + book.folder);
@@ -648,6 +650,37 @@ function addMyWord(word) {
   editLists(x => L.addWord(x, L.MY_WORDS, word)).then(saved => { if (saved) showStatus(`Added “${word}” to ${L.MY_WORDS}`); });
 }
 
+// The book's own dictionary (Book Dictionary.md): words the spell check accepts in this book only.
+function redrawSpelling() {
+  for (const v of [view, sheetView(), questionsView(), prepView()]) if (v) v.dispatch({ effects: spellRefresh.of(null) });
+}
+async function addToDictionary(word) {
+  const r = await addBookWord(word);
+  if (r.status === 200) showStatus(`Added “${baseOf(word)}” to this book's dictionary`);
+  else alert(`Do Tell couldn't save “${DICTIONARY}”: ${r.error || "unknown problem"}`);
+}
+let dictionaryOpen = false;
+async function editDictionary() {
+  if (dictionaryOpen) return;
+  dictionaryOpen = true;
+  try {
+    let { words, base } = await readBookWords(), value = words.join("\n"), clash = false;
+    for (;;) {
+      const r = await showDialog({ title: "This Book's Dictionary",
+        text: clash ? `“${DICTIONARY}” was changed in another app while this was open. Your list is below. Save replaces that version with it, and Cancel keeps the other version.`
+          : "The spell check accepts these words in this book only. One word per line. Capitals don't matter.",
+        area: { value, label: "Words in this book's dictionary" }, buttons: [{ label: "Save", value: "ok", kind: "primary" }] });
+      if (!r.button || (!clash && r.area === value)) return;
+      value = r.area;
+      const w = await saveBookWords(value, base);
+      if (w.status === 200) { showStatus("Book dictionary saved"); return; }
+      if (w.status !== 409) { alert(`Do Tell couldn't save “${DICTIONARY}”: ${w.error || "unknown problem"}`); continue; }
+      clash = true;
+      base = w.hash ?? null;
+    }
+  } finally { dictionaryOpen = false; }
+}
+
 async function watch() {
   if (busy) return;
   try {
@@ -686,6 +719,7 @@ async function watch() {
     }
     if (!busy) await watchSheets();
     if (!busy) await watchTodo();
+    await watchBookWords();
   } catch (e) {
     showStatus("Can't reach the Do Tell helper. Is it still running?");
   }
@@ -1213,6 +1247,7 @@ window.tell = { about: (version, zoom) => showAbout({ name: "Do Tell", version, 
   toggleChapterList: () => setList(ui.hideList), toggleTools: () => setTools(ui.hideTools),
   showTab, layout: () => ({ tab: shownTab(), remembered: ui.tab, chapterList: !ui.hideList, tools: !ui.hideTools, over }),
   addMyWord: word => addMyWord(word),
+  addBookWord: word => addToDictionary(word), editDictionary,
   format: name => format(focusedView(), name), toggleFlag, flag, showZoom, saveCopy, unsavedNames,
   toggleSheet: () => toggleTab("breakdown"), sheetView,
   editTemplate: () => editTemplateOn("sheet"),

@@ -6,6 +6,7 @@
 
 import { ViewPlugin, Decoration, StateEffect, RangeSetBuilder, EditorView } from "./vendor/codemirror.js";
 import { api } from "./api.js";
+import { isBookWord, baseOf } from "./bookwords.js";
 
 export const spellRefresh = StateEffect.define();
 const cache = new Map();   // line text -> [[start, length], ...]
@@ -27,8 +28,8 @@ function wordsIn(view, line, typingAt) {
     if (!last) return [];
     found = last.found.filter(([s, l]) => line.text.slice(s, s + l) === last.text.slice(s, s + l));
   }
-  // Don't flag a word while you're still typing it (until you type a space or move away).
-  return found.filter(([s, l]) => line.from + s + l !== typingAt);
+  // Don't flag a word while you're still typing it (until you type a space or move away), or one in the book's dictionary.
+  return found.filter(([s, l]) => line.from + s + l !== typingAt && !isBookWord(line.text.slice(s, s + l)));
 }
 
 const plugin = ViewPlugin.fromClass(class {
@@ -79,22 +80,23 @@ const plugin = ViewPlugin.fromClass(class {
   }
 }, { decorations: v => v.decorations });
 
-// Right-click on an underlined word: suggestions, Ignore, Learn.
+// Right-click on an underlined word: suggestions, the book's dictionary, the Mac's dictionary, Ignore.
 const menu = EditorView.domEventHandlers({
   contextmenu(e, view) {
     if (!enabled) return false;
     const pos = view.posAtCoords({ x: e.clientX, y: e.clientY });
     if (pos == null) return false;
     const line = view.state.doc.lineAt(pos);
-    const hit = (cache.get(line.text) || []).find(([s, l]) => pos >= line.from + s && pos <= line.from + s + l);
+    const hit = (cache.get(line.text) || []).find(([s, l]) => pos >= line.from + s && pos <= line.from + s + l && !isBookWord(line.text.slice(s, s + l)));
     if (!hit) return false;
     e.preventDefault();
     const from = line.from + hit[0], to = from + hit[1];
     const word = view.state.sliceDoc(from, to);
-    api.spellMenu(word, e.clientX, e.clientY).then(r => {
+    api.spellMenu(word, baseOf(word), e.clientX, e.clientY).then(r => {
       if (r.choice === "replace" && view.state.sliceDoc(from, to) === word)
         view.dispatch({ changes: { from, to, insert: r.word }, selection: { anchor: from + r.word.length } });
       else if (r.choice === "ignore" || r.choice === "learn") { cache.clear(); view.plugin(plugin)?.schedule(); }
+      else if (r.choice === "book") window.tell.addBookWord(word);
       else if (r.choice === "myword") window.tell.addMyWord(word);
     });
     return true;
