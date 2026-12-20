@@ -188,6 +188,9 @@ final class PageFiles: NSObject, WKURLSchemeHandler {
 
 final class Speller: NSObject {
     let checker = NSSpellChecker.shared
+    /// Always English. With nil the Mac guesses the language, and when System Settings lists many of
+    /// them, a misspelling like "metalic" passes if any one of their dictionaries accepts it.
+    let language = "en"
     let tag = NSSpellChecker.uniqueSpellDocumentTag()
     private var chosen: String?
     static let runTogether = try! NSRegularExpression(pattern: "\\b\\p{L}*\\p{Ll}\\p{Lu}\\p{L}*\\b")
@@ -201,7 +204,7 @@ final class Speller: NSObject {
             var found: [[Int]] = []
             var start = 0
             while start < ns.length {
-                let r = checker.checkSpelling(of: line, startingAt: start, language: nil, wrap: false,
+                let r = checker.checkSpelling(of: line, startingAt: start, language: language, wrap: false,
                                               inSpellDocumentWithTag: tag, wordCount: nil)
                 if r.location == NSNotFound || r.length == 0 { break }
                 found.append([r.location, r.length])
@@ -230,7 +233,7 @@ final class Speller: NSObject {
         let word = body["word"] as? String ?? ""
         let x = body["x"] as? Double ?? 0, y = body["y"] as? Double ?? 0
         var guesses = checker.guesses(forWordRange: NSRange(location: 0, length: (word as NSString).length),
-                                      in: word, language: nil, inSpellDocumentWithTag: tag) ?? []
+                                      in: word, language: language, inSpellDocumentWithTag: tag) ?? []
         // Run-together words: offer the version with the missing space first ("textfADDED" -> "textf ADDED").
         let split = word.replacingOccurrences(of: "(\\p{Ll})(\\p{Lu})", with: "$1 $2", options: .regularExpression)
         if split != word { guesses.insert(split, at: 0) }
@@ -279,10 +282,10 @@ final class Speller: NSObject {
         if let k = mixedCaseCache[w] { return k }
         let ns = w as NSString, low = w.lowercased()
         let comp = checker.completions(forPartialWordRange: NSRange(location: 0, length: ns.length), in: w,
-                                       language: nil, inSpellDocumentWithTag: tag) ?? []
+                                       language: language, inSpellDocumentWithTag: tag) ?? []
         let known = comp.contains(w) ||
             (checker.guesses(forWordRange: NSRange(location: 0, length: (low as NSString).length), in: low,
-                             language: nil, inSpellDocumentWithTag: tag) ?? []).contains(w)
+                             language: language, inSpellDocumentWithTag: tag) ?? []).contains(w)
         mixedCaseCache[w] = known
         return known
     }
