@@ -516,7 +516,7 @@ async function saveCopy() {
   if (r.status === 200) showStatus("Copy saved");
   else if (r.status !== 204) alert("Do Tell couldn't save the copy: " + (r.error || "unknown problem"));
 }
-const unsavedNames = () => [...docs.values()].filter(isDirty).map(d => nameOf(d.path)).concat(unsavedSheets().map(s => nameOf(s.path).replace(/\.md$/, "")), prepUnsaved() ? ["Prep"] : [], todoUnsaved() ? ["To Do"] : [], checklistUnsaved() ? ["Checklist"] : []);
+const unsavedNames = () => [...docs.values()].filter(isDirty).map(d => nameOf(d.path)).concat(unsavedSheets().map(s => nameOf(s.path).replace(/\.md$/, "")), prepUnsaved() ? ["Prep"] : [], todoUnsaved() ? ["To Do"] : [], checklistUnsaved() ? ["1st Draft"] : []);
 
 // The Prep notes, the To Do list and the checklist's ticks. Resolves to true if any was saved.
 async function saveExtras() { const a = await savePrep(), b = await saveTodo(), c = await saveChecklist(); return a || b || c; }

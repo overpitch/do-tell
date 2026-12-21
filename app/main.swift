@@ -795,7 +795,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
             item("Highlights", #selector(toggleHighlights(_:)), "4", [.command, .option], target: self),
             item("Analysis", #selector(toggleAnalysis(_:)), "5", [.command, .option], target: self),
             item("Defects", #selector(toggleDefects(_:)), "6", [.command, .option], target: self),
-            item("Checklist", #selector(toggleChecklist(_:)), "7", [.command, .option], target: self),
+            item("1st Draft", #selector(toggleChecklist(_:)), "7", [.command, .option], target: self),
             item("To Do", #selector(toggleTodo(_:)), "8", [.command, .option], target: self),
             // The keys these had before the tabs still work.
             hiddenKey("Analysis", #selector(toggleAnalysis(_:)), "a", [.command, .option]),

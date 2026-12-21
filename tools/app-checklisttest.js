@@ -26,7 +26,7 @@ rows()[0].click(); await sleep(100);
 rows()[3].querySelector(".box").click(); await sleep(100);
 ok("ticked by clicking the step or its box", ticked() === "100100" && /2 of 6 done$/.test($("checklist-count").textContent));
 ok("the chapter list shows how far it's got", badge(1).textContent === "2/6" && shown(badge(1)) && !shown(badge(0)));
-ok("counts as unsaved, and nothing is written before saving", tell.unsavedNames().includes("Checklist") && !(await api.read(F)).exists);
+ok("counts as unsaved, and nothing is written before saving", tell.unsavedNames().includes("1st Draft") && !(await api.read(F)).exists);
 await tell.save(); await sleep(200);
 const want = `# First Draft Checklist\n\n## ${name(chapters[1])}\n\n- [x] What do things look like?\n- [ ] What do they feel like? (Emotions)\n` +
   `- [ ] Does the dialog move the scene without any narration at all?\n- [x] Sentence-by-sentence, filter for phrases and words\n- [ ] Reading level\n- [ ] Ask AI to list the defects, then repair each\n`;
@@ -81,7 +81,7 @@ ok("saving asks first, and Cancel writes nothing", asked === 1 && (await disk())
 window.confirm = () => true;
 await tell.save(); await sleep(200);
 window.confirm = ask;
-ok("saying yes saves this version", !tell.hasUnsaved() && $("checklist-name").textContent === "Checklist");
+ok("saying yes saves this version", !tell.hasUnsaved() && $("checklist-name").textContent === "1st Draft");
 
 // Moving and renaming chapters.
 await tell.moveChapter(1, 0); await sleep(800);
