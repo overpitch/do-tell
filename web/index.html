@@ -55,6 +55,7 @@
     <button role="tab" id="tab-highlights" data-tab="highlights" aria-controls="highlights">Highlights</button>
     <button role="tab" id="tab-analysis" data-tab="analysis" aria-controls="analysis">Analysis</button>
     <button role="tab" id="tab-defects" data-tab="defects" aria-controls="defects">Defects</button>
+    <button role="tab" id="tab-checklist" data-tab="checklist" aria-controls="checklist">Checklist</button>
     <button role="tab" id="tab-todo" data-tab="todo" aria-controls="todo">To Do</button>
   </div>
   <section id="highlights" class="pane scroll" role="tabpanel" aria-labelledby="tab-highlights">
@@ -91,6 +92,23 @@
     <header><h2 id="prep-name">Prep</h2>
     <p id="prep-sub" class="sub"></p></header>
     <div id="prep-editor" class="side-editor"></div>
+  </section>
+  <section id="checklist" class="pane scroll defects" role="tabpanel" aria-labelledby="tab-checklist" hidden>
+    <h3 id="checklist-name">Checklist</h3>
+    <p id="checklist-sub" class="hint"></p>
+    <p id="checklist-clash" class="hint said" hidden>“First Draft Checklist.md” was changed in another app while you had unsaved ticks here. Your ticks are kept. Saving asks which version to keep.</p>
+    <p id="checklist-count" class="count"></p>
+    <div id="checklist-steps"></div>
+    <div id="checklist-edit" hidden>
+      <textarea id="checklist-template" rows="8" spellcheck="false" aria-label="The checklist's steps, one a line"></textarea>
+      <p class="hint">One step a line. Numbers are added for you. A step you reword in the same place keeps its ticks.</p>
+      <div class="btns"><button id="checklist-done" class="btn">Keep These Steps</button><button id="checklist-cancel" class="btn">Cancel</button></div>
+    </div>
+    <p id="checklist-said" class="hint said" hidden></p>
+    <div class="btns"><button id="checklist-change" class="btn">Change the Steps…</button></div>
+    <p class="hint">Tick a step when you've done it for this chapter. When every step is ticked, the chapter is a first draft.</p>
+    <p class="hint">While this tab is showing, the chapter list shows how far each chapter has got, and a tick for each first draft.</p>
+    <p class="hint">The steps are the same for every chapter and book. The ticks are kept in “First Draft Checklist.md” in the book's folder, and are saved when you save.</p>
   </section>
   <section id="todo" class="pane scroll defects" role="tabpanel" aria-labelledby="tab-todo" hidden>
     <h3 id="todo-name">To Do</h3>
