@@ -29,7 +29,7 @@ Three columns under a slim top bar. Everything in it is drawn by the page itself
 - **The page, in the middle.** It scrolls on its own, and keeps your place when a side column opens, closes or changes width.
 - **The tools, on the right**, as seven tabs: **Prep**, **Design** and **Breakdown** for getting ready to write, **Highlights**, **Analysis** and **Defects** for revising, and **To Do** (View menu, ⌥⌘1 to ⌥⌘7; the same key again puts the tools away). The older keys ⌥⌘A, ⌥⌘B and ⌥⌘K still work.
 - The button at each end of the top bar hides or shows the column on its side (View ▸ Chapter List ⇧⌘L, View ▸ Tools ⌥⌘0), for when you just want the page.
-- The status bar at the bottom has the chapter's word count and whether it is saved. There is no Save button: ⌘S and the File menu save.
+- The status bar at the bottom has the chapter's word count, its reading grade (both keep up as you type) and whether it is saved. There is no Save button: ⌘S and the File menu save.
 
 ### Highlights
 

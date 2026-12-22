@@ -437,6 +437,7 @@ let statsTimer = null;
 function scheduleStats() {
   clearTimeout(statsTimer);
   statsTimer = setTimeout(() => {
+    statsTimer = null;
     const d = docs.get(current);
     if (!d) return;
     d.stats = statsFor(bodyOf(d));
@@ -445,6 +446,14 @@ function scheduleStats() {
     runAnalysis();
     refreshDefects();
   }, 350);
+}
+// Leaving a chapter before that short wait is over: bring its numbers up to date now.
+function finishStats() {
+  if (statsTimer === null) return;
+  clearTimeout(statsTimer);
+  statsTimer = null;
+  const d = docs.get(current);
+  if (d) d.stats = statsFor(bodyOf(d));
 }
 
 // ---------- status line ----------
@@ -459,6 +468,7 @@ function showStatus(extra) {
   st.className = "status" + (dirty ? " dirty" : "");
   api.notify("unsaved", hasUnsaved());
   st.textContent = `${d.stats.words.toLocaleString("en-US")} words · ` +
+    (d.stats.words ? `Reading grade ${d.stats.grade.toFixed(1)} · ` : "") +
     (d.conflict ? "Changed in another app, see the top of the page" : dirty ? "Unsaved changes" : statusExtra || "Saved");
   refreshMarks();
   refreshDefectsMark();
@@ -469,10 +479,11 @@ function showStatus(extra) {
 // ---------- opening a chapter ----------
 async function openChapter(path) {
   if (!path) return;
-  const old = docs.get(current);
-  if (old && view) { old.state = view.state; old.notesState = notesView.state; old.scroll = pageScroll(); }
   let d = docs.get(path) || await loadChapter(path);
   if (!d) return;
+  finishStats();
+  const old = docs.get(current);
+  if (old && view) { old.state = view.state; old.notesState = notesView.state; old.scroll = pageScroll(); }
   if (!d.state) d.state = makeState(d.savedBody, {
     eol: d.parts.eol,
     onSave: () => save(d.path),   // d.path follows the file if the chapter is renamed
