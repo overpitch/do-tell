@@ -49,15 +49,32 @@ v.dispatch({ changes: { from: v.state.doc.toString().indexOf("recieve"), to: v.s
 await sleep(700);
 ok("once fixed in the chapter, the wording shows as not there", marks(rows()[1]) === "Fmm");
 
+// A defect whose wording isn't there goes to the closest match, says it's a guess, and can be given its place by hand.
+rows()[2].querySelector(".what p").click(); await sleep(200);
+sel = v.state.selection.main;
+ok("clicking a defect whose quotes aren't found goes to the closest sentence", v.state.sliceDoc(sel.from, sel.to).startsWith("The lantern swung twice Its lite was the color of weak tea"));
+ok("and says it's only the closest match", shown(rows()[2].querySelector(".guess")) && !rows()[0].querySelector(".guess"));
+const tea = v.state.doc.toString().indexOf("weak tea");
+v.dispatch({ selection: { anchor: tea, head: tea + 8 } });
+rows()[2].querySelector("[data-act=pin]").click(); await sleep(300);
+ok("Set Place takes away the guess note", !rows()[2].querySelector(".guess") && rows()[2].querySelector(".what p").title.length > 0);
+v.dispatch({ selection: { anchor: 0 } });
+rows()[2].querySelector(".what p").click(); await sleep(200);
+sel = v.state.selection.main;
+ok("from then on, clicking it goes there, with no guess", v.state.sliceDoc(sel.from, sel.to) === "weak tea" && !rows()[2].querySelector(".guess"));
+v.dispatch({ selection: { anchor: 5 } });
+rows()[3].querySelector(".what p").click(); await sleep(200);
+ok("a note about the whole chapter goes nowhere and says nothing", v.state.selection.main.from === 5 && v.state.selection.main.empty && !rows()[3].querySelector(".guess"));
+
 // Fixed, kept as is, open again.
 rows()[0].querySelector(".box").click(); await sleep(150);
 rows()[3].querySelector("[data-act=keep]").click(); await sleep(150);
 ok("ticking marks it fixed; Keep as is marks it kept", rows().map(x => x.className.replace("defect ", "")).join(",") === "fixed,open,open,kept" && $("defects-count").textContent === "2 of 4 open");
-ok("a fixed defect's passage is no longer underlined", [...document.querySelectorAll("#editor .an-defect")].map(e => e.textContent).join("|") === "lite");
+ok("a fixed defect's passage is no longer underlined; a place set by hand is", [...document.querySelectorAll("#editor .an-defect")].map(e => e.textContent).join("|") === "lite|weak tea");
 ok("the chapter list follows", document.querySelector(".ch.current .todo").textContent === "2");
 await tell.save(); await sleep(300);
 r = await api.read(sp);
-ok("saved as a checklist any markdown app can read", r.text.includes('\n- [x] "The lantern swung twice" has no full stop.\n') && r.text.includes("\n- [x] (kept) The middle sags.\n") && r.text.includes('\n- [ ] Spelling: "lite"'));
+ok("saved as a checklist any markdown app can read", r.text.includes("weak tea -->\n") && r.text.includes('\n- [x] "The lantern swung twice" has no full stop.\n') && r.text.includes("\n- [x] (kept) The middle sags.\n") && r.text.includes('\n- [ ] Spelling: "lite"'));
 rows()[1].querySelector(".box").click(); await sleep(100); rows()[2].querySelector(".box").click(); await sleep(150);
 ok("all handled says so", $("defects-count").textContent === "All 4 handled: 3 fixed, 1 kept as is" && document.querySelector(".ch.current .todo").textContent === "");
 rows()[2].querySelector(".box").click(); await sleep(150);

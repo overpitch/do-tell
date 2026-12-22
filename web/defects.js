@@ -12,7 +12,8 @@ const ITEM = /^([ \t]{0,3})([-*+]|\d+[.)])([ \t]+)(?:\[([ xX])\][ \t]+)?(.*)$/;
 const KEPT = /^\(kept\)[ \t]*/i;
 const eolOf = t => (t.includes("\r\n") ? "\r\n" : "\n");
 
-// The defects in a list's text, in order: { at, n, state, text }. at and n say which lines hold it.
+// The defects in a list's text, in order: { at, n, state, text, anchor }. at and n say which lines hold it;
+// anchor is the wording of a place set by hand (see setAnchor), or "".
 export function parseDefects(text) {
   const lines = (text || "").split(/\r?\n/), items = [];
   let cur = null;
@@ -26,6 +27,7 @@ export function parseDefects(text) {
       cur.n++; cur.text += " " + line.trim();     // a bullet that runs on to the next line
     } else cur = null;
   });
+  for (const d of items) { d.anchor = anchorOf(d.text); d.text = withoutAnchor(d.text).trim(); }
   return items;
 }
 export const countOpen = text => parseDefects(text).filter(d => d.state === "open").length;
@@ -134,4 +136,111 @@ export function locate(hay, phrase) {
   for (const n of pieces(false)) { const r = find(hay.kept, n); if (r) return r; }
   for (const n of pieces(true)) { const r = find(hay.bare, n); if (r) return r; }
   return null;
+}
+
+// ---------- when the wording isn't found as quoted: the closest place ----------
+// Some defects quote nothing ("The baker should count the loaves only once."), and some quote wording
+// that has since been changed. For those, the closest place is the sentence that shares the most telling
+// words with the defect: words that are rare in the chapter count for more than common ones, and two of them
+// side by side count extra. Small words (the, and, she…) don't count at all.
+const SMALL = new Set(("a an and are as at be been but by can could did do does for from had has have he her hers him his " +
+  "i if in into is it its me my no not now of on onto or our out she should so than that the their them then there these they " +
+  "this those to too up upon us was we were what when where which while who will with would you your read reads should be " +
+  "one some just also still very more here said says word words line sentence passage text chapter " +
+  "go goes went gone get gets got after before over off down back again first next last now any all each other").split(" "));
+const stem = w => {
+  w = w.replace(/['’]s$/, "").replace(/['’]/g, "");
+  if (w.length > 5 && /ing$/.test(w)) return w.slice(0, -3);
+  if (w.length > 4 && /ed$/.test(w)) return w.slice(0, -2);
+  if (w.length > 4 && /es$/.test(w)) return w.slice(0, -2);
+  if (w.length > 3 && /s$/.test(w) && !/ss$/.test(w)) return w.slice(0, -1);
+  return w;
+};
+const wordsOf = s => (s.toLowerCase().match(/[\p{L}\p{N}]+(?:['’][\p{L}]+)*/gu) || []).filter(w => w.length > 1 && !SMALL.has(w)).map(stem);
+
+// The chapter's sentences, as places in its text: [{ from, to, words }]. Kept on the prepared chapter.
+function sentences(hay) {
+  if (hay.sentences) return hay.sentences;
+  const doc = hay.doc, out = [], re = /[^.!?\n]+(?:[.!?]+["”’)*_]*|\n|$)/g;
+  let m;
+  while ((m = re.exec(doc))) {
+    if (!m[0]) { re.lastIndex++; continue; }
+    let from = m.index, to = m.index + m[0].length;
+    while (from < to && /\s/.test(doc[from])) from++;
+    while (to > from && /\s/.test(doc[to - 1])) to--;
+    const words = wordsOf(doc.slice(from, to));
+    if (words.length) out.push({ from, to, words });
+  }
+  const df = new Map();
+  for (const s of out) for (const w of new Set(s.words)) df.set(w, (df.get(w) || 0) + 1);
+  hay.weight = w => (df.has(w) ? Math.log((out.length + 1) / df.get(w)) : 0);
+  return (hay.sentences = out);
+}
+
+// The sentence in the chapter closest to what a defect says: { from, to, score, share }, or null when the defect
+// doesn't match any one place well enough (a note about the whole chapter, say). Quoted wording, if any, is what's looked for; the rest of the
+// defect only if the quotes give nothing to go on.
+export function closest(hay, text) {
+  const qs = quotesIn(text || "").map(q => q.phrase).join(" … ");
+  const tries = qs ? [qs, text] : [text];
+  const list = sentences(hay);
+  for (const t of tries) {
+    const want = wordsOf(t);
+    if (!want.length) continue;
+    const set = new Set(want), pairs = new Set();
+    for (let i = 1; i < want.length; i++) pairs.add(want[i - 1] + " " + want[i]);
+    // A defect may sum up a few sentences, so up to three in a row are tried together; a word counts once.
+    // The fewest sentences that score the most win.
+    let best = null;
+    for (let i = 0; i < list.length; i++) {
+      const seen = new Set();
+      let score = 0, last = -1;
+      for (let k = i; k < Math.min(i + 3, list.length) && list[k].from - list[i].from < 700; k++) {
+        const s = list[k];
+        let mine = 0;
+        for (const w of new Set(s.words)) if (set.has(w) && !seen.has(w)) { seen.add(w); mine += hay.weight(w); }
+        for (let j = 1; j < s.words.length; j++) if (pairs.has(s.words[j - 1] + " " + s.words[j])) mine += 1;
+        if (k === i && !mine) break;
+        if (!mine) continue;
+        score += mine; last = k;
+        if (!best || score > best.score + 1e-9) best = { from: list[i].from, to: list[last].to, score };
+      }
+    }
+    // How much of what the defect says was found: each of its telling words counts by its weight (a word the
+    // chapter doesn't have at all counts as the rarest). A note about the whole chapter finds little of itself.
+    if (best) {
+      const top = Math.log(list.length + 1);
+      let all = 0;
+      for (const w of set) all += hay.weight(w) || top;
+      best.share = best.score / (all + pairs.size * 0.5);
+    }
+    // A weak match is no match: the defect is likely about the whole chapter, so it has no one place.
+    if (best && best.score >= 2 && (best.share >= 0.3 || (best.share >= 0.2 && best.score >= 7))) return best;
+  }
+  return null;
+}
+
+// ---------- a place set by hand ----------
+// When the author shows a defect its place, a short stretch of the chapter's wording is kept at the end of the
+// defect's line as a note Typora and Obsidian don't show:  <!-- at: the wording -->
+const AT = /[ \t]*<!--[ \t]*at:[ \t]*([\s\S]*?)[ \t]*-->/i;
+// A defect marked as being about the whole chapter keeps "whole chapter" there instead, and is never placed.
+export const WHOLE = "whole chapter";
+export const anchorOf = text => { const m = AT.exec(text || ""); return m ? m[1].replace(/\s+/g, " ").trim() : ""; };
+export const withoutAnchor = text => (text || "").replace(AT, "");
+// Wording fit to keep as a place: on one line, without "--" (which would end the note), at most about 15 words.
+export function anchorWording(s) {
+  let w = String(s || "").replace(/\s+/g, " ").replace(/-{2,}/g, "—").trim();
+  if (w.length > 120) w = w.slice(0, 120).replace(/\s+\S*$/, "");
+  return w;
+}
+// The list's text with defect number i's place set to wording (or taken away, when wording is empty).
+export function setAnchor(text, i, wording) {
+  const it = parseDefects(text)[i];
+  if (!it) return text;
+  const lines = text.split(/\r?\n/);
+  for (let k = it.at; k < it.at + it.n; k++) lines[k] = lines[k].replace(AT, "");
+  const w = anchorWording(wording), last = it.at + it.n - 1;
+  if (w) lines[last] = lines[last].replace(/\s+$/, "") + ` <!-- at: ${w} -->`;
+  return lines.join(eolOf(text));
 }

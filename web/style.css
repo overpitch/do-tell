@@ -138,7 +138,10 @@ body.tab-defects .ch .todo.some,body.tab-todo .ch .todo.some,body.tab-checklist 
 .defect.kept .box{background:var(--mut);border-color:var(--mut)}
 .defect.kept .box::before{content:"–"}
 .defect .what{flex:1;min-width:0;cursor:default}
-.defect .what p{font:13.5px/1.45 var(--ui);margin:0;overflow-wrap:anywhere}
+.defect .what p{font:13.5px/1.45 var(--ui);margin:0;overflow-wrap:anywhere;cursor:pointer}
+.defect .what p.whole{cursor:default}
+.defect .what p.guess{font-size:12.5px;color:var(--mut);margin-top:4px;cursor:default}
+.defect .guess .link{margin:0;font-size:12.5px}
 .defect.fixed .what p,.defect.kept .what p{color:var(--mut)}
 .defect .q{text-decoration:underline;text-decoration-color:var(--defect);text-decoration-thickness:2px;text-underline-offset:3px;cursor:pointer;border-radius:2px}
 .defect .q:hover{background:var(--sel)}

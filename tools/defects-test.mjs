@@ -73,4 +73,26 @@ for (const [name, base] of [["a sheet", sheet], ["a sheet with Scene Design", qu
 }
 const moved = sheet + s.defectsBlock(sheet) + text + s.questionsBlock("x\n") + "1. Who?\n", m = s.splitSheet(moved);
 ok("defects moved above Scene Design by hand still split and join", m.dfirst && m.dtail === text && m.tail === "1. Who?\n" && s.joinSheet(m.head, m.block, m.tail, m.dblock, m.dtail, m.dfirst) === moved);
+
+// When the wording isn't there: the closest place, and a place set by hand.
+const story = `The cart came up the hill at dawn. Mara unhooked the brass bell from the gate.
+
+Nobody spoke at breakfast. The baker counted loaves on the long table, then counted them again.
+
+Later the cart went back down the hill, empty, and the brass bell rang twice behind it.`;
+const sh = d.prepare(story), near = t => { const r = d.closest(sh, t); return r && story.slice(r.from, r.to); };
+ok("a defect with no quotes goes to the sentence it's about", near("The baker should count the loaves only once.") === "The baker counted loaves on the long table, then counted them again.");
+ok("a quote that was since changed goes to the sentence closest to it", near('"Mara unhooks the bell from the gates" is in the wrong tense.') === "Mara unhooked the brass bell from the gate.");
+ok("words rare in the chapter count for more than common ones", near("The cart and the bell: the bell rang twice.") === "Later the cart went back down the hill, empty, and the brass bell rang twice behind it.");
+ok("a defect about a few sentences takes them together", near("The cart comes up at dawn, then Mara and the bell.") === "The cart came up the hill at dawn. Mara unhooked the brass bell from the gate.");
+ok("nothing in common, no place", d.closest(sh, "Spelling of 'recieve'.") === null && d.closest(sh, "") === null);
+let pinned = d.setAnchor("- [ ] first\n- [ ] second\n  runs on\n", 1, "the baker  counted -- loaves\n");
+ok("a place set by hand is kept at the end of the defect, out of sight", pinned === "- [ ] first\n- [ ] second\n  runs on <!-- at: the baker counted — loaves -->\n");
+ok("and read back apart from the defect's words", d.parseDefects(pinned)[1].anchor === "the baker counted — loaves" && d.parseDefects(pinned)[1].text === "second runs on" && d.parseDefects(pinned)[0].anchor === "");
+ok("ticking it keeps the place", d.parseDefects(d.setState(pinned, 1, "fixed"))[1].anchor === "the baker counted — loaves");
+ok("setting it again replaces it; empty takes it away", d.setAnchor(pinned, 1, "x y") === "- [ ] first\n- [ ] second\n  runs on <!-- at: x y -->\n" && d.setAnchor(pinned, 1, "") === "- [ ] first\n- [ ] second\n  runs on\n");
+ok("a defect with a place set isn't added twice", d.addDefects(pinned, [{ text: "second runs on" }]).added === 0);
+ok("a note about the whole chapter has no place", d.closest(sh, "The pacing drags; the ending needs more tension and the stakes are unclear.") === null);
+ok("a defect can be marked as about the whole chapter", d.parseDefects(d.setAnchor("- [ ] pacing\n", 0, d.WHOLE))[0].anchor === d.WHOLE);
+ok("long wording is cut to about 15 words", d.anchorWording("word ".repeat(60)).length <= 120);
 console.log(bad ? bad + " failed" : "all ok"); process.exitCode = bad ? 1 : 0;

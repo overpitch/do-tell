@@ -165,7 +165,7 @@ async function start() {
     status: t => showStatus(t), changed: () => showStatus(""), saveAll: () => save(current),
     editTemplate: kind => editTemplateOn(kind), afterTemplate: () => { if (current) showSheet(current); },
     defectsChanged: () => { refreshDefects(); refreshMarks(); } });
-  initDefects({ view: () => view, current: () => current, store, changed: () => refreshMarks(),
+  initDefects({ view: () => view, current: () => current, store, changed: () => refreshMarks(), status: t => showStatus(t),
     label: p => { const n = book.chapters.indexOf(p) + 1, name = nameOf(p).replace(/^\d+[\s_.-]+/, ""); return n ? `Chapter ${n}, ${name}` : name; } });
   await initTodo({ current: () => current, chapters: () => book.chapters, store, changed: () => showStatus(""), status: t => showStatus(t),
     label: p => { const n = book.chapters.indexOf(p) + 1; return `Chapter ${n}, ${titleOf(nameOf(p))}`; } });
