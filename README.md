@@ -15,10 +15,10 @@ The first time it opens, it asks for a book folder, and after that it reopens th
 
 - ⌘S saves the chapter, and ⌥⌘S saves every chapter with changes.
 - If any chapter has unsaved edits, the red close button shows a dot. Tell then asks before quitting or switching books.
-- ⌥⌘[ and ⌥⌘] move to the previous and next chapter. ⌥⌘D switches the dialog color, ⇧⌥⌘D fades the narration, and ⌥⌘T shows the chapter table.
+- ⌥⌘[ and ⌥⌘] move to the previous and next chapter. ⇧⌥⌘D fades the narration, and ⌥⌘T shows the chapter table.
 - Misspelled words get a red dotted underline from the Mac spell checker. Tell draws the underline itself, so it shows as soon as a chapter opens. Right-click an underlined word for suggestions, to add it to this book's dictionary or to the Mac's (which every app uses), or to ignore it for this session (until you quit). The same menu can flag it as a word to avoid, under its own Style heading. Turn it off under Edit ▸ Spelling.
 
-To check the app on a copy of a book (never on the real one), run it with one of the test scripts in `tools/` (`app-selftest.js` for saving, `app-chaptertest.js` for chapter changes, `app-liststest.js` for the word lists, `app-menutest.js`, `app-workbenchtest.js` for the layout, `app-defectstest.js` for the Defects tab and sheet indenting, `app-preptest.js` for the Prep tab, `app-todotest.js` for the To Do tab, `app-dictionarytest.js` for the book's dictionary). Test runs keep their settings in a scratch folder, apart from yours:
+To check the app on a copy of a book (never on the real one), run it with one of the test scripts in `tools/` (`app-selftest.js` for saving, `app-chaptertest.js` for chapter changes, `app-liststest.js` for the word lists, `app-menutest.js`, `app-workbenchtest.js` for the layout, `app-defectstest.js` for the Defects tab and sheet indenting, `app-preptest.js` for the Prep tab, `app-checklisttest.js` for the 1st Draft tab, `app-todotest.js` for the To Do tab, `app-gradetest.js` for the reading grade in the status bar, `app-notestest.js` for a chapter's notes, `app-dictionarytest.js` for the book's dictionary). Test runs keep their settings in a scratch folder, apart from yours:
 `"build/Do Tell.app/Contents/MacOS/Tell" "<copy of book folder>" --test-script tools/app-selftest.js`
 
 ## The window: the Workbench
@@ -27,7 +27,7 @@ Three columns under a slim top bar. Everything in it is drawn by the page itself
 
 - **Chapters, on the left.** One row per chapter: its number, name and word count. Click a row to open it. A • marks unsaved changes and ⚠ a clash with another app. Drag a row to move the chapter. Right-click a row, or click its ⋯, to move, rename or remove it. The + at the top adds a chapter. "Not in the book" lists files the book doesn't use yet, each with an Add button. At the bottom are the whole book's word count and the **Chapter table** button.
 - **The page, in the middle.** It scrolls on its own, and keeps your place when a side column opens, closes or changes width.
-- **The tools, on the right**, as seven tabs: **Prep**, **Design** and **Breakdown** for getting ready to write, **Highlights**, **Analysis** and **Defects** for revising, and **To Do** (View menu, ⌥⌘1 to ⌥⌘7; the same key again puts the tools away). The older keys ⌥⌘A, ⌥⌘B and ⌥⌘K still work.
+- **The tools, on the right**, as eight tabs: **Prep**, **Design** and **Breakdown** for getting ready to write, **Highlights**, **Analysis** and **Defects** for revising, **1st Draft** for how far each chapter has got, and **To Do** (View menu, ⌥⌘1 to ⌥⌘8; the same key again puts the tools away). The older keys ⌥⌘A, ⌥⌘B and ⌥⌘K still work.
 - The button at each end of the top bar hides or shows the column on its side (View ▸ Chapter List ⇧⌘L, View ▸ Tools ⌥⌘0), for when you just want the page.
 - The status bar at the bottom has the chapter's word count, its reading grade (both keep up as you type) and whether it is saved. There is no Save button: ⌘S and the File menu save.
 
@@ -42,6 +42,10 @@ View ▸ Manuscript Format (on by default) shows the chapter the way William Shu
 In manuscript format the chapter is also laid out the way the manuscript export (Smooth/export/build.py) lays it out: "Chapter N" at the top of the page (only the export drops it about three inches down, for paper submissions), the bold dateline lines at the top centered and plain, then one empty line; two or more blank lines in a row show as a centered "#" scene break; the first paragraph of a chapter and after a scene break isn't indented. The one blank line markdown needs between paragraphs takes no space, and the arrow keys step over it.
 
 Format ▸ Smart Quotes (on by default) turns a typed " or ' into a curly one as you type. Quotes already in the file, and pasted text, are left as they are.
+
+## A chapter's notes
+
+Under each chapter is a **Notes** box for anything you want to remember about it. The notes are kept at the end of the chapter's file, under `[NOTES]`, and ⌘S saves them with the chapter. They aren't counted in the words, highlights or analysis.
 
 ## Breakdown sheets
 
@@ -61,9 +65,17 @@ Every new sheet gets a fresh copy of the questions. An older sheet without them 
 
 Open the **Prep** tab (View ▸ Prep, ⌥⌘1) to read your pre-writing notes beside the chapter. Click in the text to change it, and ⌘S saves it. **Tab** and **Shift-Tab** move list items in and out, as in a breakdown sheet. The notes are the same for every chapter and every book: Do Tell keeps them with its own settings, so nothing is added to the book's folder.
 
+## 1st Draft (the steps that make a chapter a first draft)
+
+Open the **1st Draft** tab (View ▸ 1st Draft, ⌥⌘7) for a short checklist to work through in each chapter. Tick a step when you've done it for the open chapter. When every step is ticked, the chapter is a first draft. While the tab is open, the chapter list shows how far each chapter has got, such as "2/6", and a ✓ for each first draft.
+
+The steps are the same for every chapter and every book. Do Tell comes with a starting list; **Change the Steps…** puts in your own, one a line. A step you reword in the same place keeps its ticks.
+
+The ticks are kept in "First Draft Checklist.md" in the book's folder, as an ordinary checklist with a heading for each chapter, and are saved with everything else (⌘S). The steps themselves are kept with Do Tell's own settings.
+
 ## To Do (things to do for the book, or for one chapter)
 
-Open the **To Do** tab (View ▸ To Do, ⌥⌘7) for a list of things to do. General ones come first, then the open chapter's, then the other chapters' (a switch hides those). Type one and press Return to add it to General, or click **Add to This Chapter**. A pasted list works too: each bullet, or each line, becomes one to-do, and indented bullets become steps under the one above.
+Open the **To Do** tab (View ▸ To Do, ⌥⌘8) for a list of things to do. General ones come first, then the open chapter's, then the other chapters' (a switch hides those). Type one and press Return to add it to General, or click **Add to This Chapter**. A pasted list works too: each bullet, or each line, becomes one to-do, and indented bullets become steps under the one above.
 
 - Tick one when it's done. A switch hides the finished ones, and a link under the list clears them out.
 - Click a to-do to change its wording. Its ⋯ (or a right-click) moves it to this chapter, to another chapter or back to General, or removes it. Steps go along with the to-do they're under. Moving and removing can be undone from the line under the buttons.
@@ -112,7 +124,7 @@ The same commands and shortcuts as Typora: Strong ⌘B, Emphasis ⌘I, Underline
 - **Remove from Book** takes it out of Index.md but keeps the file. It then shows under **Not in the book**, with an Add button. Files listed under Index.md's ignoredFiles show there too, and Add takes them off that list.
 - **Move to Trash…** asks first. You can put the file back from the Trash in Finder. If the chapter has a breakdown sheet, a box (unticked unless you tick it) asks whether the sheet goes too.
 - **Number the file names** (a switch in the Chapter table, also in the Chapter menu): with the switch on, every chapter's file name starts with its place in the book (01, 02… or 001 past 99 chapters), and every move renumbers them. Turning it on or off shows the list of renames before doing them.
-- **Breakdown sheets** (" - cbs" files) are renamed along with their chapter, and are never opened for writing, so their contents stay byte for byte as they were.
+- **Breakdown sheets** (" - cbs" files) are renamed along with their chapter. Only the heading that names the chapter is updated; the rest of the sheet stays as it was.
 - Every change updates only the `scenes:` list in Index.md (and ignoredFiles for Add to Book). Everything else in that file stays as written. A book with no Index.md gets a new Longform one the first time you change the order.
 - **Edit ▸ Undo Chapter Change** (or the Undo link under the chapter list) puts back the last move, rename, add or removal, including file names. A trashed chapter comes back from Finder's Trash instead.
 - A chapter with unsaved edits has to be saved before it can be removed or trashed. Moving and renaming keep your unsaved edits.
@@ -156,12 +168,12 @@ Point it at any folder of .md chapters.
 - **Chapter order** comes from a Longform `Index.md` (its `scenes:` list) if the folder has one. Otherwise it uses file names, so "2 Deal" comes before "10 Wake".
   It skips files starting `00_`, files ending ` - cbs`, Index.md and any Review Patterns.md.
 - **Word lists**: Tell's own (see above). To copy them the first time, it looks for `Review Patterns.md` in the book folder, then in a `QA` folder inside it, then in the folder above, then in a `QA` folder next to the book.
-- Tell writes only chapter files and Index.md inside the book folder, plus its own settings. It renames and trashes files only when you ask, in the chapter list, the Chapter table or the Chapter menu.
+- Inside the book folder, Tell writes the chapter files, their breakdown sheets and Index.md, plus three files of its own once you use them: To Do.md, First Draft Checklist.md and Book Dictionary.md. Its settings are kept elsewhere. It renames and trashes files only when you ask, in the chapter list, the Chapter table or the Chapter menu.
 - **Saving** (⌘S, or ⌘⌥S to save every chapter with changes) writes only the text you see.
-  The frontmatter at the top and the `[NOTES]` section at the bottom are put back exactly as they were. The file is written in one step, so it is never left half saved.
+  Frontmatter at the top of a chapter isn't shown, and is put back exactly as it was. The file is written in one step, so it is never left half saved.
 - **Changes from Typora or Obsidian**: Tell checks every second and a half.
   If you have no unsaved edits in that chapter, it quietly loads the new version. If you do, it saves nothing over the newer file and asks which version you want.
-  If only the frontmatter or notes changed, it takes those and keeps your edits.
+  If the other app changed only a part you haven't edited (the chapter or its notes), it takes that part and keeps your edits.
 - Unsaved edits in several chapters are all kept while you move between chapters. The chapter list marks them with •, and a chapter with a clash gets ⚠.
 
 ## License
@@ -179,6 +191,7 @@ MIT. See the `LICENSE` file. The editor library kept in `web/vendor/codemirror.j
   `node tools/parity.mjs "test-book/The Falconer's Wife" "test-book/Review Patterns.md"`
 - `tools/review_reference.py`: an untouched copy of review.py, used only by that check.
 - `tools/todo-test.mjs`: checks for the To Do list rules, with made-up text (`node tools/todo-test.mjs`).
+- `tools/checklist-test.mjs` and `tools/notes-test.mjs`: checks for the 1st Draft checklist and the chapter notes, with made-up text.
 - `tools/bookwords-test.mjs`: checks for the book's dictionary rules, with made-up text (`node tools/bookwords-test.mjs`).
 - `tools/defects-test.mjs`: checks for the Defects list rules, with made-up text (`node tools/defects-test.mjs`).
 - `tools/chapters-test.mjs` and `tools/lists-test.mjs`: checks for the Index.md editing, renaming and word lists rules (`node tools/chapters-test.mjs`). The lists check confirms that Tell's copy of the lists colors every chapter exactly as Review Patterns.md did.
