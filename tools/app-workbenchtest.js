@@ -39,7 +39,16 @@ rows[1].querySelector("[data-solo]").click();
 ok("clicking it again brings the others back", [...document.body.classList].filter(c => /^on-g\d+$/.test(c)).length === rows.length);
 tell.toggleDialogOnly();
 ok("Fade the narration follows the menu command", has("only-dialog") && document.querySelector("input[data-c='only-dialog']").checked);
-tell.toggleDialogOnly();
+const fadeBox = c => document.querySelector(`input[data-c='${c}']`);
+const faint = c => { const e = [...document.querySelectorAll("#editor ." + c)]; return e.length > 0 && e.every(x => getComputedStyle(x).opacity === "0.13"); };
+const clear = c => { const e = [...document.querySelectorAll("#editor ." + c)]; return e.length > 0 && e.every(x => getComputedStyle(x).opacity === "1"); };
+ok("Fade the narration fades only the narration", faint("nar") && clear("dlg"));
+fadeBox("only-narration").click();
+ok("Fade the dialog fades only the dialog, and turns the other switch off", faint("dlg") && clear("nar") && !fadeBox("only-dialog").checked && !has("only-dialog"));
+fadeBox("only-dialog").click();
+ok("and the other way round", faint("nar") && clear("dlg") && !fadeBox("only-narration").checked && !has("only-narration"));
+fadeBox("only-dialog").click();
+ok("with both off, nothing is faded", clear("nar") && clear("dlg"));
 
 // Changing tabs changes the page's width; the line you were reading stays at the top.
 const v = tell.view();

@@ -33,7 +33,7 @@ Three columns under a slim top bar. Everything in it is drawn by the page itself
 
 ### Highlights
 
-A switch for each kind of color. **Dialog**: "Fade the narration" (the old dialog-only mode) dims everything except dialog (text in quotes) and inner monologue (text in italics). **Word lists**: one row per list with its color, how many of its words this chapter has, and its switch. All and None switch every list at once. Click a list's name to show that list alone, and click it again to bring the others back. **Edit word lists…** opens the word-list editor.
+A switch for each kind of color. **Dialog**: "Fade the narration" (the old dialog-only mode) dims everything except dialog (text in quotes) and inner monologue (text in italics). "Fade the dialog" does the opposite, leaving the narration. Turning one on turns the other off. **Word lists**: one row per list with its color, how many of its words this chapter has, and its switch. All and None switch every list at once. Click a list's name to show that list alone, and click it again to bring the others back. **Edit word lists…** opens the word-list editor.
 
 ## Manuscript format and smart quotes
 

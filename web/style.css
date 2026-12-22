@@ -234,7 +234,7 @@ body.show-questions main{display:none}
 #editor .cm-panels{background:var(--bg);color:var(--fg);border-color:var(--line);font:14px var(--ui)}
 #editor .cm-searchMatch{outline:1px solid #e0a000}
 #editor .cm-searchMatch-selected{background:#ffd76e66}
-body.only-dialog #editor .nar{opacity:.13}
+body.only-dialog #editor .nar,body.only-narration #editor .dlg{opacity:.13}
 /* Format menu styles: underline, strike, code, math, comments */
 #editor .fmt-u{text-decoration:underline}
 #editor .fmt-s{text-decoration:line-through}

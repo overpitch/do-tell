@@ -194,7 +194,8 @@ function setNote(list = { usedIndex: !!book.indexPath }, problems = []) {
 
 // ---------- the Highlights tab: one switch per kind of color ----------
 // The switches only turn CSS rules on and off, so flipping one is instant.
-const boxKey = b => (b.dataset.c === "only-dialog" ? b.dataset.c
+const FADES = ["only-dialog", "only-narration"];   // fade the narration, fade the dialog: at most one is on
+const boxKey = b => (FADES.includes(b.dataset.c) ? b.dataset.c
   : "on-" + groups[+b.dataset.c.slice(4)].name);   // remembered by name, so reordering the lists is harmless
 function setBox(b, on) {
   b.checked = on;
@@ -208,7 +209,8 @@ function buildToggles() {
   const t = $("toggles");
   let html = `<h3 class="sect">Dialog</h3>` +
     `<label class="row switch"><span class="name">Fade the narration</span><input type="checkbox" data-c="only-dialog"><i></i></label>` +
-    `<p class="hint">Dialog is text in quotes, and inner monologue is text in italics. Fading the narration leaves only those easy to read.</p>` +
+    `<label class="row switch"><span class="name">Fade the dialog</span><input type="checkbox" data-c="only-narration"><i></i></label>` +
+    `<p class="hint">Dialog is text in quotes, and inner monologue is text in italics. Fading the narration leaves only those easy to read. Fading the dialog does the opposite. Turning one on turns the other off.</p>` +
     `<h3 class="sect">Word lists<span class="links"><button class="link" data-all="1" title="Color every list">All</button><button class="link" data-all="0" title="Color none of the lists">None</button></span></h3>`;
   let css = "";
   groups.forEach((g, i) => {
@@ -236,6 +238,8 @@ $("toggles").addEventListener("change", e => {
   const b = e.target.closest("input[data-c]");
   if (!b) return;
   setBox(b, b.checked);
+  if (b.checked && FADES.includes(b.dataset.c))
+    FADES.filter(c => c !== b.dataset.c).forEach(c => setBox($("toggles").querySelector(`input[data-c="${c}"]`), false));
   if (b.dataset.c.startsWith("on-g")) soloBack = null;
 });
 $("toggles").addEventListener("click", e => {
