@@ -202,7 +202,6 @@ function refreshHeaders() {
 // Saves every sheet with unsaved edits. Never writes over a newer version on disk.
 export async function saveSheets() {
   remember();
-  for (const kind of Object.keys(P)) if (P[kind].shown === TEMPLATE) await saveTemplate(kind);
   let ok = true;
   for (const s of sheets.values()) {
     if (!isDirtySheet(s)) continue;
@@ -291,14 +290,18 @@ export function renamed(pairs) {
 export async function editTemplate(kind = "sheet") {
   remember();
   const p = P[kind], text = await templateText(kind);
-  p.template = { saved: text, state: null };
-  p.template.state = makePlainState(text, { onSave: () => saveTemplate(kind), onChange: () => refreshHeaders() });
+  p.template = { saved: text.replace(/\r\n/g, "\n"), state: null };
+  p.template.state = makePlainState(text, { onSave: () => ctx.saveAll(), onChange: () => { refreshHeaders(); ctx.changed(); } });
   p.shown = TEMPLATE;
   $(p.el).classList.add("editing-template");
   p.view.setState(p.template.state);
   refreshHeaders();
   p.view.focus();
 }
+const templateDirty = kind => P[kind].shown === TEMPLATE && P[kind].view.state.doc.toString() !== P[kind].template.saved;
+// The names of the templates open here with unsaved changes, and saving them along with everything else.
+export const unsavedTemplates = () => Object.keys(P).filter(templateDirty).map(kind => TEMPLATES[kind].name);
+export async function saveTemplates() { for (const kind of Object.keys(P)) if (templateDirty(kind)) await saveTemplate(kind); }
 async function saveTemplate(kind) {
   const p = P[kind];
   if (!p.template) return;

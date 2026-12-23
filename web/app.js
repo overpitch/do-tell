@@ -24,7 +24,7 @@ import { initChecklist, setChecklistOpen, refreshChecklist, refreshChecklistMark
 import { initBookWords, bookWords, addBookWord, readBookWords, saveBookWords, watchBookWords, baseOf, FILE as DICTIONARY } from "./bookwords.js";
 import { initPrep, savePrep, prepUnsaved, prepView } from "./prep.js";
 import { initThemes, saveThemes, watchThemes, themesUnsaved, themesView } from "./themes.js";
-import { openDefects, syncHeadings, sameApartFromHeading, templateText, initSheet, ensureSheet, showSheet, saveSheets, watchSheets, unsavedSheets, renamed as sheetsRenamed, editTemplate, closeTemplate, editingTemplate, sheetView, questionsView, newSheetText } from "./sheet.js";
+import { openDefects, syncHeadings, sameApartFromHeading, templateText, initSheet, ensureSheet, showSheet, saveSheets, watchSheets, unsavedSheets, saveTemplates, unsavedTemplates, renamed as sheetsRenamed, editTemplate, closeTemplate, editingTemplate, sheetView, questionsView, newSheetText } from "./sheet.js";
 import { steadyMouse } from "./steady.js";
 
 const $ = id => document.getElementById(id);
@@ -174,7 +174,7 @@ async function start() {
   } });
   renderLists();
   initSheet({ chapterLabel: p => { const n = book.chapters.indexOf(p) + 1, name = nameOf(p).replace(/^\d+[\s_.-]+/, ""); return n ? `Chapter ${n}, ${name}` : name; },
-    status: t => showStatus(t), changed: () => showStatus(""), saveAll: () => save(current),
+    status: t => showStatus(t), changed: () => showStatus(""), saveAll: () => save(),
     editTemplate: kind => editTemplateOn(kind), afterTemplate: () => { if (current) showSheet(current); },
     defectsChanged: () => { refreshDefects(); refreshMarks(); } });
   initDefects({ view: () => view, current: () => current, store, changed: () => refreshMarks(), status: t => showStatus(t),
@@ -183,8 +183,8 @@ async function start() {
     label: p => { const n = book.chapters.indexOf(p) + 1; return `Chapter ${n}, ${titleOf(nameOf(p))}`; } });
   await initChecklist({ current: () => current, chapters: () => book.chapters, changed: () => showStatus(""), status: t => showStatus(t),
     label: p => { const n = book.chapters.indexOf(p) + 1; return `Chapter ${n}, ${titleOf(nameOf(p))}`; } });
-  await initPrep({ changed: () => showStatus(""), saveAll: () => save(current) });
-  await initThemes({ changed: () => showStatus(""), saveAll: () => save(current), status: t => showStatus(t) });
+  await initPrep({ changed: () => showStatus(""), saveAll: () => save() });
+  await initThemes({ changed: () => showStatus(""), saveAll: () => save(), status: t => showStatus(t) });
   initPanel({ el: $("analysis"), view: () => view, store, addWord: w => addMyWord(w),
     otherLists: () => book.chapters.filter(p => p !== current && docs.get(p)).map(p => docs.get(p).stats.wordList) });
   await initGrammar({ status: t => showStatus(t), flagWord: w => addMyWord(w), redraw: redrawGrammar });
@@ -474,7 +474,7 @@ function finishStats() {
 }
 
 // ---------- status line ----------
-const hasUnsaved = () => [...docs.values()].some(isDirty) || unsavedSheets().length > 0 || prepUnsaved() || themesUnsaved() || todoUnsaved() || checklistUnsaved();
+const hasUnsaved = () => [...docs.values()].some(isDirty) || unsavedSheets().length > 0 || prepUnsaved() || themesUnsaved() || todoUnsaved() || checklistUnsaved() || unsavedTemplates().length > 0;
 let statusExtra = "";
 function showStatus(extra) {
   if (extra !== undefined) statusExtra = extra;
@@ -503,12 +503,12 @@ async function openChapter(path) {
   if (old && view) { old.state = view.state; old.notesState = notesView.state; old.scroll = pageScroll(); }
   if (!d.state) d.state = makeState(tidied(d.savedBody), {
     eol: d.parts.eol,
-    onSave: () => save(d.path),   // d.path follows the file if the chapter is renamed
+    onSave: () => save(),
     onChange: () => { scheduleStats(); showStatus(""); },
   });
   if (!d.notesState) d.notesState = makePlainState(d.savedNotes, {
     eol: d.parts.eol,
-    onSave: () => save(d.path),
+    onSave: () => save(),
     onChange: () => { showStatus(""); showNotes(d); },
   });
   current = path;
@@ -545,47 +545,61 @@ async function saveCopy() {
   if (r.status === 200) showStatus("Copy saved");
   else if (r.status !== 204) alert("Do Tell couldn't save the copy: " + (r.error || "unknown problem"));
 }
-const unsavedNames = () => [...docs.values()].filter(isDirty).map(d => nameOf(d.path)).concat(unsavedSheets().map(s => nameOf(s.path).replace(/\.md$/, "")), prepUnsaved() ? ["Prep"] : [], themesUnsaved() ? ["Themes"] : [], todoUnsaved() ? ["To Do"] : [], checklistUnsaved() ? ["1st Draft"] : []);
+const unsavedNames = () => [...docs.values()].filter(isDirty).map(d => nameOf(d.path)).concat(unsavedSheets().map(s => nameOf(s.path).replace(/\.md$/, "")), prepUnsaved() ? ["Prep"] : [], themesUnsaved() ? ["Themes"] : [], todoUnsaved() ? ["To Do"] : [], checklistUnsaved() ? ["1st Draft"] : [], unsavedTemplates());
 
 // The Prep notes, the book's themes, the To Do list and the checklist's ticks. Resolves to true if any was saved.
 async function saveExtras() { const a = await savePrep(), b = await saveTodo(), c = await saveChecklist(), d = await saveThemes(); return a || b || c || d; }
 
-async function save(path = current) {
-  let sheetSaved = false;
-  if (unsavedSheets().length && !busy) { busy = true; try { sheetSaved = await saveSheets(); } finally { busy = false; } }
-  if (!busy) { busy = true; try { sheetSaved = await saveExtras() || sheetSaved; } finally { busy = false; } }
-  const d = docs.get(path);
-  if (!d || busy) return;
-  if (d.conflict) { showBanner(); return; }
-  if (!isDirty(d)) { showStatus(sheetSaved ? "Saved " + clock() : "Saved (nothing changed)"); return; }
-  busy = true;
-  showStatus("Saving…");
-  const body = bodyOf(d), notes = notesOf(d);
-  const text = joinChapter(d.parts, body, notes);
-  try {
-    const r = await api.write(file(path), text, d.hash);
-    if (r.status === 200) {
-      // Split again: a chapter that just got its first notes now has a [NOTES] heading.
-      Object.assign(d, { raw: text, hash: r.hash, parts: splitChapter(text), savedBody: body, savedNotes: notes });
-      if (path === current) showStatus("Saved " + clock());
-    } else if (r.status === 409) {
-      await enterConflict(d);
-    } else {
-      alert("Do Tell couldn't save “" + nameOf(path) + "”: " + (r.error || "unknown problem") + "\nYour text is still here, unsaved.");
+// ⌘S saves everything with unsaved changes: every chapter and its notes, the breakdown sheets, and the lists above.
+// Saves run one at a time, so pressing ⌘S twice, or quitting straight after it, never trips over a save under way.
+let saving = Promise.resolve(), waiting = null;   // the last save asked for; and one that hasn't started yet
+function inTurn(work) {
+  const run = saving.then(async () => {
+    while (busy) await new Promise(r => setTimeout(r, 30));   // chapters are being moved or renamed: wait for that
+    busy = true;
+    try { return await work(); }
+    catch (e) {
+      alert("Do Tell couldn't reach the helper to save. Is the Do Tell window (python3 tell.py) still running?\nYour text is still here, unsaved.");
       showStatus("Not saved");
-    }
-  } catch (e) {
-    alert("Do Tell couldn't reach the helper to save. Is the Do Tell window (python3 tell.py) still running?\nYour text is still here, unsaved.");
-    showStatus("Not saved");
-  } finally {
-    busy = false;
-  }
+    } finally { busy = false; }
+  });
+  saving = run;
+  return run;
+}
+function save() {
+  if (!waiting) waiting = inTurn(() => { waiting = null; return saveEverything(); });
+  return waiting;
+}
+// Resolves once any save under way has finished (or after a few seconds, so quitting can't get stuck on one).
+const settled = () => Promise.race([saving, new Promise(r => setTimeout(r, 5000))]);
+
+async function saveEverything() {
+  const before = unsavedNames().length;
+  const open = docs.get(current);
+  for (const d of [...docs.values()].sort((a, b) => (b === open) - (a === open))) await saveChapter(d);
+  const sheetsSaved = unsavedSheets().length > 0 && await saveSheets();
+  const extrasSaved = await saveExtras();
+  await saveTemplates();
+  // Say so if anything couldn't be saved, since it may not be on screen.
+  const left = unsavedNames();
+  showStatus(left.length ? "Not saved: " + left.join(", ") : before || sheetsSaved || extrasSaved ? "Saved " + clock() : "Saved (nothing changed)");
 }
 
-async function saveAll() {
-  for (const p of book.chapters) { const d = docs.get(p); if (d && isDirty(d) && !d.conflict) await save(p); }
-  if (unsavedSheets().length) { busy = true; try { await saveSheets(); } finally { busy = false; } showStatus(""); }
-  if (await saveExtras()) showStatus("");
+// Saves one chapter if it has changed, never over a newer version on disk.
+async function saveChapter(d) {
+  if (d.conflict) { if (d.path === current) showBanner(); return; }
+  if (!isDirty(d)) return;
+  const body = bodyOf(d), notes = notesOf(d);
+  const text = joinChapter(d.parts, body, notes);
+  const r = await api.write(file(d.path), text, d.hash);
+  if (r.status === 200) {
+    // Split again: a chapter that just got its first notes now has a [NOTES] heading.
+    Object.assign(d, { raw: text, hash: r.hash, parts: splitChapter(text), savedBody: body, savedNotes: notes });
+  } else if (r.status === 409) {
+    await enterConflict(d);
+  } else {
+    alert("Do Tell couldn't save “" + nameOf(d.path) + "”: " + (r.error || "unknown problem") + "\nYour text is still here, unsaved.");
+  }
 }
 
 // ---------- changes made in other apps ----------
@@ -669,7 +683,8 @@ async function keepMine(d) {
   d.savedNotes = null;
   showBanner();
   showNotes(d);
-  await save(d.path);
+  await inTurn(() => saveChapter(d));
+  showStatus(isDirty(d) ? "Not saved" : "Saved " + clock());
 }
 
 async function reloadPatterns(focus) {
@@ -1242,8 +1257,9 @@ $("table").addEventListener("click", e => {
 });
 window.addEventListener("keydown", e => {
   if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "s") {
+    if (e.defaultPrevented) return;   // already saved from the text box you're typing in
     e.preventDefault();
-    e.altKey ? saveAll() : save();
+    save();
   }
   if ((e.metaKey || e.ctrlKey) && e.shiftKey && e.key.toLowerCase() === "m") { e.preventDefault(); addMyWord(); }
   // ⌥⌘↑ / ⌥⌘↓ (Ctrl+Alt+↑ / ↓ off the Mac): move the chapter you're reading.
@@ -1335,7 +1351,7 @@ const step = n => { const i = book.chapters.indexOf(current) + n; if (i >= 0 && 
 // About Do Tell: the shell passes its version and how far the page is zoomed; the picture is put beside the page when the app is built.
 // Just the picture, the name and the version: no tagline and no license line (Dave's choice; the license is undecided).
 window.tell = { about: (version, zoom) => showAbout({ name: "Do Tell", version, zoom, icon: "icon.png" }),
-  save, saveAll, openChapter, hasUnsaved,
+  save, saveAll: save, settled, openChapter, hasUnsaved,
   chapters: () => book.chapters, current: () => current, docs, book,
   undo: () => view && undo(focusedView()), redo: () => view && redo(focusedView()),
   find: () => view && openSearchPanel(view),

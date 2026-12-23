@@ -13,12 +13,12 @@ zsh app/build.sh
 That makes `build/Do Tell.app`. Drag it to Applications if you like.
 The first time it opens, it asks for a book folder, and after that it reopens the last one. Use File ▸ Open Book Folder… (⌘O) to switch books.
 
-- ⌘S saves the chapter, and ⌥⌘S saves every chapter with changes.
+- ⌘S saves everything with unsaved changes, not only the chapter you're in.
 - If any chapter has unsaved edits, the red close button shows a dot. Tell then asks before quitting or switching books.
 - ⌥⌘[ and ⌥⌘] move to the previous and next chapter. ⇧⌥⌘D fades the narration, and ⌥⌘T shows the chapter table.
 - Misspelled words get a red dotted underline from the Mac spell checker. Tell draws the underline itself, so it shows as soon as a chapter opens. Right-click an underlined word for suggestions, to add it to this book's dictionary or to the Mac's (which every app uses), or to ignore it for this session (until you quit). The same menu can flag it as a word to avoid, under its own Style heading. Turn it off under Edit ▸ Spelling.
 
-To check the app on a copy of a book (never on the real one), run it with one of the test scripts in `tools/` (`app-selftest.js` for saving, `app-chaptertest.js` for chapter changes, `app-liststest.js` for the word lists, `app-menutest.js`, `app-workbenchtest.js` for the layout, `app-defectstest.js` for the Defects tab and sheet indenting, `app-preptest.js` for the Prep tab, `app-themestest.js` for the Themes tab, `app-checklisttest.js` for the 1st Draft tab, `app-todotest.js` for the To Do tab, `app-spacetest.js` for one space between sentences, `app-gradetest.js` for the reading grade in the status bar, `app-notestest.js` for a chapter's notes, `app-dictionarytest.js` for the book's dictionary, `app-mousetest.js` for accidental presses while scrolling). Test runs keep their settings in a scratch folder, apart from yours:
+To check the app on a copy of a book (never on the real one), run it with one of the test scripts in `tools/` (`app-selftest.js` and `app-savetest.js` for saving, `app-quittest.js` for saving and then quitting straight away, `app-chaptertest.js` for chapter changes, `app-liststest.js` for the word lists, `app-menutest.js`, `app-workbenchtest.js` for the layout, `app-defectstest.js` for the Defects tab and sheet indenting, `app-preptest.js` for the Prep tab, `app-themestest.js` for the Themes tab, `app-checklisttest.js` for the 1st Draft tab, `app-todotest.js` for the To Do tab, `app-spacetest.js` for one space between sentences, `app-gradetest.js` for the reading grade in the status bar, `app-notestest.js` for a chapter's notes, `app-dictionarytest.js` for the book's dictionary, `app-mousetest.js` for accidental presses while scrolling). Test runs keep their settings in a scratch folder, apart from yours:
 `"build/Do Tell.app/Contents/MacOS/Tell" "<copy of book folder>" --test-script tools/app-selftest.js`
 
 ## The window: the Workbench
@@ -178,7 +178,7 @@ Point it at any folder of .md chapters.
   It skips files starting `00_`, files ending ` - cbs`, Index.md and any Review Patterns.md.
 - **Word lists**: Tell's own (see above). To copy them the first time, it looks for `Review Patterns.md` in the book folder, then in a `QA` folder inside it, then in the folder above, then in a `QA` folder next to the book.
 - Inside the book folder, Tell writes the chapter files, their breakdown sheets and Index.md, plus four files of its own once you use them: Themes.md, To Do.md, First Draft Checklist.md and Book Dictionary.md. Its settings are kept elsewhere. It renames and trashes files only when you ask, in the chapter list, the Chapter table or the Chapter menu.
-- **Saving** (⌘S, or ⌘⌥S to save every chapter with changes) writes only the text you see.
+- **Saving** (⌘S) saves everything with unsaved changes: every chapter and its notes, breakdown sheets, Prep, Themes, To Do and the 1st Draft ticks. It writes only the text you see. If something can't be saved because another app changed it, the status bar names it.
   Frontmatter at the top of a chapter isn't shown, and is put back exactly as it was. The file is written in one step, so it is never left half saved.
 - **Changes from Typora or Obsidian**: Tell checks every second and a half.
   If you have no unsaved edits in that chapter, it quietly loads the new version. If you do, it saves nothing over the newer file and asks which version you want.

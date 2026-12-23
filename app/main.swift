@@ -556,7 +556,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
         }
     }
     @objc func save(_ s: Any?) { js("tell.save()") }
-    @objc func saveAll(_ s: Any?) { js("tell.saveAll()") }
     @objc func undoEdit(_ s: Any?) { js("tell.undo()") }
     @objc func redoEdit(_ s: Any?) { js("tell.redo()") }
     @objc func find(_ s: Any?) { js("tell.find()") }
@@ -640,10 +639,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
     /// (everything saved, or the person chose Don't Save), or `done(false)` to stay.
     func confirmUnsaved(_ done: @escaping (Bool) -> Void) {
         guard hasUnsaved else { return done(true) }
-        // Ask the page which chapters have unsaved edits, so the question can name them.
-        web.callAsyncJavaScript("return tell.unsavedNames();", arguments: [:], in: nil, in: .page) { [weak self] r in
+        // Let a save that's still under way finish, then ask the page what is unsaved, so the question
+        // can name it. If nothing is (⌘S, then ⌘Q straight after), there's nothing to ask.
+        web.callAsyncJavaScript("await tell.settled(); return tell.unsavedNames();", arguments: [:], in: nil, in: .page) { [weak self] r in
             var names: [String] = []
-            if case .success(let v) = r, let n = v as? [String] { names = n }
+            if case .success(let v) = r, let n = v as? [String] {
+                if n.isEmpty { return done(true) }
+                names = n
+            }
             self?.askToSave(names, done)
         }
     }
@@ -651,12 +654,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
         let a = NSAlert()
         if names.count == 1 {
             a.messageText = "Save your changes to “\(names[0])”?"
-            a.informativeText = "This chapter has edits that aren't saved yet."
+            a.informativeText = "It has edits that aren't saved yet."
             a.addButton(withTitle: "Save")
         } else {
-            a.messageText = names.isEmpty ? "Save your changes first?" : "Save your changes to \(names.count) chapters?"
-            a.informativeText = names.isEmpty ? "Some chapters have edits that aren't saved yet."
-                : "These chapters have edits that aren't saved yet:\n" + names.map { "• " + $0 }.joined(separator: "\n")
+            a.messageText = names.isEmpty ? "Save your changes first?" : "Save your changes to \(names.count) files?"
+            a.informativeText = names.isEmpty ? "Some of your edits aren't saved yet."
+                : "These have edits that aren't saved yet:\n" + names.map { "• " + $0 }.joined(separator: "\n")
             a.addButton(withTitle: "Save All")
         }
         a.addButton(withTitle: "Cancel")
@@ -666,7 +669,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
             switch answer {
             case .alertFirstButtonReturn:
                 self.web.callAsyncJavaScript("await tell.saveAll(); return tell.hasUnsaved();", arguments: [:], in: nil, in: .page) { r in
-                    // If a chapter clashed with another app, stay so you can decide.
+                    // If a file clashed with another app, stay so you can decide.
                     if case .success(let v) = r, (v as? Bool) == false { done(true) } else { done(false) }
                 }
             case .alertThirdButtonReturn: done(true)
@@ -740,7 +743,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
         _ = menu("File", [
             item("Open Book Folder…", #selector(openFolder(_:)), "o", target: self), sep(),
             item("Save", #selector(save(_:)), "s", target: self),
-            item("Save All Chapters", #selector(saveAll(_:)), "s", [.command, .option], target: self),
             item("Save a Copy As…", #selector(saveCopy(_:)), "s", [.command, .shift], target: self), sep(),
             item("Close Window", #selector(NSWindow.performClose(_:)), "w"),
         ])
