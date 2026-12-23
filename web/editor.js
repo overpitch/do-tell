@@ -355,9 +355,33 @@ const plainMarks = ViewPlugin.fromClass(class {
   }
 }, { decorations: v => v.decorations });
 
+// For plain text that's read more than edited (the Themes tab): bold and italics drawn as such, their markers
+// faint on the line you're on and hidden elsewhere, as in the chapter. formatStyles adds underline and the rest.
+const BOLD_ITALIC = /(\*{3})(?![\s*])([^*]+?)(?<!\s)\*{3}(?!\*)|(\*{2})(?![\s*])(.+?)(?<!\s)\*{2}(?!\*)|(?<![\w*])(\*)(?![\s*])([^*]+?)(?<!\s)\*(?![\w*])/g;
+const hiddenMark = Decoration.replace({});
+const boldItalic = [null, "ital", "bold", "bold ital"].map(c => c && Decoration.mark({ class: c }));
+const styledMarks = ViewPlugin.fromClass(class {
+  constructor(view) { this.decorations = this.build(view); }
+  update(u) { if (u.docChanged || u.viewportChanged || u.selectionSet || u.focusChanged) this.decorations = this.build(u.view); }
+  build(view) {
+    const b = new RangeSetBuilder(), { state } = view;
+    for (const { from, to } of view.visibleRanges) for (let pos = from; pos <= to;) {
+      const line = state.doc.lineAt(pos);
+      const here = view.hasFocus && state.selection.ranges.some(r => r.from <= line.to && r.to >= line.from);
+      for (const m of line.text.matchAll(BOLD_ITALIC)) {
+        const n = (m[1] || m[3] || m[5]).length, s = line.from + m.index, e = s + m[0].length, mark = here ? faintMark : hiddenMark;
+        b.add(s, s + n, mark); b.add(s + n, e - n, boldItalic[n]); b.add(e - n, e, mark);
+      }
+      pos = line.to + 1;
+    }
+    return b.finish();
+  }
+}, { decorations: p => p.decorations });
+
 // A plain text editor, for breakdown sheets and templates: your notes exactly as written,
 // no pattern colors, no hidden markers, no paragraph tricks. Spelling, smart quotes and one space between sentences still apply.
-export function makePlainState(text, { eol = "\n", onSave, onChange }) {
+// styled: bold, italics and underline are drawn, with their markers hidden (see styledMarks above).
+export function makePlainState(text, { eol = "\n", onSave, onChange, styled = false }) {
   return EditorState.create({
     doc: text,
     extensions: [
@@ -379,6 +403,7 @@ export function makePlainState(text, { eol = "\n", onSave, onChange }) {
       EditorView.inputHandler.of(smartQuote),
       EditorView.inputHandler.of(sentenceSpace),
       plainMarks,
+      styled ? [styledMarks, formatStyles] : [],
     ],
   });
 }

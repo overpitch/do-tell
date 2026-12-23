@@ -579,6 +579,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
     @objc func editQuestionsTemplate(_ s: Any?) { js("tell.editQuestionsTemplate()") }
     @objc func toggleDefects(_ s: Any?) { js("tell.toggleDefects()") }
     @objc func togglePrep(_ s: Any?) { js("tell.togglePrep()") }
+    @objc func toggleThemes(_ s: Any?) { js("tell.toggleThemes()") }
     @objc func toggleTodo(_ s: Any?) { js("tell.toggleTodo()") }
     @objc func toggleChecklist(_ s: Any?) { js("tell.toggleChecklist()") }
     @objc func format(_ s: NSMenuItem) {
@@ -814,15 +815,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
             // The two side columns. ⇧⌘L is Typora's key for its sidebar.
             item("Chapter List", #selector(toggleChapterList(_:)), "l", [.command, .shift], target: self),
             item("Tools", #selector(toggleTools(_:)), "0", [.command, .option], target: self), sep(),
-            // The eight tabs of the tools column, in order. The same key again puts the tab away.
+            // The nine tabs of the tools column, in order. The same key again puts the tab away.
             item("Prep", #selector(togglePrep(_:)), "1", [.command, .option], target: self),
-            item("Design", #selector(toggleQuestions(_:)), "2", [.command, .option], target: self),
-            item("Breakdown", #selector(toggleSheet(_:)), "3", [.command, .option], target: self),
-            item("Highlights", #selector(toggleHighlights(_:)), "4", [.command, .option], target: self),
-            item("Analysis", #selector(toggleAnalysis(_:)), "5", [.command, .option], target: self),
-            item("Defects", #selector(toggleDefects(_:)), "6", [.command, .option], target: self),
-            item("1st Draft", #selector(toggleChecklist(_:)), "7", [.command, .option], target: self),
-            item("To Do", #selector(toggleTodo(_:)), "8", [.command, .option], target: self),
+            item("Themes", #selector(toggleThemes(_:)), "2", [.command, .option], target: self),
+            item("Design", #selector(toggleQuestions(_:)), "3", [.command, .option], target: self),
+            item("Breakdown", #selector(toggleSheet(_:)), "4", [.command, .option], target: self),
+            item("Highlights", #selector(toggleHighlights(_:)), "5", [.command, .option], target: self),
+            item("Analysis", #selector(toggleAnalysis(_:)), "6", [.command, .option], target: self),
+            item("Defects", #selector(toggleDefects(_:)), "7", [.command, .option], target: self),
+            item("1st Draft", #selector(toggleChecklist(_:)), "8", [.command, .option], target: self),
+            item("To Do", #selector(toggleTodo(_:)), "9", [.command, .option], target: self),
             // The keys these had before the tabs still work.
             hiddenKey("Analysis", #selector(toggleAnalysis(_:)), "a", [.command, .option]),
             hiddenKey("Breakdown", #selector(toggleSheet(_:)), "b", [.command, .option]),

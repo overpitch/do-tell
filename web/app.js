@@ -23,6 +23,7 @@ import { initTodo, setTodoOpen, refreshTodo, refreshTodoMark, openTodos, saveTod
 import { initChecklist, setChecklistOpen, refreshChecklist, refreshChecklistMark, checklistOf, saveChecklist, watchChecklist, checklistUnsaved, checklistRenamed } from "./checklistpanel.js";
 import { initBookWords, bookWords, addBookWord, readBookWords, saveBookWords, watchBookWords, baseOf, FILE as DICTIONARY } from "./bookwords.js";
 import { initPrep, savePrep, prepUnsaved, prepView } from "./prep.js";
+import { initThemes, saveThemes, watchThemes, themesUnsaved, themesView } from "./themes.js";
 import { openDefects, syncHeadings, sameApartFromHeading, templateText, initSheet, ensureSheet, showSheet, saveSheets, watchSheets, unsavedSheets, renamed as sheetsRenamed, editTemplate, closeTemplate, editingTemplate, sheetView, questionsView, newSheetText } from "./sheet.js";
 import { steadyMouse } from "./steady.js";
 
@@ -183,6 +184,7 @@ async function start() {
   await initChecklist({ current: () => current, chapters: () => book.chapters, changed: () => showStatus(""), status: t => showStatus(t),
     label: p => { const n = book.chapters.indexOf(p) + 1; return `Chapter ${n}, ${titleOf(nameOf(p))}`; } });
   await initPrep({ changed: () => showStatus(""), saveAll: () => save(current) });
+  await initThemes({ changed: () => showStatus(""), saveAll: () => save(current), status: t => showStatus(t) });
   initPanel({ el: $("analysis"), view: () => view, store, addWord: w => addMyWord(w),
     otherLists: () => book.chapters.filter(p => p !== current && docs.get(p)).map(p => docs.get(p).stats.wordList) });
   await initGrammar({ status: t => showStatus(t), flagWord: w => addMyWord(w), redraw: redrawGrammar });
@@ -472,7 +474,7 @@ function finishStats() {
 }
 
 // ---------- status line ----------
-const hasUnsaved = () => [...docs.values()].some(isDirty) || unsavedSheets().length > 0 || prepUnsaved() || todoUnsaved() || checklistUnsaved();
+const hasUnsaved = () => [...docs.values()].some(isDirty) || unsavedSheets().length > 0 || prepUnsaved() || themesUnsaved() || todoUnsaved() || checklistUnsaved();
 let statusExtra = "";
 function showStatus(extra) {
   if (extra !== undefined) statusExtra = extra;
@@ -543,10 +545,10 @@ async function saveCopy() {
   if (r.status === 200) showStatus("Copy saved");
   else if (r.status !== 204) alert("Do Tell couldn't save the copy: " + (r.error || "unknown problem"));
 }
-const unsavedNames = () => [...docs.values()].filter(isDirty).map(d => nameOf(d.path)).concat(unsavedSheets().map(s => nameOf(s.path).replace(/\.md$/, "")), prepUnsaved() ? ["Prep"] : [], todoUnsaved() ? ["To Do"] : [], checklistUnsaved() ? ["1st Draft"] : []);
+const unsavedNames = () => [...docs.values()].filter(isDirty).map(d => nameOf(d.path)).concat(unsavedSheets().map(s => nameOf(s.path).replace(/\.md$/, "")), prepUnsaved() ? ["Prep"] : [], themesUnsaved() ? ["Themes"] : [], todoUnsaved() ? ["To Do"] : [], checklistUnsaved() ? ["1st Draft"] : []);
 
-// The Prep notes, the To Do list and the checklist's ticks. Resolves to true if any was saved.
-async function saveExtras() { const a = await savePrep(), b = await saveTodo(), c = await saveChecklist(); return a || b || c; }
+// The Prep notes, the book's themes, the To Do list and the checklist's ticks. Resolves to true if any was saved.
+async function saveExtras() { const a = await savePrep(), b = await saveTodo(), c = await saveChecklist(), d = await saveThemes(); return a || b || c || d; }
 
 async function save(path = current) {
   let sheetSaved = false;
@@ -736,7 +738,7 @@ async function restoreIgnoredGrammar() {
 // The book's own dictionary (Book Dictionary.md): words the spell check accepts in this book only.
 function redrawSpelling() {
   setGrammarWords(bookWords());
-  for (const v of [view, notesView, sheetView(), questionsView(), prepView()]) if (v) v.dispatch({ effects: spellRefresh.of(null) });
+  for (const v of [view, notesView, sheetView(), questionsView(), prepView(), themesView()]) if (v) v.dispatch({ effects: spellRefresh.of(null) });
 }
 async function addToDictionary(word) {
   const r = await addBookWord(word);
@@ -809,6 +811,7 @@ async function watch() {
     if (!busy) await watchSheets();
     if (!busy) await watchTodo();
     if (!busy) await watchChecklist();
+    if (!busy) await watchThemes();
     await watchBookWords();
   } catch (e) {
     showStatus("Can't reach the Do Tell helper. Is it still running?");
@@ -1073,7 +1076,7 @@ function tableEvents() {
 
 // ---------- the Workbench: which columns show, which tab, and the two big panels ----------
 // In the order the work goes: getting ready to write, then revising, then the list for the whole book.
-const TABS = ["prep", "design", "breakdown", "highlights", "analysis", "defects", "checklist", "todo"];
+const TABS = ["prep", "themes", "design", "breakdown", "highlights", "analysis", "defects", "checklist", "todo"];
 const pageEl = document.querySelector("main");
 const ui = { tab: "highlights", back: "highlights", backHidden: false, hideList: false, hideTools: false };
 let over = null;        // the big panel open over the work area: "table", "lists" or none
@@ -1211,7 +1214,7 @@ const toggleOver = which => setOver(over === which ? null : which);
 
 tableEvents();
 listEvents();
-// Each tab's tip names its key (the app's View menu has the same seven, in the same order).
+// Each tab's tip names its key (the app's View menu has the same ones, in the same order).
 document.querySelectorAll(".tabs [data-tab]").forEach((t, i) => { t.dataset.label = t.textContent; t.title = `${t.textContent} (${key("mod+alt+" + (i + 1))})`; });
 document.querySelector(".tabs").addEventListener("click", e => { const t = e.target.closest("[data-tab]"); if (t) showTab(t.dataset.tab); });
 document.querySelector(".tabs").addEventListener("keydown", e => {
@@ -1231,7 +1234,7 @@ window.addEventListener("keydown", e => {
   e.preventDefault();
   setOver(null);
 });
-const focusedView = () => [notesView, sheetView(), questionsView(), prepView()].find(v => v && v.hasFocus) || view;
+const focusedView = () => [notesView, sheetView(), questionsView(), prepView(), themesView()].find(v => v && v.hasFocus) || view;
 
 $("table").addEventListener("click", e => {
   const a = e.target.closest("a[data-open]");
@@ -1353,6 +1356,7 @@ window.tell = { about: (version, zoom) => showAbout({ name: "Do Tell", version, 
   toggleTodo: () => toggleTab("todo"),
   toggleChecklist: () => toggleTab("checklist"),
   togglePrep: () => toggleTab("prep"), prepView,
+  toggleThemes: () => toggleTab("themes"), themesView,
   editQuestionsTemplate: () => editTemplateOn("questions"),
   undoChapter, chapterCommand, moveChapter, newChapter, addToBook, removeFromBook, trashChapter, renameChapter, setNumbering, isNumbered,
   view: () => view, notesView: () => notesView, ready: () => !!(view && current),

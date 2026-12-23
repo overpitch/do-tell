@@ -8,7 +8,7 @@
   --times:"Times New Roman",Times,"Liberation Serif","Nimbus Roman",serif;
   --courier:"Courier New",Courier,"Liberation Mono","Nimbus Mono PS",monospace;
   --mono:Menlo,Consolas,"Liberation Mono","DejaVu Sans Mono",monospace;
-  --top-h:48px;--status-h:28px;--tabs-h:42px;--list-w:232px;--tools-w:472px}
+  --top-h:48px;--status-h:28px;--tabs-h:42px;--list-w:232px;--tools-w:522px}
 @media (prefers-color-scheme:dark){:root{--bg:#1c1c1e;--fg:#e8e6e1;--mut:#9a9aa0;--line:#3a3a3e;--link:#8ab4f8;--warn:#3b3420;--warn-line:#7a6a30;
   --sel:#323236;--btn:#2c2c2e;--btn-line:#48484a;--sw-off:#636366;--page:#232325;--ink:var(--fg);--defect:#f06292;--grammar:#7ab0ff;--ok:#66bb6a}}
 
@@ -18,8 +18,8 @@ html{background:var(--bg);color-scheme:light dark}
 body{background:var(--bg);color:var(--fg);font:18px/1.7 var(--serif)}
 [hidden]{display:none !important}
 a{color:var(--link)}
-/* The Breakdown and Prep tabs need room to write in, so the tools column widens; Design shares the work area in halves. */
-body.tab-breakdown,body.tab-prep{--tools-w:clamp(472px,38vw,500px)}
+/* The Breakdown, Prep and Themes tabs need room to write in, so the tools column widens; Design shares the work area in halves. */
+body.tab-breakdown,body.tab-prep,body.tab-themes{--tools-w:clamp(522px,38vw,540px)}
 body.tab-design{--tools-w:calc((100vw - var(--list-w)) / 2)}
 body.hide-list{--list-w:0px}
 body.hide-tools{--tools-w:0px}
@@ -87,7 +87,7 @@ body.tab-defects .ch .todo.some,body.tab-todo .ch .todo.some,body.tab-checklist 
 .out span{flex:1;min-width:0;overflow-wrap:anywhere}
 #chapters>footer{flex:none;border-top:1px solid var(--line);padding:10px 16px 12px;display:flex;flex-direction:column;align-items:flex-start;gap:8px;color:var(--mut);font-size:13px}
 
-/* ---------- the tools column (right): seven tabs ---------- */
+/* ---------- the tools column (right): nine tabs ---------- */
 .tabs{flex:none;display:flex;justify-content:flex-end;gap:4px;height:var(--tabs-h);box-sizing:border-box;padding:0 8px;border-bottom:1px solid var(--line)}
 .tabs button{display:inline-flex;flex-direction:column;justify-content:center;white-space:nowrap;font:12.5px/1.2 var(--ui);background:none;border:0;border-bottom:2px solid transparent;border-top:2px solid transparent;color:var(--mut);padding:0 2px;margin-bottom:-1px;cursor:pointer}
 .tabs button:hover{color:var(--fg)}
@@ -184,7 +184,7 @@ body.tab-checklist .ch .todo.some.first{background:var(--ok)}
 /* Breakdown and Design tabs: the chapter's sheet and its Scene Design questions, plain text, flush left.
    On Design the chapter steps aside: the questions take the left half, the sheet the right. */
 .side{display:none}
-body.show-sheet #sheet,body.tab-prep #prep{display:flex;flex-direction:column}
+body.show-sheet #sheet,body.tab-prep #prep,body.tab-themes #themes{display:flex;flex-direction:column}
 body.show-questions #questions{display:flex;flex-direction:column;position:fixed;top:var(--top-h);bottom:var(--status-h);left:var(--list-w);right:var(--tools-w);
   box-sizing:border-box;padding-top:var(--tabs-h);z-index:3;background:var(--bg)}
 body.show-questions #questions::before{content:"";position:absolute;top:calc(var(--tabs-h) - 1px);left:0;right:0;border-top:1px solid var(--line)}
@@ -206,6 +206,8 @@ body.show-questions main{display:none}
 .side-editor .misspelt{text-decoration:underline dotted #e0262b;text-decoration-thickness:2px;text-underline-offset:3px;text-decoration-skip-ink:none}
 .side.editing-template{box-shadow:inset 4px 0 0 #e0a000}
 .side-editor .md-mark{color:var(--mut);opacity:.5}
+.side-editor .bold{font-weight:bold}
+.side-editor .ital{font-style:italic}
 .side-editor .plain-h{font-weight:bold;font-size:1.15em}
 /* Lists and indenting: a list item sits one stop in; blank space at the start of a line moves it in a stop at a time.
    Lines that wrap line up under their own text. Only how it's drawn; the file keeps what was typed. */
@@ -239,11 +241,11 @@ body.show-questions main{display:none}
 #editor .cm-searchMatch-selected{background:#ffd76e66}
 body.only-dialog #editor .nar,body.only-narration #editor .dlg{opacity:.13}
 /* Format menu styles: underline, strike, code, math, comments */
-#editor .fmt-u{text-decoration:underline}
-#editor .fmt-s{text-decoration:line-through}
-#editor .fmt-code{font-family:var(--mono);font-size:.88em;background:rgba(127,127,127,.13);border-radius:3px;padding:0 .15em}
-#editor .fmt-math{font-style:italic;color:#6a4fb0}
-#editor .fmt-comment{color:var(--mut);font-size:.9em}
+#editor .fmt-u,.side-editor .fmt-u{text-decoration:underline}
+#editor .fmt-s,.side-editor .fmt-s{text-decoration:line-through}
+#editor .fmt-code,.side-editor .fmt-code{font-family:var(--mono);font-size:.88em;background:rgba(127,127,127,.13);border-radius:3px;padding:0 .15em}
+#editor .fmt-math,.side-editor .fmt-math{font-style:italic;color:#6a4fb0}
+#editor .fmt-comment,.side-editor .fmt-comment{color:var(--mut);font-size:.9em}
 
 /* The chapter's [NOTES] section, below the chapter, editable as plain notes */
 .notes{margin-top:3rem;border-top:1px solid var(--line);padding-top:1rem}
