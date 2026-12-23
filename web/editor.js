@@ -11,6 +11,7 @@ import { analyzeParagraph, unwiki } from "./analysis.js";
 import { spelling, nativeSpelling } from "./spelling.js";
 import { grammar } from "./grammar.js";
 import { analysisMarks } from "./marks.js";
+import { spaceTyped, oneSpaced } from "./spaces.js";
 import { KEYS, format, formatStyles } from "./format.js";
 export { undo, redo, openSearchPanel };
 
@@ -32,6 +33,21 @@ function smartQuote(view, from, to, text) {
   view.dispatch({ changes: { from, to, insert: curly }, selection: { anchor: from + 1 }, userEvent: "input.type", scrollIntoView: true });
   return true;
 }
+
+// One space between sentences: a second one typed after a sentence is quietly left out.
+// (app.js takes out the ones already in the chapter when it opens.)
+let oneSpace = true;
+export function setOneSpace(on) { oneSpace = on; }
+function sentenceSpace(view, from, to, text) {
+  if (!oneSpace || text !== " " || view.state.selection.ranges.length > 1) return false;
+  const { doc } = view.state;
+  const what = spaceTyped(doc.sliceString(doc.lineAt(from).from, from), doc.sliceString(to, doc.lineAt(to).to));
+  if (what === "type") return false;
+  // Any selected text the space was typed over still goes.
+  view.dispatch({ changes: { from, to }, selection: { anchor: from + (what === "step" ? 1 : 0) }, userEvent: "input.type", scrollIntoView: true });
+  return true;
+}
+const pastedSpaces = EditorView.clipboardInputFilter.of(text => oneSpace ? oneSpaced(text) : text);
 
 const BOLD = /\*\*([^*\n]+?)\*\*/g;
 const hidden = Decoration.replace({});
@@ -226,6 +242,8 @@ export function makeState(text, { eol = "\n", onSave, onChange }) {
       highlighter,
       formatStyles,
       EditorView.inputHandler.of(smartQuote),
+      EditorView.inputHandler.of(sentenceSpace),
+      pastedSpaces,
     ],
   });
 }
@@ -338,7 +356,7 @@ const plainMarks = ViewPlugin.fromClass(class {
 }, { decorations: v => v.decorations });
 
 // A plain text editor, for breakdown sheets and templates: your notes exactly as written,
-// no pattern colors, no hidden markers, no paragraph tricks. Spelling and smart quotes still apply.
+// no pattern colors, no hidden markers, no paragraph tricks. Spelling, smart quotes and one space between sentences still apply.
 export function makePlainState(text, { eol = "\n", onSave, onChange }) {
   return EditorState.create({
     doc: text,
@@ -359,6 +377,7 @@ export function makePlainState(text, { eol = "\n", onSave, onChange }) {
       spelling,
       EditorView.updateListener.of(u => { if (u.docChanged) onChange(u); }),
       EditorView.inputHandler.of(smartQuote),
+      EditorView.inputHandler.of(sentenceSpace),
       plainMarks,
     ],
   });

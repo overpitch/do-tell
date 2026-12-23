@@ -781,6 +781,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
             imageItem, sep(),
             fmt("Clear Format", "clear", "\\", .command), sep(),
             flagItem("Smart Quotes", "smart"),
+            flagItem("One Space Between Sentences", "onespace"),
         ])
         _ = menu("View", [
             item("Previous Chapter", #selector(prevChapter(_:)), "[", [.command, .option], target: self),

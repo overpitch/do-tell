@@ -18,7 +18,7 @@ The first time it opens, it asks for a book folder, and after that it reopens th
 - ⌥⌘[ and ⌥⌘] move to the previous and next chapter. ⇧⌥⌘D fades the narration, and ⌥⌘T shows the chapter table.
 - Misspelled words get a red dotted underline from the Mac spell checker. Tell draws the underline itself, so it shows as soon as a chapter opens. Right-click an underlined word for suggestions, to add it to this book's dictionary or to the Mac's (which every app uses), or to ignore it for this session (until you quit). The same menu can flag it as a word to avoid, under its own Style heading. Turn it off under Edit ▸ Spelling.
 
-To check the app on a copy of a book (never on the real one), run it with one of the test scripts in `tools/` (`app-selftest.js` for saving, `app-chaptertest.js` for chapter changes, `app-liststest.js` for the word lists, `app-menutest.js`, `app-workbenchtest.js` for the layout, `app-defectstest.js` for the Defects tab and sheet indenting, `app-preptest.js` for the Prep tab, `app-checklisttest.js` for the 1st Draft tab, `app-todotest.js` for the To Do tab, `app-gradetest.js` for the reading grade in the status bar, `app-notestest.js` for a chapter's notes, `app-dictionarytest.js` for the book's dictionary). Test runs keep their settings in a scratch folder, apart from yours:
+To check the app on a copy of a book (never on the real one), run it with one of the test scripts in `tools/` (`app-selftest.js` for saving, `app-chaptertest.js` for chapter changes, `app-liststest.js` for the word lists, `app-menutest.js`, `app-workbenchtest.js` for the layout, `app-defectstest.js` for the Defects tab and sheet indenting, `app-preptest.js` for the Prep tab, `app-checklisttest.js` for the 1st Draft tab, `app-todotest.js` for the To Do tab, `app-spacetest.js` for one space between sentences, `app-gradetest.js` for the reading grade in the status bar, `app-notestest.js` for a chapter's notes, `app-dictionarytest.js` for the book's dictionary). Test runs keep their settings in a scratch folder, apart from yours:
 `"build/Do Tell.app/Contents/MacOS/Tell" "<copy of book folder>" --test-script tools/app-selftest.js`
 
 ## The window: the Workbench
@@ -42,6 +42,10 @@ View ▸ Manuscript Format (on by default) shows the chapter the way William Shu
 In manuscript format the chapter is also laid out the way the manuscript export (Smooth/export/build.py) lays it out: "Chapter N" at the top of the page (only the export drops it about three inches down, for paper submissions), the bold dateline lines at the top centered and plain, then one empty line; two or more blank lines in a row show as a centered "#" scene break; the first paragraph of a chapter and after a scene break isn't indented. The one blank line markdown needs between paragraphs takes no space, and the arrow keys step over it.
 
 Format ▸ Smart Quotes (on by default) turns a typed " or ' into a curly one as you type. Quotes already in the file, and pasted text, are left as they are.
+
+## One space between sentences
+
+Format ▸ One Space Between Sentences (on by default) leaves out the second space when you type two after a sentence, whether it ends in a period, a question mark, an exclamation mark or an ellipsis, with or without a closing quote or italics. It also takes the extra spaces out of a chapter when you open it, and out of text you paste into it. The file itself changes only when you save (⌘S), so a chapter that had some shows "Unsaved changes" as soon as it opens. Notes and breakdown sheets get the typing part only: what's already in them stays as it is.
 
 ## A chapter's notes
 

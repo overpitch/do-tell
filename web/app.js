@@ -6,7 +6,8 @@
 import { api } from "./api.js";
 import { parsePatterns, chapterStats } from "./analysis.js";
 import { splitChapter, joinChapter, parseIndex, chapterList } from "./book.js";
-import { makeState, makePlainState, makeView, setGroups, setSmartQuotes, refresh, undo, redo, openSearchPanel } from "./editor.js";
+import { extraSpaces, oneSpaced } from "./spaces.js";
+import { makeState, makePlainState, makeView, setGroups, setSmartQuotes, setOneSpace, refresh, undo, redo, openSearchPanel } from "./editor.js";
 import { setSpelling, spellRefresh } from "./spelling.js";
 import { initGrammar, setGrammar, setGrammarWords, grammarRefresh, hiddenGrammar, restoreGrammar } from "./grammar.js";
 import { sentences, rhythm, wordList } from "./analytics.js";
@@ -66,6 +67,15 @@ function notesOf(d) { const s = notesStateOf(d); return s ? s.doc.toString() : d
 const bodyDirty = d => { const s = stateOf(d); return s ? s.doc.toString() !== d.savedBody : false; };
 const notesDirty = d => { const s = notesStateOf(d); return s ? s.doc.toString() !== d.savedNotes : false; };
 function isDirty(d) { return bodyDirty(d) || notesDirty(d); }
+// One space between sentences: the open chapter is shown with the extra ones taken out. That leaves it
+// unsaved, like any edit, until ⌘S. It isn't your own edit, though, so it never causes a clash with another app.
+const tidied = body => flag("onespace") ? oneSpaced(body) : body;
+const bodyEdited = d => bodyDirty(d) && !(d.savedBody !== null && bodyOf(d) === oneSpaced(d.savedBody));
+function tidySpaces() {
+  if (!view || !docs.get(current) || !flag("onespace")) return;
+  const changes = extraSpaces(view.state.doc.toString());
+  if (changes.length) view.dispatch({ changes, userEvent: "tidy" });   // its own step for Undo, never joined to your typing
+}
 
 // ---------- loading the book ----------
 async function findIndex(rootFiles) {
@@ -488,7 +498,7 @@ async function openChapter(path) {
   finishStats();
   const old = docs.get(current);
   if (old && view) { old.state = view.state; old.notesState = notesView.state; old.scroll = pageScroll(); }
-  if (!d.state) d.state = makeState(d.savedBody, {
+  if (!d.state) d.state = makeState(tidied(d.savedBody), {
     eol: d.parts.eol,
     onSave: () => save(d.path),   // d.path follows the file if the chapter is renamed
     onChange: () => { scheduleStats(); showStatus(""); },
@@ -501,6 +511,7 @@ async function openChapter(path) {
   current = path;
   view.setState(d.state);
   notesView.setState(d.notesState);
+  tidySpaces();   // a chapter opened before, and changed since by another app or with the switch off
   store.set("last:" + book.folder, path);
   setTitle(path);
   showNotes(d);
@@ -610,7 +621,7 @@ function replaceNotes(d, notes) {
 function takeDisk(d, raw, hash) {
   const parts = splitChapter(raw);
   Object.assign(d, { raw, hash, parts, savedBody: parts.body, savedNotes: parts.notes, conflict: null });
-  replaceText(d, parts.body);
+  replaceText(d, d.path === current ? tidied(parts.body) : parts.body);
   replaceNotes(d, parts.notes);
   d.stats = statsFor(parts.body);
   showNotes(d);
@@ -776,14 +787,14 @@ async function watch() {
       if (h === null) { if (isDirty(d) || p === current) await enterConflict(d); continue; }
       const r = await api.read(file(p));
       if (!r.exists) continue;
-      if (isDirty(d)) {
+      if (bodyEdited(d) || notesDirty(d)) {
         const parts = splitChapter(r.text);
         const bodyNew = parts.body !== d.savedBody, notesNew = parts.notes !== d.savedNotes;
-        if ((bodyNew && bodyDirty(d)) || (notesNew && notesDirty(d))) { await enterConflict(d); continue; }
+        if ((bodyNew && bodyEdited(d)) || (notesNew && notesDirty(d))) { await enterConflict(d); continue; }
         // The other app changed only parts you haven't touched here (the frontmatter, or the chapter
         // while you edit the notes, or the other way round): take those, keep your unsaved edits.
         Object.assign(d, { raw: r.text, hash: r.hash, parts });
-        if (bodyNew) { d.savedBody = parts.body; replaceText(d, parts.body); d.stats = statsFor(parts.body); }
+        if (bodyNew) { d.savedBody = parts.body; replaceText(d, p === current ? tidied(parts.body) : parts.body); d.stats = statsFor(parts.body); }
         if (notesNew) { d.savedNotes = parts.notes; replaceNotes(d, parts.notes); }
         showNotes(d);
         if (p === current) showStatus(); else refreshMarks();
@@ -1259,14 +1270,14 @@ function setTitle(p) {
   $("chapter-name").textContent = nameOf(p);
 }
 
-// ---------- page settings: manuscript format, its font, smart quotes ----------
+// ---------- page settings: manuscript format, its font, smart quotes, one space between sentences ----------
 // Each is remembered on this computer and shown as a checkmark in the app's menus.
-const FLAGS = { ms: true, courier: false, smart: true, grammar: true };
+const FLAGS = { ms: true, courier: false, smart: true, onespace: true, grammar: true };
 const flag = name => { const v = store.get("flag-" + name); return v === null ? FLAGS[name] : v === "1"; };
 function applyFlags() {
   for (const name of Object.keys(FLAGS)) {
     const on = flag(name);
-    if (name === "smart") setSmartQuotes(on); else if (name === "grammar") setGrammar(on); else document.body.classList.toggle(name, on);
+    if (name === "smart") setSmartQuotes(on); else if (name === "onespace") setOneSpace(on); else if (name === "grammar") setGrammar(on); else document.body.classList.toggle(name, on);
     api.notify("flag-" + name, on);
   }
   if (view) view.requestMeasure();
@@ -1275,6 +1286,7 @@ function toggleFlag(name) {
   if (!(name in FLAGS)) return;
   store.set("flag-" + name, flag(name) ? "0" : "1");
   applyFlags();
+  if (name === "onespace") tidySpaces();
 }
 applyFlags();
 
