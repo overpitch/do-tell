@@ -40,11 +40,27 @@ export function pyToJs(src) {
   return out;
 }
 
+// Listed words that follow each other share one "is this the start of a word?" test, so it's made once
+// at each place in the text and not once per word: with a thousand words that's many times faster.
+// It finds exactly what testing each word by itself would, and the order of the words still counts.
+function together(parts) {
+  const out = [];
+  for (const p of parts) {
+    if (p.raw !== undefined) { out.push(pyToJs(p.raw)); continue; }
+    // Beside a letter the full test isn't needed: there just mustn't be another letter next to it.
+    const start = LETTER_FIRST.test(p.word) ? `(?<!${WORD})` : BOUNDARY, end = LETTER_LAST.test(p.word) ? `(?!${WORD})` : BOUNDARY;
+    const last = out[out.length - 1];
+    if (last && last.start === start && last.end === end) last.words.push(pyToJs(p.word));
+    else out.push({ start, end, words: [pyToJs(p.word)] });
+  }
+  return out.map(o => o.words ? `${o.start}(?:${o.words.join("|")})${o.end}` : o).join("|");
+}
+const LETTER_FIRST = new RegExp(`^${WORD}`, "u"), LETTER_LAST = new RegExp(`(?:^|[^\\\\])${WORD}(?:\\\\w\\*)?$`, "u");
+
 function compile(parts) {
-  const joined = parts.join("|");
-  try { return new RegExp(pyToJs(joined), "giu"); }
+  try { return new RegExp(together(parts), "giu"); }
   catch (e) {
-    try { return new RegExp(joined, "gi"); } catch (e2) { return null; }
+    try { return new RegExp(parts.map(p => p.raw ?? "\\b" + p.word + "\\b").join("|"), "gi"); } catch (e2) { return null; }
   }
 }
 
@@ -61,14 +77,14 @@ export function parsePatterns(text) {
     if (m) { groups.push({ name: m[1], color: m[2], parts: [] }); continue; }
     if (!groups.length || !line || line.startsWith(">") || line.startsWith("#")) continue;
     const g = groups[groups.length - 1];
-    if (line.toLowerCase().startsWith("regex:")) { g.parts.push(line.slice(6).trim()); continue; }
+    if (line.toLowerCase().startsWith("regex:")) { g.parts.push({ raw: line.slice(6).trim() }); continue; }
     for (let w of line.replace(/^-+/, "").split(",")) {
       w = w.trim();
       if (!w) continue;
       // Same as Python: escape, then * means "any ending" and a space means "any spacing".
       let e = w.replace(/[.*+?^${}()|[\]\\\/\-#&~ ]/g, "\\$&");
       e = e.replace(/\\\*/g, "\\w*").replace(/\\ /g, "\\s+");
-      g.parts.push("\\b" + e + "\\b");
+      g.parts.push({ word: e });
     }
   }
   groups.forEach((g, i) => {
