@@ -305,6 +305,9 @@ final class EditorWebView: WKWebView {
     weak var ownMenu: NSMenu?             // Tell's spelling menu, complete as it is
     var menuProbe: ((NSMenu) -> Void)?    // automated checks only
 
+    var testing = false                   // automated checks click in the window even when it isn't in front
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { testing || super.acceptsFirstMouse(for: event) }
+
     override func willOpenMenu(_ menu: NSMenu, with event: NSEvent) {
         super.willOpenMenu(menu, with: event)
         if menu !== ownMenu, !contextWord.isEmpty {
@@ -366,6 +369,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
         testing = CommandLine.arguments.contains("--test-script")
         if testing { config.websiteDataStore = .nonPersistent() }
         web = EditorWebView(frame: .zero, configuration: config)
+        web.testing = testing
         web.addMyWord = { [weak self] word in
             self?.web.callAsyncJavaScript("tell.addMyWord(word)", arguments: ["word": word], in: nil, in: .page, completionHandler: nil)
         }
@@ -428,6 +432,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
         guard let m = message.body as? [String: Any], let name = m["name"] as? String else { return replyHandler(nil, "bad request") }
         let body = m["body"] as? [String: Any] ?? [:]
         if name == "testRightClick", testing { return testRightClick(body, replyHandler) }
+        if name == "testMouse", testing { return testMouse(body, replyHandler) }
         if name == "testMenu", testing {
             // Automated checks only: choose a menu item by its titles, e.g. ["Do Tell", "About Do Tell"].
             var menu = NSApp.mainMenu, found = false
@@ -502,6 +507,26 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
                 window.sendEvent(e)
             }
         }
+    }
+
+    /// Automated checks only: one real mouse event ("down", "drag", "up" or "scroll") at (x, y), with Shift held if b["shift"] is true.
+    func testMouse(_ b: [String: Any], _ reply: @escaping (Any?, String?) -> Void) {
+        let p = web.convert(NSPoint(x: b["x"] as? Double ?? 0, y: b["y"] as? Double ?? 0), to: nil)
+        let what = b["what"] as? String ?? ""
+        if what == "scroll" {
+            // A wheel event carries its place on the screen, measured from the top.
+            if let c = CGEvent(scrollWheelEvent2Source: nil, units: .pixel, wheelCount: 1, wheel1: Int32(b["dy"] as? Int ?? 0), wheel2: 0, wheel3: 0) {
+                let s = window.convertPoint(toScreen: p)
+                c.location = CGPoint(x: s.x, y: (NSScreen.screens.first?.frame.height ?? 0) - s.y)
+                if let e = NSEvent(cgEvent: c) { web.scrollWheel(with: e) }
+            }
+        } else if let type = ["down": NSEvent.EventType.leftMouseDown, "drag": .leftMouseDragged, "up": .leftMouseUp][what],
+                  let e = NSEvent.mouseEvent(with: type, location: p, modifierFlags: b["shift"] as? Bool == true ? .shift : [],
+                                             timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber, context: nil,
+                                             eventNumber: 0, clickCount: 1, pressure: what == "up" ? 0 : 1) {
+            window.sendEvent(e)
+        }
+        reply(["status": 200], nil)
     }
 
     func js(_ code: String) { web.evaluateJavaScript("window.tell && (" + code + ")") }

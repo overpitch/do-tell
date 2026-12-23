@@ -24,6 +24,7 @@ import { initChecklist, setChecklistOpen, refreshChecklist, refreshChecklistMark
 import { initBookWords, bookWords, addBookWord, readBookWords, saveBookWords, watchBookWords, baseOf, FILE as DICTIONARY } from "./bookwords.js";
 import { initPrep, savePrep, prepUnsaved, prepView } from "./prep.js";
 import { openDefects, syncHeadings, sameApartFromHeading, templateText, initSheet, ensureSheet, showSheet, saveSheets, watchSheets, unsavedSheets, renamed as sheetsRenamed, editTemplate, closeTemplate, editingTemplate, sheetView, questionsView, newSheetText } from "./sheet.js";
+import { steadyMouse } from "./steady.js";
 
 const $ = id => document.getElementById(id);
 const POLL_MS = 1500;
@@ -1103,6 +1104,7 @@ function layoutClasses() {
   $("checklist").hidden = tab !== "checklist";
 }
 layoutClasses();
+steadyMouse();   // an accidental press while scrolling selects nothing (steady.js)
 const sheetOpen = () => document.body.classList.contains("show-sheet");
 const questionsOpen = () => document.body.classList.contains("show-questions");
 // The page scrolls inside its own column. While Design has moved it aside, its place is kept in pagePlace.
