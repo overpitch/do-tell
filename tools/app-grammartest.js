@@ -4,7 +4,17 @@ for (let i = 0; i < 50 && !(window.tell && tell.ready()); i++) await sleep(100);
 const out = [], ok = (what, yes, more = "") => out.push((yes ? "ok   " : "FAIL ") + what + (yes ? "" : " " + more));
 const { api } = await import("./api.js");
 const v = tell.view(), $$ = s => document.querySelector(s), all = s => [...document.querySelectorAll(s)];
-const marked = () => all("#editor .grammar").map(e => e.textContent);
+// One mark can be drawn in pieces when a word-list color covers part of it ("could " and "of"): join the pieces that touch.
+const marked = () => {
+  const out = [];
+  let end = -1;
+  for (const e of all("#editor .grammar")) {
+    const from = v.posAtDOM(e, 0), t = e.textContent;
+    if (from === end) out[out.length - 1] += t; else out.push(t);
+    end = from + t.length;
+  }
+  return out;
+};
 const until = async (f, ms = 8000) => { const t = performance.now(); while (performance.now() - t < ms) { if (f()) return Math.round(performance.now() - t); await sleep(50); } return 0; };
 const P1 = "“The lamp lost it’s glow,” said the zorvath.", P2 = "She could of told me. The dog wagged it's tail.";
 v.dispatch({ changes: { from: 0, insert: P1 + "\n\n" + P2 + "\n\n" }, selection: { anchor: 0 } });
