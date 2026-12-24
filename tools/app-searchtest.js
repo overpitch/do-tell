@@ -45,6 +45,9 @@ ok("and round to the first again", tell.current() === A && count() === "1 of 4",
 press($("search-text"), "Enter", { shiftKey: true }); await sleep(500);
 ok("Shift-Return goes back", tell.current() === C && count() === "4 of 4", count());
 
+await type("zorblat ");
+ok("a space typed after the word counts", rows().length === 2 && rows().every(r => /zorblat $/i.test(r.querySelector("mark").textContent)), count());
+await type("zorblat");
 $("search-whole").click(); await sleep(200);
 ok("whole words only", rows().length === 3, count());
 $("search-caps").click(); await type("Zorblat");
@@ -77,11 +80,13 @@ ok("clicking a tab leaves the search", !shown($("search")) && shown($("highlight
 // Words selected in the chapter are ready to look for.
 const v = tell.view(), at = v.state.doc.toString().lastIndexOf("zorblat");
 v.focus(); v.dispatch({ selection: { anchor: at - 2, head: at + 7 } });
+const front = document.hasFocus();   // the editor counts as focused only while the window is in front
 press(v.contentDOM, "f", { metaKey: true, code: "KeyF", keyCode: 70 }); await sleep(300);
-ok("⌘F looks for the selected words", !v.hasFocus && $("search-text").value === "A zorblat" && !document.querySelector("#editor .cm-search"), $("search-text").value);
+if (!front) out.push("SKIPPED ⌘F looks for the selected words: the test window wasn't in front");
+else ok("⌘F looks for the selected words", !v.hasFocus && $("search-text").value === "A zorblat" && !document.querySelector("#editor .cm-search"), $("search-text").value);
 $("search-all").click(); await type("e");
 ok("a very common letter lists only the first 300", rows().length === 300 && $("search-list").textContent.includes("Only the first 300"));
-const t0 = performance.now(); await type("the"); const took = performance.now() - t0 - 250;
+$("search-text").value = "the"; const t0 = performance.now(); tell.find(); const took = performance.now() - t0;   // timed directly: a window behind others has slow timers
 ok("quick", took < 300, `${Math.round(took)} ms`);
 tell.closeSearch(); tell.findReplace(); await sleep(300);
 ok("find and replace is still there for one chapter", !!document.querySelector("#editor .cm-search [name=replace]"));

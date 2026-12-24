@@ -23,10 +23,11 @@ function fold(s, caps, stars) {
 const letter = c => !!c && /[\p{L}\p{N}]/u.test(c);
 
 // Every place the words are in the text: [{ from, to }], in order.
+// Spaces typed before or after the words count: "medic " isn't found in "medical".
 // caps: capitals have to match. whole: only whole words, so "Frank" isn't found in "frankly" (but is in "Frank's").
 export function findAll(text, query, { caps = false, whole = false } = {}) {
-  const stars = query.includes("*"), q = fold(query.trim(), caps, stars).out;
-  if (!q) return [];
+  const stars = query.includes("*"), q = fold(query, caps, stars).out;
+  if (!q.trim()) return [];
   const { out, map } = fold(text, caps, stars), found = [];
   for (let i = out.indexOf(q); i >= 0;) {
     const end = i + q.length;

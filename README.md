@@ -37,7 +37,7 @@ The **Search** button in the top bar, or Edit ▸ Search Chapters… (⌘F), fin
 
 - Click a result to go to it. ⌘G and ⇧⌘G (or Return and Shift-Return in the box) go to the next and the previous one, on through the chapters.
 - With "This chapter only", clicking another chapter in the list searches that one instead.
-- "Whole words only" finds "Frank" and "Frank's" but not "frankly". "Match capitals" tells "Frank" from "frank". Curly and straight quotes count as the same, and italics don't get in the way.
+- "Whole words only" finds "Frank" and "Frank's" but not "frankly". "Match capitals" tells "Frank" from "frank". Spaces you type count, so "medic " with a space after it isn't found in "medical". Curly and straight quotes count as the same, and italics don't get in the way.
 - It includes changes you haven't saved. It doesn't look in chapter notes or breakdown sheets.
 - Esc or ✕ closes it and brings back the tab that was there.
 

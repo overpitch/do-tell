@@ -9,7 +9,10 @@ is("whole words only, possessives count", hits(T, "frank", { whole: true }), ["F
 is("capitals have to match", hits(T, "Frank", { caps: true, whole: true }), ["Frank", "Frank", "Frank"]);
 is("straight quotes find curly ones", hits(T, "it's frank's"), ["it’s Frank’s"]);
 is("italics marks don't get in the way", hits(T, "the old boat..."), ["the *old* boat…"]);
-is("spaces around the words don't count", hits(T, "  sat. "), ["sat."]);
+is("a space after the word counts", hits("Medical bag. A medic ran to the medic.", "medic "), ["medic "]);
+is("a space before the word counts", hits("The paramedic saw a medic.", " medic"), [" medic"]);
+is("a space counts next to italics too", hits("The *medic* ran, *medical* bag.", "medic "), ["medic* "]);
+is("a space counts with whole words only", hits("Medical. A medic ran.", "medic ", { whole: true }), ["medic "]);
 is("nothing typed finds nothing", [hits(T, ""), hits(T, "  ")], [[], []]);
 is("a phrase doesn't run on into the next paragraph", hits("one\n\ntwo", "one two"), []);
 is("a pattern character is just a character", hits("Who? (Me.)", "(me.)"), ["(Me.)"]);
