@@ -27,7 +27,7 @@ Three columns under a slim top bar. Everything in it is drawn by the page itself
 
 - **Chapters, on the left.** One row per chapter: its number, name and word count. Click a row to open it. A • marks unsaved changes and ⚠ a clash with another app. Drag a row to move the chapter. Right-click a row, or click its ⋯, to move, rename or remove it. The + at the top adds a chapter. "Not in the book" lists files the book doesn't use yet, each with an Add button. At the bottom are the whole book's word count and the **Chapter table** button.
 - **The page, in the middle.** It scrolls on its own, and keeps your place when a side column opens, closes or changes width.
-- **The tools, on the right**, as nine tabs: **Prep**, **Themes**, **Design** and **Breakdown** for getting ready to write, **Highlights**, **Analysis** and **Defects** for revising, **1st Draft** for how far each chapter has got, and **To Do** (View menu, ⌥⌘1 to ⌥⌘9; the same key again puts the tools away). The older keys ⌥⌘A, ⌥⌘B and ⌥⌘K still work.
+- **The tools, on the right**, as nine tabs: **Themes**, **Design**, **Prep** and **Breakdown** for getting ready to write, **Highlights**, **Analysis** and **Defects** for revising, **1st Draft** for how far each chapter has got, and **To Do** (View menu, ⌥⌘1 to ⌥⌘9; the same key again puts the tools away). The older keys ⌥⌘A, ⌥⌘B and ⌥⌘K still work.
 - The button at each end of the top bar hides or shows the column on its side (View ▸ Chapter List ⇧⌘L, View ▸ Tools ⌥⌘0), for when you just want the page.
 - The status bar at the bottom has the chapter's word count, its reading grade (both keep up as you type) and whether it is saved. There is no Save button: ⌘S and the File menu save.
 
@@ -73,17 +73,17 @@ Lists in a sheet are shown indented. A line that starts with a number, a letter 
 
 ### Scene Design (the Design tab: the questions before the sheet)
 
-The questions you answer before filling in a sheet ("For each scene: Who has the most to lose?…") live at the bottom of the same sheet file, under "# Scene Design", below some blank space so they stay out of the way in Typora. No extra file. Open the **Design** tab (View ▸ Design, ⌥⌘3) to see them. While they show, the chapter steps aside: the questions fill the left half of the work area and the sheet the right. Any other tab brings the chapter back, at the line you left. The sheet stops just above the questions, so nothing shows twice. ⌘S saves both into the one file, and the sheet part is kept exactly as it was.
+The questions you answer before filling in a sheet ("For each scene: Who has the most to lose?…") live at the bottom of the same sheet file, under "# Scene Design", below some blank space so they stay out of the way in Typora. No extra file. Open the **Design** tab (View ▸ Design, ⌥⌘2) to see them. While they show, the chapter steps aside: the questions fill the left half of the work area and the sheet the right. Any other tab brings the chapter back, at the line you left. The sheet stops just above the questions, so nothing shows twice. ⌘S saves both into the one file, and the sheet part is kept exactly as it was.
 
 Every new sheet gets a fresh copy of the questions. An older sheet without them gets them when you open the Design tab for it, as an unsaved edit that ⌘S keeps. The questions come from Do Tell's own questions template ("Edit the Scene Design template…" at the top of the tab, or Chapter ▸ Edit Scene Design Template…).
 
 ## Prep (your notes for getting ready to write)
 
-Open the **Prep** tab (View ▸ Prep, ⌥⌘1) to read your pre-writing notes beside the chapter. Click in the text to change it, and ⌘S saves it. **Tab** and **Shift-Tab** move list items in and out, as in a breakdown sheet. The notes are the same for every chapter and every book: Do Tell keeps them with its own settings, so nothing is added to the book's folder.
+Open the **Prep** tab (View ▸ Prep, ⌥⌘3) to read your pre-writing notes beside the chapter. Click in the text to change it, and ⌘S saves it. **Tab** and **Shift-Tab** move list items in and out, as in a breakdown sheet. The notes are the same for every chapter and every book: Do Tell keeps them with its own settings, so nothing is added to the book's folder.
 
 ## Themes (what this book is about)
 
-Open the **Themes** tab (View ▸ Themes, ⌥⌘2) to keep the book's themes beside whichever chapter you're writing. It's plain text: click in it to write or change it. **Tab** and **Shift-Tab** move list items in and out, and bold, italics and underline are drawn as they are in a chapter. Each book has its own themes, kept in "Themes.md" in the book's folder. Do Tell makes the file the first time you save something there, and it's saved with everything else (⌘S). If another app changes the file, the tab reloads, and Do Tell never writes over a newer version without asking.
+Open the **Themes** tab (View ▸ Themes, ⌥⌘1) to keep the book's themes beside whichever chapter you're writing. It's plain text: click in it to write or change it. **Tab** and **Shift-Tab** move list items in and out, and bold, italics and underline are drawn as they are in a chapter. Each book has its own themes, kept in "Themes.md" in the book's folder. Do Tell makes the file the first time you save something there, and it's saved with everything else (⌘S). If another app changes the file, the tab reloads, and Do Tell never writes over a newer version without asking.
 
 ## 1st Draft (the steps that make a chapter a first draft)
 

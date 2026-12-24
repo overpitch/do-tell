@@ -820,9 +820,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
             item("Chapter List", #selector(toggleChapterList(_:)), "l", [.command, .shift], target: self),
             item("Tools", #selector(toggleTools(_:)), "0", [.command, .option], target: self), sep(),
             // The nine tabs of the tools column, in order. The same key again puts the tab away.
-            item("Prep", #selector(togglePrep(_:)), "1", [.command, .option], target: self),
-            item("Themes", #selector(toggleThemes(_:)), "2", [.command, .option], target: self),
-            item("Design", #selector(toggleQuestions(_:)), "3", [.command, .option], target: self),
+            item("Themes", #selector(toggleThemes(_:)), "1", [.command, .option], target: self),
+            item("Design", #selector(toggleQuestions(_:)), "2", [.command, .option], target: self),
+            item("Prep", #selector(togglePrep(_:)), "3", [.command, .option], target: self),
             item("Breakdown", #selector(toggleSheet(_:)), "4", [.command, .option], target: self),
             item("Highlights", #selector(toggleHighlights(_:)), "5", [.command, .option], target: self),
             item("Analysis", #selector(toggleAnalysis(_:)), "6", [.command, .option], target: self),

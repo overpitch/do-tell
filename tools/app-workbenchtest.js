@@ -13,7 +13,14 @@ let l = box($("chapters")), m = box(page), t = box($("tools"));
 ok("chapters, page and tools sit side by side", l.left === 0 && Math.abs(l.right - m.left) < 1 && Math.abs(m.right - t.left) < 1 && Math.abs(t.right - W) < 1, JSON.stringify([l.right, m.left, m.right, t.left, W]));
 ok("the manuscript page fits its column", box($("editor")).right <= m.right && box($("editor")).left >= m.left);
 ok("all the tabs fit in the tools column", document.querySelector(".tabs").scrollWidth <= document.querySelector(".tabs").clientWidth
-  && [...document.querySelectorAll(".tabs [data-tab]")].map(b => b.textContent).join(" ") === "Prep Themes Design Breakdown Highlights Analysis Defects 1st Draft To Do");
+  && [...document.querySelectorAll(".tabs [data-tab]")].map(b => b.textContent).join(" ") === "Themes Design Prep Breakdown Highlights Analysis Defects 1st Draft To Do");
+
+// The menu's keys follow the order of the tabs: ⌥⌘1 is the first tab, and so on, as each tab's tip says.
+for (const [i, b] of [...document.querySelectorAll(".tabs [data-tab]")].entries()) {
+  await window.webkit.messageHandlers.tell.postMessage({ name: "testKey", body: { key: String(i + 1), mods: ["cmd", "alt"] } }); await sleep(300);
+  ok(`key ${i + 1} shows ${b.textContent}`, tell.layout().tab === b.dataset.tab && b.title.endsWith(`⌥⌘${i + 1})`), tell.layout().tab + " " + b.title);
+}
+tell.showTab("highlights"); await sleep(300);
 
 // Each tab shows its own pane, and only that one.
 const panes = { highlights: "highlights", analysis: "analysis", breakdown: "sheet", design: "sheet" };
