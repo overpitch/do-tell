@@ -26,6 +26,7 @@ import { initPrep, savePrep, prepUnsaved, prepView } from "./prep.js";
 import { initThemes, saveThemes, watchThemes, themesUnsaved, themesView } from "./themes.js";
 import { openDefects, syncHeadings, sameApartFromHeading, templateText, initSheet, ensureSheet, showSheet, saveSheets, watchSheets, unsavedSheets, saveTemplates, unsavedTemplates, renamed as sheetsRenamed, editTemplate, closeTemplate, editingTemplate, sheetView, questionsView, newSheetText } from "./sheet.js";
 import { steadyMouse } from "./steady.js";
+import { initSearch, setSearchOpen, focusSearch, refreshSearch, step as stepSearch, foundIn } from "./searchpanel.js";
 
 const $ = id => document.getElementById(id);
 const POLL_MS = 1500;
@@ -187,6 +188,11 @@ async function start() {
   await initThemes({ changed: () => showStatus(""), saveAll: () => save(), status: t => showStatus(t) });
   initPanel({ el: $("analysis"), view: () => view, store, addWord: w => addMyWord(w),
     otherLists: () => book.chapters.filter(p => p !== current && docs.get(p)).map(p => docs.get(p).stats.wordList) });
+  initSearch({ view: () => view, current: () => current, chapters: () => book.chapters.filter(p => docs.has(p)), store, openChapter: openForSearch,
+    // As the chapter will be once it's open: one kind of line end, and one space between sentences.
+    text: p => tidied(bodyOf(docs.get(p)).replace(/\r\n/g, "\n")),
+    label: p => { const n = book.chapters.indexOf(p) + 1; return n ? `Chapter ${n}, ${titleOf(nameOf(p))}` : titleOf(nameOf(p)); },
+    changed: () => refreshMarks(), close: closeSearch });
   await initGrammar({ status: t => showStatus(t), flagWord: w => addMyWord(w), redraw: redrawGrammar });
   await initBookWords(redrawSpelling);
   panelsReady = true;
@@ -317,6 +323,10 @@ function refreshMarks() {
       n = c ? 1 : 0; t = !c ? "" : first ? "✓" : `${c.done}/${c.of}`;
       tip = !c ? "" : first ? "First draft: every step done" : `${c.done} of ${c.of} steps done`;
       todo.classList.toggle("first", first);
+    } else if (shownTab() === "search") {
+      n = foundIn(r.dataset.open); t = n ? n.toLocaleString("en-US") : "";
+      tip = n ? `Found ${t} ${n === 1 ? "time" : "times"} in this chapter` : "";
+      todo.classList.remove("first");
     } else {
       n = (tasks ? openTodos : openDefects)(r.dataset.open); t = n ? String(n) : "";
       tip = n ? `${n} ${tasks ? "to-do" : "open defect"}${n === 1 ? "" : "s"}` : "";
@@ -423,6 +433,7 @@ function renderTable() {
   api.notify("numbered", isNumbered());
   renderChapterList();
   renderCounts();
+  refreshSearch();
   if (el.hidden || dragging) return;
   const u = undoStack[undoStack.length - 1];
   let h = `<div class="tools"><button data-act="new-chapter" title="Add a chapter after the one you're reading">+ New Chapter</button>` +
@@ -505,6 +516,7 @@ async function openChapter(path) {
     eol: d.parts.eol,
     onSave: () => save(),
     onChange: () => { scheduleStats(); showStatus(""); },
+    onFind: () => openSearch(), onNext: dir => stepSearch(dir),
   });
   if (!d.notesState) d.notesState = makePlainState(d.savedNotes, {
     eol: d.parts.eol,
@@ -1093,7 +1105,7 @@ function tableEvents() {
 // In the order the work goes: getting ready to write, then revising, then the list for the whole book.
 const TABS = ["prep", "themes", "design", "breakdown", "highlights", "analysis", "defects", "checklist", "todo"];
 const pageEl = document.querySelector("main");
-const ui = { tab: "highlights", back: "highlights", backHidden: false, hideList: false, hideTools: false };
+const ui = { tab: "highlights", back: "highlights", backHidden: false, hideList: false, hideTools: false, search: false };
 let over = null;        // the big panel open over the work area: "table", "lists" or none
 let panelsReady = false;   // a menu key pressed while the book is still loading is remembered and shown once it has
 let pagePlace = 0;      // how far down the page you were when Design moved it aside
@@ -1107,12 +1119,15 @@ let designPlace = null; // and the line that was at the top then
   ui.hideList = store.get("hide-list") === "1";
   ui.hideTools = store.get("hide-tools") === "1";
 }
-const shownTab = () => (ui.hideTools ? null : ui.tab);
+// Search (⌘F) borrows the tools column: "search" while it's open, and the tab that was there comes back after.
+const shownTab = () => (ui.search ? "search" : ui.hideTools ? null : ui.tab);
 // The layout is all body classes, so the style sheet does the arranging.
 function layoutClasses() {
   const tab = shownTab(), b = document.body;
   b.classList.toggle("hide-list", ui.hideList);
-  b.classList.toggle("hide-tools", ui.hideTools);
+  b.classList.toggle("hide-tools", !tab);
+  b.classList.toggle("tab-search", tab === "search");
+  $("search").hidden = tab !== "search";
   for (const t of TABS) b.classList.toggle("tab-" + t, tab === t);
   b.classList.toggle("show-sheet", tab === "breakdown" || tab === "design");
   b.classList.toggle("show-questions", tab === "design");
@@ -1174,17 +1189,18 @@ function applyLayout() {
   setDefectsOpen(tab === "defects");
   setTodoOpen(tab === "todo");
   setChecklistOpen(tab === "checklist");
+  setSearchOpen(tab === "search");
   refreshMarks();
   if (wasDesign && tab !== "design") pageEl.scrollTop = pagePlace;
   if (tab !== "design") putPlace(place);
   for (const t of document.querySelectorAll(".tabs [data-tab]")) {
     const on = t.dataset.tab === tab;
     t.setAttribute("aria-selected", on ? "true" : "false");
-    t.tabIndex = on || (!tab && t.dataset.tab === ui.tab) ? 0 : -1;
+    t.tabIndex = on || (!TABS.includes(tab) && t.dataset.tab === ui.tab) ? 0 : -1;
   }
   const say = (id, shown, what) => { const el = $(id), t = (shown ? "Hide " : "Show ") + what; el.title = t; el.setAttribute("aria-label", t); el.setAttribute("aria-pressed", shown ? "true" : "false"); };
   say("toggle-list", !ui.hideList, "the chapter list");
-  say("toggle-tools", !ui.hideTools, "the tools");
+  say("toggle-tools", !!tab, "the tools");
   if (sheetOpen() && current) showSheet(current);
   if (!sheetOpen() && editingTemplate("sheet")) closeTemplate("sheet");
   if (!questionsOpen() && editingTemplate("questions")) closeTemplate("questions");
@@ -1198,7 +1214,7 @@ function showTab(tab) {
   if (!TABS.includes(tab)) return;
   // Design moves the chapter aside; remember what to go back to.
   if (tab === "design" && shownTab() !== "design") { if (ui.tab !== "design") ui.back = ui.tab; ui.backHidden = ui.hideTools; }
-  ui.tab = tab; ui.hideTools = false;
+  ui.tab = tab; ui.hideTools = false; ui.search = false;
   saveLayout(); applyLayout();
 }
 // For the menus and their keys: the same command shows a tab, and used again puts it away.
@@ -1208,8 +1224,25 @@ function toggleTab(tab) {
   else ui.hideTools = true;
   saveLayout(); applyLayout();
 }
-function setTools(on) { ui.hideTools = !on; saveLayout(); applyLayout(); }
+function setTools(on) { ui.search = false; ui.hideTools = !on; saveLayout(); applyLayout(); }
 function setList(on) { ui.hideList = !on; saveLayout(); applyLayout(); }
+function openSearch() {
+  if (!view || !current || !panelsReady) return;
+  if (over) setOver(null);
+  if (!ui.search) { ui.search = true; applyLayout(); }
+  focusSearch();
+}
+function closeSearch() {
+  if (!ui.search) return;
+  ui.search = false;
+  applyLayout();
+  if (view && !questionsOpen()) view.focus();
+}
+// Opens a chapter for a search result, and waits until its page has settled where it was left, so going to the words comes last.
+async function openForSearch(path) {
+  await openChapter(path);
+  await new Promise(r => { requestAnimationFrame(() => requestAnimationFrame(r)); setTimeout(r, 120); });
+}
 async function editTemplateOn(kind) {
   if (kind === "questions") { if (!questionsOpen()) showTab("design"); }
   else if (!sheetOpen()) showTab("breakdown");
@@ -1240,7 +1273,11 @@ document.querySelector(".tabs").addEventListener("keydown", e => {
   $("tab-" + next).focus();
 });
 $("toggle-list").onclick = () => setList(ui.hideList);
-$("toggle-tools").onclick = () => setTools(ui.hideTools);
+$("toggle-tools").onclick = () => setTools(!shownTab());
+$("open-search").onclick = openSearch;
+$("open-search").title = `Search every chapter, or only this one (${key("mod+F")})`;
+$("search-next").title = `The next one (${key("mod+G")})`;
+$("search-prev").title = `The one before (${key("mod+shift+G")})`;
 $("new-chapter").onclick = () => chapterCommand("new");
 $("open-table").onclick = () => setOver("table");
 document.querySelectorAll("[data-close]").forEach(b => b.addEventListener("click", () => setOver(null)));
@@ -1249,6 +1286,13 @@ window.addEventListener("keydown", e => {
   e.preventDefault();
   setOver(null);
 });
+// The find bar at the top of the open chapter, which can also replace.
+function findReplace() {
+  if (!view || !current) return;
+  if (over) setOver(null);
+  if (questionsOpen()) toggleTab("design");
+  openSearchPanel(view);
+}
 const focusedView = () => [notesView, sheetView(), questionsView(), prepView(), themesView()].find(v => v && v.hasFocus) || view;
 
 $("table").addEventListener("click", e => {
@@ -1261,6 +1305,9 @@ window.addEventListener("keydown", e => {
     e.preventDefault();
     save();
   }
+  // ⌘F searches the chapters. In a breakdown sheet, Themes or another text box, that box's own find bar has already taken the key.
+  if (modKey(e) && !e.defaultPrevented && !e.shiftKey && !(isMac && e.ctrlKey) && e.code === "KeyF") { e.preventDefault(); e.altKey ? findReplace() : openSearch(); }
+  if (modKey(e) && !e.defaultPrevented && !e.altKey && e.key.toLowerCase() === "g" && stepSearch(e.shiftKey ? -1 : 1)) e.preventDefault();
   if ((e.metaKey || e.ctrlKey) && e.shiftKey && e.key.toLowerCase() === "m") { e.preventDefault(); addMyWord(); }
   // ⌥⌘↑ / ⌥⌘↓ (Ctrl+Alt+↑ / ↓ off the Mac): move the chapter you're reading.
   if (modKey(e) && e.altKey && (e.key === "ArrowUp" || e.key === "ArrowDown")) {
@@ -1354,13 +1401,13 @@ window.tell = { about: (version, zoom) => showAbout({ name: "Do Tell", version, 
   save, saveAll: save, settled, openChapter, hasUnsaved,
   chapters: () => book.chapters, current: () => current, docs, book,
   undo: () => view && undo(focusedView()), redo: () => view && redo(focusedView()),
-  find: () => view && openSearchPanel(view),
+  find: openSearch, findReplace, closeSearch,
   next: () => step(1), prev: () => step(-1),
   toggleDialogOnly: () => toggleBox("only-dialog"),
   toggleTable: () => toggleOver("table"), toggleLists: () => toggleOver("lists"),
   toggleHighlights: () => toggleTab("highlights"), toggleAnalysis: () => toggleTab("analysis"),
-  toggleChapterList: () => setList(ui.hideList), toggleTools: () => setTools(ui.hideTools),
-  showTab, layout: () => ({ tab: shownTab(), remembered: ui.tab, chapterList: !ui.hideList, tools: !ui.hideTools, over }),
+  toggleChapterList: () => setList(ui.hideList), toggleTools: () => setTools(!shownTab()),
+  showTab, layout: () => ({ tab: shownTab(), remembered: ui.tab, chapterList: !ui.hideList, tools: !!shownTab(), over }),
   addMyWord: word => addMyWord(word),
   addBookWord: word => addToDictionary(word), editDictionary,
   restoreGrammar: restoreIgnoredGrammar,

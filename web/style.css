@@ -126,6 +126,41 @@ body.tab-defects .ch .todo.some,body.tab-todo .ch .todo.some,body.tab-checklist 
 .chip-btn .plus{margin-left:.35rem;padding:0 .3rem;border-radius:999px;border:1px solid var(--line);color:var(--mut)}
 .chip-btn .plus:hover{color:var(--fg);border-color:var(--fg)}
 .key{padding:0 .2em;white-space:nowrap}
+/* Search: the words, where to look and the count stay at the top while the results scroll */
+#open-search{display:inline-flex;align-items:center;gap:6px}
+#search{padding:0 16px 28px}
+.search-top{position:sticky;top:0;z-index:1;background:var(--bg);padding:10px 0;border-bottom:1px solid var(--line);font:13px/1.4 var(--ui)}
+.search-top header{display:flex;align-items:center;margin-bottom:8px}
+.search-top header h3:first-child{flex:1;margin:0;font-size:15px}
+#search-close{font:600 13px/1 var(--ui)}
+#search-text{display:block;width:100%;box-sizing:border-box;height:32px;padding:0 10px;border:1px solid var(--btn-line);border-radius:6px;background:var(--page);color:var(--fg);font:15px var(--ui)}
+#search-text:focus{outline:2px solid var(--accent);outline-offset:-1px}
+.search-where{display:flex;margin:10px 0;border:1px solid var(--btn-line);border-radius:6px;overflow:hidden}
+.search-where label{position:relative;flex:1;cursor:pointer}
+.search-where label+label{border-left:1px solid var(--btn-line)}
+.search-where input{position:absolute;opacity:0;pointer-events:none}
+.search-where span{display:block;padding:5px 8px;text-align:center;background:var(--btn)}
+.search-where input:checked+span{background:var(--accent);color:#fff;font-weight:600}
+.search-where input:focus-visible+span{outline:2px solid var(--fg);outline-offset:-3px;border-radius:5px}
+.search-how{display:flex;flex-wrap:wrap;gap:6px 22px}
+.search-count{display:flex;align-items:center;gap:8px;margin-top:10px;min-height:28px}
+#search-count{flex:1;min-width:0;font:600 14px/1.4 var(--ui)}
+.search-count .btn:disabled{opacity:.45;cursor:default}
+#search-list h3{display:flex;gap:8px;margin:16px 0 4px}
+#search-list h3 .n{color:var(--mut);font-weight:400;font-variant-numeric:tabular-nums}
+.hit{display:block;width:100%;box-sizing:border-box;text-align:left;font:14px/1.45 var(--serif);color:var(--fg);background:none;border:0;border-top:1px solid var(--line);padding:6px 8px;cursor:pointer;overflow-wrap:anywhere}
+.hit:hover{background:rgba(127,127,127,.1)}
+.hit.on{background:var(--sel)}
+.hit mark{background:#ffe27a;color:#1d1d1f;border-radius:2px;padding:0 1px}
+body.tab-search .ch .todo.some{display:inline-block;flex:none;min-width:8px;padding:0 5px;border-radius:9px;background:var(--accent);color:#fff;font:600 11px/17px var(--ui);text-align:center;font-variant-numeric:tabular-nums}
+body #editor .an-find,body #editor .an-find span{background:#ffe27a;color:#1d1d1f}
+body #editor .an-findnow,body #editor .an-findnow span{background:#ff9d2e;color:#1d1d1f}
+/* the outline tells a match from a word list's color; the match gone to is also selected, which mustn't hide it */
+body #editor .an-find{outline:1.5px solid #c98a00}
+body #editor .an-findnow{outline:2px solid #c25a00}
+body #editor .an-findnow::selection,body #editor .an-findnow ::selection{background:#ff9d2e;color:#1d1d1f}
+/* a match in text that's faded on the Highlights tab is still easy to see */
+body #editor .an-find span,body #editor .an-findnow span{opacity:1 !important}
 /* Defects tab */
 .defects .count{font:600 15px/1.4 var(--ui);margin:2px 0 8px}
 .defects .count.done{color:var(--ok)}

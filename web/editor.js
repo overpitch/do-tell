@@ -215,7 +215,8 @@ function newParagraph(view) {
 }
 
 // Builds a fresh editor state for one chapter's text.
-export function makeState(text, { eol = "\n", onSave, onChange }) {
+// onFind opens the book's search; onNext(1 or -1) goes to its next or previous match, and answers false when it isn't open.
+export function makeState(text, { eol = "\n", onSave, onChange, onFind, onNext }) {
   return EditorState.create({
     doc: text,
     extensions: [
@@ -225,6 +226,8 @@ export function makeState(text, { eol = "\n", onSave, onChange }) {
       search({ top: true }),
       keymap.of([
         { key: "Mod-s", preventDefault: true, run: () => { onSave(); return true; } },
+        { key: "Mod-f", preventDefault: true, run: () => { onFind(); return true; } },
+        { key: "Mod-g", run: () => onNext(1), shift: () => onNext(-1) },
         { key: "Enter", run: newParagraph },
         ...skipBlankKeys,
         { key: "Shift-Enter", run: v => { v.dispatch(v.state.replaceSelection("\n"), { scrollIntoView: true, userEvent: "input" }); return true; } },

@@ -1,0 +1,23 @@
+// node tools/search-test.mjs : the rules for searching chapters. Made-up text only.
+import { findAll, around } from "../web/search.js";
+let bad = 0;
+const is = (what, got, want) => { const g = JSON.stringify(got), y = g === JSON.stringify(want); if (!y) bad++; console.log((y ? "ok   " : "FAIL ") + what + (y ? "" : ` (got ${g})`)); };
+const hits = (t, q, o) => findAll(t, q, o).map(m => t.slice(m.from, m.to));
+const T = "Frank sat. “Frankly,” said frank, “it’s Frank’s boat.”\n\n*Frank* left the *old* boat… and so on.";
+is("any capitals, inside words too", hits(T, "Frank"), ["Frank", "Frank", "frank", "Frank", "Frank"]);
+is("whole words only, possessives count", hits(T, "frank", { whole: true }), ["Frank", "frank", "Frank", "Frank"]);
+is("capitals have to match", hits(T, "Frank", { caps: true, whole: true }), ["Frank", "Frank", "Frank"]);
+is("straight quotes find curly ones", hits(T, "it's frank's"), ["it’s Frank’s"]);
+is("italics marks don't get in the way", hits(T, "the old boat..."), ["the *old* boat…"]);
+is("spaces around the words don't count", hits(T, "  sat. "), ["sat."]);
+is("nothing typed finds nothing", [hits(T, ""), hits(T, "  ")], [[], []]);
+is("a phrase doesn't run on into the next paragraph", hits("one\n\ntwo", "one two"), []);
+is("a pattern character is just a character", hits("Who? (Me.)", "(me.)"), ["(Me.)"]);
+is("a * can be looked for", hits("a **b**", "**b"), ["**b"]);
+is("letters that grow when made small", hits("İİ Frank", "frank"), ["Frank"]);
+is("matches don't overlap", hits("aaaa", "aa").length, 2);
+const long = "Start of it. ".repeat(10) + "Then *Frank* spoke " + "at some length ".repeat(10) + "\nNext.";
+const w = around(long, findAll(long, "frank")[0]);
+is("the words around are cut at whole words", [w.before.startsWith("…"), w.before.endsWith("Then "), w.match, w.after.endsWith("…"), /[*\n]/.test(w.before + w.after)], [true, true, "Frank", true, false]);
+is("the first word of the text", around("Frank ran.", { from: 0, to: 5 }), { before: "", match: "Frank", after: " ran." });
+process.exit(bad ? 1 : 0);

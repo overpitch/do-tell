@@ -559,6 +559,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
     @objc func undoEdit(_ s: Any?) { js("tell.undo()") }
     @objc func redoEdit(_ s: Any?) { js("tell.redo()") }
     @objc func find(_ s: Any?) { js("tell.find()") }
+    @objc func findReplace(_ s: Any?) { js("tell.findReplace()") }
     @objc func nextChapter(_ s: Any?) { js("tell.next()") }
     @objc func prevChapter(_ s: Any?) { js("tell.prev()") }
     @objc func toggleDialogOnly(_ s: Any?) { js("tell.toggleDialogOnly()") }
@@ -767,7 +768,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
             item("Copy", #selector(NSText.copy(_:)), "c"),
             item("Paste", #selector(NSText.paste(_:)), "v"),
             item("Select All", #selector(NSText.selectAll(_:)), "a"), sep(),
-            item("Find…", #selector(find(_:)), "f", target: self), sep(),
+            item("Search Chapters…", #selector(find(_:)), "f", target: self),
+            item("Find and Replace in This Chapter…", #selector(findReplace(_:)), "f", [.command, .option], target: self), sep(),
             item("Flag as a Word to Avoid", #selector(addMyWord(_:)), "m", [.command, .shift], target: self), sep(),
             spellItem, grammarItem,
         ])

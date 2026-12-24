@@ -18,7 +18,7 @@ The first time it opens, it asks for a book folder, and after that it reopens th
 - ⌥⌘[ and ⌥⌘] move to the previous and next chapter. ⇧⌥⌘D fades the narration, and ⌥⌘T shows the chapter table.
 - Misspelled words get a red dotted underline from the Mac spell checker. Tell draws the underline itself, so it shows as soon as a chapter opens. Right-click an underlined word for suggestions, to add it to this book's dictionary or to the Mac's (which every app uses), or to ignore it for this session (until you quit). The same menu can flag it as a word to avoid, under its own Style heading. Turn it off under Edit ▸ Spelling.
 
-To check the app on a copy of a book (never on the real one), run it with one of the test scripts in `tools/` (`app-selftest.js` and `app-savetest.js` for saving, `app-quittest.js` for saving and then quitting straight away, `app-chaptertest.js` for chapter changes, `app-liststest.js` for the word lists, `app-menutest.js`, `app-workbenchtest.js` for the layout, `app-defectstest.js` for the Defects tab and sheet indenting, `app-preptest.js` for the Prep tab, `app-themestest.js` for the Themes tab, `app-checklisttest.js` for the 1st Draft tab, `app-todotest.js` for the To Do tab, `app-spacetest.js` for one space between sentences, `app-gradetest.js` for the reading grade in the status bar, `app-notestest.js` for a chapter's notes, `app-dictionarytest.js` for the book's dictionary, `app-mousetest.js` for accidental presses while scrolling). Test runs keep their settings in a scratch folder, apart from yours:
+To check the app on a copy of a book (never on the real one), run it with one of the test scripts in `tools/` (`app-selftest.js` and `app-savetest.js` for saving, `app-quittest.js` for saving and then quitting straight away, `app-chaptertest.js` for chapter changes, `app-liststest.js` for the word lists, `app-menutest.js`, `app-workbenchtest.js` for the layout, `app-defectstest.js` for the Defects tab and sheet indenting, `app-preptest.js` for the Prep tab, `app-themestest.js` for the Themes tab, `app-checklisttest.js` for the 1st Draft tab, `app-todotest.js` for the To Do tab, `app-spacetest.js` for one space between sentences, `app-gradetest.js` for the reading grade in the status bar, `app-notestest.js` for a chapter's notes, `app-dictionarytest.js` for the book's dictionary, `app-mousetest.js` for accidental presses while scrolling, `app-searchtest.js` for Search). Test runs keep their settings in a scratch folder, apart from yours:
 `"build/Do Tell.app/Contents/MacOS/Tell" "<copy of book folder>" --test-script tools/app-selftest.js`
 
 ## The window: the Workbench
@@ -30,6 +30,18 @@ Three columns under a slim top bar. Everything in it is drawn by the page itself
 - **The tools, on the right**, as nine tabs: **Prep**, **Themes**, **Design** and **Breakdown** for getting ready to write, **Highlights**, **Analysis** and **Defects** for revising, **1st Draft** for how far each chapter has got, and **To Do** (View menu, ⌥⌘1 to ⌥⌘9; the same key again puts the tools away). The older keys ⌥⌘A, ⌥⌘B and ⌥⌘K still work.
 - The button at each end of the top bar hides or shows the column on its side (View ▸ Chapter List ⇧⌘L, View ▸ Tools ⌥⌘0), for when you just want the page.
 - The status bar at the bottom has the chapter's word count, its reading grade (both keep up as you type) and whether it is saved. There is no Save button: ⌘S and the File menu save.
+
+### Search (⌘F)
+
+The **Search** button in the top bar, or Edit ▸ Search Chapters… (⌘F), finds a word or phrase. Choose **All chapters** or **This chapter only**; Do Tell remembers which. The results show on the right, grouped by chapter with the words around each one, and the chapter list shows how many each chapter has.
+
+- Click a result to go to it. ⌘G and ⇧⌘G (or Return and Shift-Return in the box) go to the next and the previous one, on through the chapters.
+- With "This chapter only", clicking another chapter in the list searches that one instead.
+- "Whole words only" finds "Frank" and "Frank's" but not "frankly". "Match capitals" tells "Frank" from "frank". Curly and straight quotes count as the same, and italics don't get in the way.
+- It includes changes you haven't saved. It doesn't look in chapter notes or breakdown sheets.
+- Esc or ✕ closes it and brings back the tab that was there.
+
+To replace words, use Edit ▸ Find and Replace in This Chapter… (⌥⌘F), which works in the open chapter only.
 
 ### Highlights
 
@@ -203,4 +215,5 @@ MIT. See the `LICENSE` file. The editor library kept in `web/vendor/codemirror.j
 - `tools/checklist-test.mjs` and `tools/notes-test.mjs`: checks for the 1st Draft checklist and the chapter notes, with made-up text.
 - `tools/bookwords-test.mjs`: checks for the book's dictionary rules, with made-up text (`node tools/bookwords-test.mjs`).
 - `tools/defects-test.mjs`: checks for the Defects list rules, with made-up text (`node tools/defects-test.mjs`).
+- `tools/search-test.mjs`: checks for the search rules, with made-up text (`node tools/search-test.mjs`).
 - `tools/chapters-test.mjs` and `tools/lists-test.mjs`: checks for the Index.md editing, renaming and word lists rules (`node tools/chapters-test.mjs`). The lists check confirms that Tell's copy of the lists colors every chapter exactly as Review Patterns.md did.

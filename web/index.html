@@ -17,6 +17,7 @@
   </button>
   <div class="where"><strong id="book-title"></strong><span id="chapter-name"></span></div>
   <span class="spacer"></span>
+  <button id="open-search" class="btn"><svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true"><circle cx="6.5" cy="6.5" r="4.5" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M10 10l4 4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>Search</button>
   <button id="toggle-tools" class="icon" aria-controls="tools">
     <svg viewBox="0 0 18 18" width="18" height="18" aria-hidden="true"><rect x="1.5" y="2.5" width="15" height="13" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M11.5 2.5v13" stroke="currentColor" stroke-width="1.5"/></svg>
   </button>
@@ -59,6 +60,24 @@
     <button role="tab" id="tab-checklist" data-tab="checklist" aria-controls="checklist">1st Draft</button>
     <button role="tab" id="tab-todo" data-tab="todo" aria-controls="todo">To Do</button>
   </div>
+  <section id="search" class="pane scroll" aria-labelledby="search-name" hidden>
+    <div class="search-top">
+      <header><h3 id="search-name">Search</h3><button id="search-close" class="icon" aria-label="Close" title="Close the search (Esc)">✕</button></header>
+      <input id="search-text" type="text" spellcheck="false" autocomplete="off" autocorrect="off" autocapitalize="off" aria-label="Words to search for" placeholder="A word or phrase">
+      <div class="search-where" role="radiogroup" aria-label="Where to search">
+        <label><input type="radio" name="search-where" id="search-all"><span>All chapters</span></label><label><input type="radio" name="search-where" id="search-here"><span>This chapter only</span></label>
+      </div>
+      <div class="search-how">
+        <label class="switch"><input type="checkbox" id="search-whole"><i></i> Whole words only</label>
+        <label class="switch"><input type="checkbox" id="search-caps"><i></i> Match capitals</label>
+      </div>
+      <div class="search-count"><span id="search-count" role="status"></span><button id="search-prev" class="btn">Previous</button><button id="search-next" class="btn">Next</button></div>
+    </div>
+    <div id="search-list"></div>
+    <p class="hint">Click a result to go to it. Return in the box goes to the next one, and Shift-Return to the one before.</p>
+    <p class="hint">With “This chapter only”, clicking another chapter in the list on the left searches that one instead.</p>
+    <p class="hint">This searches the chapters' own text, with any changes you haven't saved yet. Chapter notes and breakdown sheets aren't searched.</p>
+  </section>
   <section id="highlights" class="pane scroll" role="tabpanel" aria-labelledby="tab-highlights">
     <div id="toggles"></div>
   </section>
