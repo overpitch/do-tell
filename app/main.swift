@@ -397,8 +397,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
         }
         window.minSize = NSSize(width: 760, height: 480)
         window.title = "Do Tell"
-        window.makeKeyAndOrderFront(nil)
-        NSApp.activate(ignoringOtherApps: true)
+        if testing {
+            // Automated checks stay out of the way: a see-through window that ignores the mouse, no Dock icon,
+            // and the app you're using keeps the keyboard. It floats because a covered window stops drawing.
+            NSApp.setActivationPolicy(.accessory)
+            window.alphaValue = 0.01
+            window.ignoresMouseEvents = true
+            window.level = .floating
+            window.orderFrontRegardless()
+        } else {
+            window.makeKeyAndOrderFront(nil)
+            NSApp.activate(ignoringOtherApps: true)
+        }
 
         // Folder: from the command line (for testing), else the last one used, else ask.
         var args = Array(CommandLine.arguments.dropFirst())
@@ -682,6 +692,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
     /// Shows a question attached to the window (a sheet), so it appears in full screen too.
     /// A free-floating dialog would open on the ordinary desktop, out of sight of a full-screen window.
     func present(_ a: NSAlert, _ answer: @escaping (NSApplication.ModalResponse) -> Void) {
+        // Automated checks never ask a person: the answer is Cancel, and the question counts as a failure.
+        if testing {
+            print("FAIL a question came up: \(a.messageText)"); fflush(stdout)
+            return answer(.alertSecondButtonReturn)
+        }
         if window.isMiniaturized { window.deminiaturize(nil) }
         if window.isVisible, window.attachedSheet == nil {
             NSApp.activate(ignoringOtherApps: true)

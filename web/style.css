@@ -2,7 +2,7 @@
    The page itself keeps Pattern Review's look: Georgia, warm paper, one centered column.
    Fonts are named with fallbacks so the same page reads right on a Mac, on Windows and on Linux. */
 :root{--bg:#fbfaf7;--fg:#1d1d1f;--mut:#6b6b70;--line:#d9d6cf;--link:#0b57d0;--warn:#fff3cd;--warn-line:#e0c36a;
-  --sel:#e9e6df;--btn:#fff;--btn-line:#c9c6bf;--accent:#0a63d9;--sw-off:#8e8a82;--page:#fff;--ink:#000;--defect:#c2185b;--grammar:#1f6fe5;--ok:#2e7d32;
+  --sel:#e9e6df;--btn:#fff;--btn-line:#c9c6bf;--accent:#0a63d9;--sw-off:#8e8a82;--page:#fff;--ink:#000;--defect:#c2185b;--grammar:#1f6fe5;--ok:#2e7d32;--read-hard:#fdf0a0;--read-very:#f9cfcf;
   --ui:-apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,Roboto,"Helvetica Neue","Noto Sans","Liberation Sans",Arial,sans-serif;
   --serif:Georgia,"Times New Roman","Liberation Serif","DejaVu Serif",serif;
   --times:"Times New Roman",Times,"Liberation Serif","Nimbus Roman",serif;
@@ -10,7 +10,7 @@
   --mono:Menlo,Consolas,"Liberation Mono","DejaVu Sans Mono",monospace;
   --top-h:48px;--status-h:28px;--tabs-h:42px;--list-w:232px;--tools-w:522px}
 @media (prefers-color-scheme:dark){:root{--bg:#1c1c1e;--fg:#e8e6e1;--mut:#9a9aa0;--line:#3a3a3e;--link:#8ab4f8;--warn:#3b3420;--warn-line:#7a6a30;
-  --sel:#323236;--btn:#2c2c2e;--btn-line:#48484a;--sw-off:#636366;--page:#232325;--ink:var(--fg);--defect:#f06292;--grammar:#7ab0ff;--ok:#66bb6a}}
+  --sel:#323236;--btn:#2c2c2e;--btn-line:#48484a;--sw-off:#636366;--page:#232325;--ink:var(--fg);--defect:#f06292;--grammar:#7ab0ff;--ok:#66bb6a;--read-hard:#5c4d12;--read-very:#6e2b2b}}
 
 /* ---------- the frame ---------- */
 html,body{height:100%;margin:0;overflow:hidden}
@@ -274,6 +274,10 @@ body.show-questions main{display:none}
 #editor .cm-panels{background:var(--bg);color:var(--fg);border-color:var(--line);font:14px var(--ui)}
 #editor .cm-searchMatch{outline:1px solid #e0a000}
 #editor .cm-searchMatch-selected{background:#ffd76e66}
+/* Hard-to-read sentences. The color goes on the text inside the sentence, so it fades with it, and :where
+   keeps the rule weaker than the word lists' colors, so a listed word still shows its own. */
+body.read-hard #editor :where(.sent-hard .nar,.sent-hard .dlg){background:var(--read-hard)}
+body.read-very #editor :where(.sent-very .nar,.sent-very .dlg){background:var(--read-very)}
 body.only-dialog #editor .nar,body.only-narration #editor .dlg{opacity:.13}
 /* Format menu styles: underline, strike, code, math, comments */
 #editor .fmt-u,.side-editor .fmt-u{text-decoration:underline}

@@ -11,6 +11,7 @@ import { makeState, makePlainState, makeView, setGroups, setSmartQuotes, setOneS
 import { setSpelling, spellRefresh } from "./spelling.js";
 import { initGrammar, setGrammar, setGrammarWords, grammarRefresh, hiddenGrammar, restoreGrammar } from "./grammar.js";
 import { sentences, rhythm, wordList } from "./analytics.js";
+import { hardCounts } from "./readability.js";
 import { initPanel, runAnalysis, setPanelOpen, resetFocus } from "./panel.js";
 import { initLists, render as renderLists } from "./listspanel.js";
 import * as L from "./lists.js";
@@ -41,7 +42,10 @@ let groups = [];
 let current = null;
 let view = null;
 let notesView = null; // the open chapter's [NOTES] section, below the chapter
-let busy = false;       // true while saving, so the watcher doesn't trip over our own save
+let busy = false;       // true while saving or moving chapters, so the watcher doesn't start then
+let watching = false;   // true while the watcher looks at the disk: saving and moving wait for it to finish, or it
+                        // could take our own save for another app's
+const watcherDone = async () => { while (watching) await new Promise(r => setTimeout(r, 15)); };
 let lastNote = "";
 
 // ---------- small helpers ----------
@@ -60,7 +64,7 @@ function stateOf(d) { return d.path === current && view ? view.state : d.state; 
 function statsFor(body) {
   const st = chapterStats(body, groups);
   const r = rhythm(sentences(body));
-  return Object.assign(st, { sents: r.count, sentMean: r.mean, sentSd: r.sd, wordList: wordList(body) });
+  return Object.assign(st, { sents: r.count, sentMean: r.mean, sentSd: r.sd, wordList: wordList(body), read: hardCounts(body) });
 }
 
 function bodyOf(d) { const s = stateOf(d); return s ? s.doc.toString() : d.savedBody; }
@@ -214,7 +218,7 @@ function setNote(list = { usedIndex: !!book.indexPath }, problems = []) {
 // ---------- the Highlights tab: one switch per kind of color ----------
 // The switches only turn CSS rules on and off, so flipping one is instant.
 const FADES = ["only-dialog", "only-narration"];   // fade the narration, fade the dialog: at most one is on
-const boxKey = b => (FADES.includes(b.dataset.c) ? b.dataset.c
+const boxKey = b => (!b.dataset.c.startsWith("on-g") ? b.dataset.c
   : "on-" + groups[+b.dataset.c.slice(4)].name);   // remembered by name, so reordering the lists is harmless
 function setBox(b, on) {
   b.checked = on;
@@ -230,6 +234,11 @@ function buildToggles() {
     `<label class="row switch"><span class="name">Fade the narration</span><input type="checkbox" data-c="only-dialog"><i></i></label>` +
     `<label class="row switch"><span class="name">Fade the dialog</span><input type="checkbox" data-c="only-narration"><i></i></label>` +
     `<p class="hint">Dialog is text in quotes, and inner monologue is text in italics. Fading the narration leaves only those easy to read. Fading the dialog does the opposite. Turning one on turns the other off.</p>` +
+    `<h3 class="sect">Sentences</h3>` +
+    [["hard", "Hard to read"], ["very", "Very hard to read"]].map(([k, name]) =>
+      `<label class="row switch"><span class="dot" style="background:var(--read-${k})"></span><span class="name">${name}</span>` +
+      `<span class="n" data-read="${k}" title="How many sentences this chapter has"></span><input type="checkbox" data-c="read-${k}" data-default="1"><i></i></label>`).join("") +
+    `<p class="hint">Marked the way Hemingway Editor does it: by how long a sentence is and how long its words are. Sentences under 14 words are never marked.</p>` +
     `<h3 class="sect">Word lists<span class="links"><button class="link" data-all="1" title="Color every list">All</button><button class="link" data-all="0" title="Color none of the lists">None</button></span></h3>`;
   let css = "";
   groups.forEach((g, i) => {
@@ -238,6 +247,8 @@ function buildToggles() {
       `<span class="n" data-count="${i}" title="How many this chapter has"></span>` +
       `<label class="switch" title="Color “${esc(g.name)}” in the text"><input type="checkbox" data-c="on-${g.cls}" data-default="1" aria-label="${esc(g.name)}"><i></i></label></div>`;
     css += `:root{--${g.cls}:${g.color}}\nbody.on-${g.cls} #editor .${g.cls}{background:var(--${g.cls});color:#1d1d1f}\n`;
+    // Inside a sentence marked yellow or red, a thin outline keeps the word clear whatever its color.
+    css += `body.on-${g.cls}.read-hard #editor .sent-hard .${g.cls},body.on-${g.cls}.read-very #editor .sent-very .${g.cls}{box-shadow:inset 0 0 0 1px rgba(0,0,0,.4)}\n`;
   });
   html += `<p class="hint">The numbers count this chapter. Click a list's name to show that list alone.</p>` +
     `<button class="btn" id="open-lists" title="Add, change or remove words and lists">Edit word lists…</button>`;
@@ -279,6 +290,7 @@ function renderCounts() {
     const c = d && d.stats.counts[+el.dataset.count];
     el.textContent = c == null ? "" : c.toLocaleString("en-US");
   });
+  $("toggles").querySelectorAll("[data-read]").forEach(el => { el.textContent = d ? d.stats.read[el.dataset.read].toLocaleString("en-US") : ""; });
 }
 
 // ---------- the chapter list (left) ----------
@@ -569,6 +581,7 @@ function inTurn(work) {
   const run = saving.then(async () => {
     while (busy) await new Promise(r => setTimeout(r, 30));   // chapters are being moved or renamed: wait for that
     busy = true;
+    await watcherDone();
     try { return await work(); }
     catch (e) {
       alert("Do Tell couldn't reach the helper to save. Is the Do Tell window (python3 tell.py) still running?\nYour text is still here, unsaved.");
@@ -795,7 +808,8 @@ async function editDictionary() {
 }
 
 async function watch() {
-  if (busy) return;
+  if (busy || watching) return;
+  watching = true;
   try {
     const paths = book.chapters.map(file);
     if (book.indexPath) paths.push(book.indexPath);
@@ -842,7 +856,7 @@ async function watch() {
     await watchBookWords();
   } catch (e) {
     showStatus("Can't reach the Do Tell helper. Is it still running?");
-  }
+  } finally { watching = false; }
 }
 
 // ---------- managing chapters (Chapter table) ----------
@@ -861,6 +875,7 @@ const folderFiles = async () => (await api.list(book.sceneDir || "")).files;
 async function applyChapters(order, { label, renameTo = new Map(), numberedNow = isNumbered(), created = [], unignoreNames = [], record = true, switchTo = numberedNow } = {}) {
   if (busy) return false;
   busy = true;
+  await watcherDone();
   try {
     const before = chapterNames(), prevNumbered = isNumbered();
     let names = order.map(n => renameTo.get(n) || n);

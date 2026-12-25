@@ -11,6 +11,7 @@ import { analyzeParagraph, unwiki } from "./analysis.js";
 import { spelling, nativeSpelling } from "./spelling.js";
 import { grammar } from "./grammar.js";
 import { analysisMarks } from "./marks.js";
+import { readability } from "./readability.js";
 import { spaceTyped, oneSpaced } from "./spaces.js";
 import { KEYS, format, formatStyles } from "./format.js";
 export { undo, redo, openSearchPanel };
@@ -243,6 +244,7 @@ export function makeState(text, { eol = "\n", onSave, onChange, onFind, onNext }
       analysisMarks,
       EditorView.updateListener.of(u => { if (u.docChanged) onChange(u); }),
       highlighter,
+      readability,
       formatStyles,
       EditorView.inputHandler.of(smartQuote),
       EditorView.inputHandler.of(sentenceSpace),

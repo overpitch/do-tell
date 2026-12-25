@@ -234,6 +234,8 @@ export async function watchSheets() {
     if (isDirtySheet(s)) { s.conflict = { hash: h }; refreshHeaders(); continue; }
     const r = await api.read(s.path);
     if (!r.exists) continue;
+    remember();
+    if (isDirtySheet(s)) continue;   // changed here while the file was being read: look again next time
     Object.assign(s, { hash: r.hash, saved: r.text, conflict: null });
     load(s, r.text);
     let shownHere = false;

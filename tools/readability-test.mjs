@@ -1,0 +1,31 @@
+// Hard-to-read sentences: node tools/readability-test.mjs
+// The expected answers are what hemingwayapp.com showed for the same sentences on 2026-12-25.
+import { difficulty, hardSentences, hardCounts } from "../web/readability.js";
+let bad = 0;
+const is = (name, got, want) => { const ok = JSON.stringify(got) === JSON.stringify(want); if (!ok) bad++; console.log((ok ? "ok   " : "FAIL ") + name + (ok ? "" : `: got ${JSON.stringify(got)}, want ${JSON.stringify(want)}`)); };
+const levels = t => hardSentences(t).map(s => s.level);
+const G = "Garden little yellow bright window", G8 = G + " green brown table", g8 = G8.toLowerCase();
+
+is("just under grade 10", difficulty("Garden table under house after green brown table under house after green brown table."), "");
+is("rounds up to grade 10", difficulty("Garden little under house after green brown table under house after green brown table."), "hard");
+is("just under grade 14", difficulty(`${G} around garden little yellow bright window around garden table.`), "hard");
+is("rounds up to grade 14", difficulty(`${G} around garden little yellow bright window around garden little.`), "very");
+is("13 long words are never marked", difficulty("Morning kitchen yellow bright window around garden little yellow bright window around garden."), "");
+is("a digit counts as a letter", difficulty("Garden table under house after green brown table under house after green brown tabl4e."), "hard");
+is("an apostrophe doesn't", difficulty("Garden table under house after green brown table under house after green brown tab’le."), "");
+is("a dash separates words", difficulty(`${G} around brown—garden little yellow bright window around brown.`), "hard");
+is("a hyphen doesn't", difficulty(`${G} around yellow-window garden little yellow bright window around.`), "");
+is("a closing quote ends a sentence", levels(`“${G8}?” ${g8}.`), []);
+is("a comma and a quote don't", levels(`“${G8},” ${g8}.`), ["hard"]);
+is("a colon doesn't", levels(`${G8}: ${g8}.`), ["hard"]);
+is("three periods do", levels(`${G8}... ${g8}.`), []);
+is("the single … character doesn't", levels(`${G8}… ${g8}.`), ["hard"]);
+is("Lt. doesn't", levels(`Lt. ${G} around garden little under house after green brown table.`), ["hard"]);
+is("no period at the end", levels(`${G} around garden little yellow bright window around garden table`), ["hard"]);
+is("italics marks make no difference", difficulty("*Garden* little under house after green brown table under house after green brown *table*."), "hard");
+is("nothing to read", [difficulty(""), hardCounts("\n\n**12 May**\n")], ["", { hard: 0, very: 0 }]);
+const two = `Short one. ${G} around garden little yellow bright window around garden little. Short again.`;
+const s = hardSentences("First.\n\n" + two)[0];
+is("the mark covers just that sentence", ("First.\n\n" + two).slice(s.from, s.to), `${G} around garden little yellow bright window around garden little.`);
+is("counts", hardCounts(two + "\n\n" + `${G8}, ${g8}.`), { hard: 1, very: 1 });
+process.exit(bad ? 1 : 0);
