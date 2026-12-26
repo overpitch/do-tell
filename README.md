@@ -129,9 +129,11 @@ Everything is kept in "Wiki.md" in the book's folder, as ordinary headings, list
 
 ## The book's dictionary (words the spell check should accept)
 
-Right-click an underlined name or term, such as "optio", and choose **Add “optio” to This Book's Dictionary**. It's accepted everywhere in this book from then on, and in no other book. Capitals don't matter, and a possessive ("optio's") is covered too, but a plural is a word of its own. To see the whole list, take a word out or type in several at once, choose Edit ▸ Spelling ▸ **This Book's Dictionary…**.
+Right-click an underlined name or term, such as "optio", and choose **Add “optio” to This Book's Dictionary**. It's accepted everywhere in this book from then on, and in no other book. Capitals don't matter, and a possessive ("optio's") is covered too, but a plural is a word of its own. The whole list is in the **Word lists** panel, in its own section under the lists (Edit ▸ Spelling ▸ **This Book's Dictionary…** goes straight there). Type a word there and press Return to add it (commas for several), or click its × to take it out.
 
 The list is kept in "Book Dictionary.md" in the book's folder, one word per line. Do Tell makes the file the first time you add a word, and saves each word straight away. If another app changes the file, the list reloads.
+
+For a sequel, click **Export…** in that section to save a copy of the list, then open the new book and click **Import…** there. Importing adds the words to the ones the book already has and never takes any out. Any plain list of words can be imported the same way.
 
 ## Grammar (a blue wavy underline)
 
@@ -182,7 +184,8 @@ The Chapter table (⌥⌘T, or the button under the chapter list) and the Word l
 
 - The lists are Tell's own and are shared by all your books. They're kept in `~/Library/Application Support/Tell/word-lists.json`, not in any book folder.
 - The first time Tell opens a book, it copies the lists from that book's Review Patterns.md (if there is one) and uses its own copy from then on. That file is only read, never changed. With no such file, Tell starts with its own starter lists.
-- The Word lists panel shows each list as tags. Click a tag to change it, click its × to remove it, or type in a list's box and press Return to add. You can add several at once, separated by commas.
+- The Word lists panel shows each list as tags. Click a tag to change it, click its × to remove it, or type in a list's box and press Return to add. You can add several at once, separated by commas. The words in every list are shown A to Z, capitals ignored, however they were added.
+- Under the lists is **This Book's Dictionary**, the spelling words for the open book only (see above). It belongs to the book, not to Do Tell, and has its own Import… and Export….
 - ＋ New List adds a list. Each list has ↑ and ↓ to change the order, Rename, and Delete (which asks first). Click a list's color square to pick another color.
 - Adverbs has a switch: **Also every word ending in "-ly", except these**. The exceptions are tags too, so you can add words like "holly" that end in -ly but aren't adverbs.
 - **Export…** saves a copy of the lists in the old Review Patterns.md layout, wherever you choose.

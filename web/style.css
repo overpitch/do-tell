@@ -459,6 +459,11 @@ tr.drop-after td{box-shadow:inset 0 -3px 0 var(--accent)}
 .tag button{border:0;background:transparent;color:var(--mut);cursor:pointer;padding:0 .3rem;font:inherit}
 .tag button:hover{color:#c62828}
 .tag input,.tags input{font:inherit;border:1px solid var(--line);border-radius:4px;padding:0 .3rem;background:var(--bg);color:var(--fg)}
+.lists .dict{margin-top:1.4rem;padding-top:.8rem;border-top:1px solid var(--line);max-width:60rem}
+.lists .dict h3{display:flex;align-items:baseline;gap:.4rem}
+.lists .dict h3 small{color:var(--mut);font-weight:normal}
+.lists .dict h3 .act{margin-left:auto;display:flex;gap:.8rem;font-weight:normal}
+.lists .dict .tag{cursor:default}
 .lists .lysw{margin:.6rem 0 .35rem;font-size:13px}
 .except .tag{font-size:12px}
 .tags button.link{font-size:13px}

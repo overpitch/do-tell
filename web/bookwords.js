@@ -30,6 +30,17 @@ export function withWord(text, word) {
   if (!text.trim()) return TITLE + eol + eol + "- " + w + eol;
   return text + (/\n$/.test(text) ? "" : eol) + "- " + w + eol;
 }
+// The file without a word (and without its other spellings in capitals). Other lines are left as they are.
+export function withoutWord(text, word) {
+  const k = keyOf(word), eol = /\r\n/.test(text) ? "\r\n" : "\n";
+  return text.split(/\r?\n/).map(line => {
+    if (/^\s*#/.test(line)) return line;
+    const bullet = line.match(/^\s*(?:[-*+]\s+)?/)[0], rest = line.slice(bullet.length);
+    const kept = rest.split(/\s*[,;]\s*|\s+/).filter(w => w && keyOf(w) !== k);
+    if (kept.length === rest.split(/\s*[,;]\s*|\s+/).filter(Boolean).length) return line;
+    return kept.length ? bullet + kept.join(", ") : null;
+  }).filter(l => l !== null).join(eol);
+}
 // A fresh file from an edited list, in alphabetical order.
 export function fromList(typed) {
   const words = parseWords(typed).sort((a, b) => a.localeCompare(b, undefined, { sensitivity: "base" }));
@@ -57,18 +68,30 @@ async function load() {
 // onChange runs whenever the list changes, so the underlines can be redrawn.
 export async function initBookWords(onChange) { changed = onChange; await load(); }
 
-// Adding a word saves straight away, on top of whatever is in the file at that moment.
-export async function addBookWord(word) {
+// Every change saves straight away, on top of whatever is in the file at that moment.
+async function change(fn) {
   for (let tries = 0; tries < 3; tries++) {
     await load();
-    const t = withWord(text, word);
-    if (t === text) return { status: 200 };
+    const t = fn(text);
+    if (t === text) return { status: 200, same: true };
     const r = await api.write(FILE, t, hash);
     if (r.status === 200) { use(t, r.hash); return r; }
     if (r.status !== 409) return r;
   }
   return { status: 409, error: "another app keeps changing the file" };
 }
+export const addBookWord = word => change(t => withWord(t, word));
+export const removeBookWord = word => change(t => withoutWord(t, word));
+// Adds every word in another list (an exported dictionary from another book, or any list of words).
+// Resolves to the write's result plus {added: [words], already: n}.
+export async function importBookWords(typed) {
+  const incoming = parseWords(typed);
+  let added = [];
+  const r = await change(t => { let u = t; added = []; for (const w of incoming) { const v = withWord(u, w); if (v !== u) added.push(baseOf(w)); u = v; } return u; });
+  return { ...r, added, already: incoming.length - added.length };
+}
+// The list as a file of its own, for another book (a sequel) to import.
+export const exportedBookWords = () => fromList(bookWords().join("\n"));
 // Saves an edited list, unless the file has changed since `base` was read (then: status 409).
 export async function saveBookWords(typed, base) {
   const t = fromList(typed), r = await api.write(FILE, t, base);

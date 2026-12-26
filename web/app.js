@@ -23,7 +23,7 @@ import { initDefects, setDefectsOpen, refreshDefects, refreshDefectsMark, resetD
 import { initTodo, setTodoOpen, refreshTodo, refreshTodoMark, openTodos, saveTodo, watchTodo, todoUnsaved, todoRenamed } from "./todopanel.js";
 import { initChecklist, setChecklistOpen, refreshChecklist, refreshChecklistMark, checklistOf, saveChecklist, watchChecklist, checklistUnsaved, checklistRenamed } from "./checklistpanel.js";
 import { initBible, setBibleOpen, refreshBible, refreshBibleMark, namedIn, saveBible, watchBible, bibleUnsaved, chaptersRenamed as bibleRenamed, showCard, bibleView } from "./biblepanel.js";
-import { initBookWords, acceptedWords, addBookWord, readBookWords, saveBookWords, watchBookWords, baseOf, FILE as DICTIONARY } from "./bookwords.js";
+import { initBookWords, acceptedWords, addBookWord, removeBookWord, importBookWords, exportedBookWords, bookWords, watchBookWords, baseOf, FILE as DICTIONARY } from "./bookwords.js";
 import { initPrep, savePrep, prepUnsaved, prepView } from "./prep.js";
 import { initThemes, saveThemes, watchThemes, themesUnsaved, themesView } from "./themes.js";
 import { openDefects, syncHeadings, sameApartFromHeading, templateText, initSheet, ensureSheet, showSheet, saveSheets, watchSheets, unsavedSheets, saveTemplates, unsavedTemplates, renamed as sheetsRenamed, editTemplate, closeTemplate, editingTemplate, sheetView, questionsView, newSheetText } from "./sheet.js";
@@ -177,7 +177,7 @@ async function start() {
     return !from ? "These lists are Do Tell's own, kept on this computer and shared by all your books."
       : from === "starter" ? "Do Tell started you off with these lists. They're kept on this computer and shared by all your books."
       : `Do Tell copied these lists from “Review Patterns.md”${from.startsWith("../") ? " in the folder above the book" : ""} and keeps them itself from now on, shared by all your books. That file is no longer read or changed.`;
-  } });
+  }, dict: { title: () => book.title, words: bookWords, add: addDictionaryWords, remove: removeDictionaryWord, export: exportDictionary, import: importDictionary } });
   renderLists();
   initSheet({ chapterLabel: p => { const n = book.chapters.indexOf(p) + 1, name = nameOf(p).replace(/^\d+[\s_.-]+/, ""); return n ? `Chapter ${n}, ${name}` : name; },
     status: t => showStatus(t), changed: () => showStatus(""), saveAll: () => save(),
@@ -788,6 +788,8 @@ async function restoreIgnoredGrammar() {
 // The book's own dictionary (Book Dictionary.md): words the spell check accepts in this book only.
 function redrawSpelling() {
   setGrammarWords(acceptedWords());
+  // A change made in another app shows in the Word lists at once, unless you're typing in them.
+  if (over === "lists" && !(document.activeElement?.matches("input") && $("lists").contains(document.activeElement))) renderLists();
   for (const v of [view, notesView, sheetView(), questionsView(), prepView(), themesView(), bibleView()]) if (v) v.dispatch({ effects: spellRefresh.of(null) });
 }
 async function addToDictionary(word) {
@@ -795,26 +797,50 @@ async function addToDictionary(word) {
   if (r.status === 200) showStatus(`Added “${baseOf(word)}” to this book's dictionary`);
   else alert(`Do Tell couldn't save “${DICTIONARY}”: ${r.error || "unknown problem"}`);
 }
-let dictionaryOpen = false;
-async function editDictionary() {
-  if (dictionaryOpen) return;
-  dictionaryOpen = true;
-  try {
-    let { words, base } = await readBookWords(), value = words.join("\n"), clash = false;
-    for (;;) {
-      const r = await showDialog({ title: "This Book's Dictionary",
-        text: clash ? `“${DICTIONARY}” was changed in another app while this was open. Your list is below. Save replaces that version with it, and Cancel keeps the other version.`
-          : "The spell check accepts these words in this book only. One word per line. Capitals don't matter.",
-        area: { value, label: "Words in this book's dictionary" }, buttons: [{ label: "Save", value: "ok", kind: "primary" }] });
-      if (!r.button || (!clash && r.area === value)) return;
-      value = r.area;
-      const w = await saveBookWords(value, base);
-      if (w.status === 200) { showStatus("Book dictionary saved"); return; }
-      if (w.status !== 409) { alert(`Do Tell couldn't save “${DICTIONARY}”: ${w.error || "unknown problem"}`); continue; }
-      clash = true;
-      base = w.hash ?? null;
-    }
-  } finally { dictionaryOpen = false; }
+// Edit ▸ Spelling ▸ This Book's Dictionary…: the Word lists panel, at the dictionary.
+function editDictionary() {
+  if (over !== "lists") setOver("lists");
+  const d = $("dict");
+  if (d) { d.scrollIntoView({ block: "start" }); d.querySelector("input[data-add-dict]").focus(); }
+}
+const dictionaryProblem = r => alert(`Do Tell couldn't save “${DICTIONARY}”: ${r.error || "unknown problem"}`);
+async function addDictionaryWords(typed) {
+  const r = await importBookWords(typed);
+  if (r.status !== 200) return dictionaryProblem(r);
+  renderLists("dict:");
+  if (r.added.length || r.already) showStatus(r.added.length ? `Added ${r.added.length === 1 ? "“" + r.added[0] + "”" : r.added.length + " words"} to this book's dictionary` : "Already in this book's dictionary");
+}
+async function removeDictionaryWord(word) {
+  const r = await removeBookWord(word);
+  if (r.status !== 200) return dictionaryProblem(r);
+  renderLists();
+  showStatus(`Took “${word}” out of this book's dictionary`);
+}
+// Export…: a copy for another book (a sequel) to import.
+async function exportDictionary() {
+  const text = exportedBookWords(), name = `${book.title} - Book Dictionary.md`;
+  if (!api.native) {
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([text], { type: "text/markdown" }));
+    a.download = name; a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    return;
+  }
+  const r = await api.exportText(name, text);
+  if (r.status === 200) showStatus("Exported this book's dictionary " + clock());
+  else if (r.status !== 204) alert("Do Tell couldn't save the copy: " + (r.error || "unknown problem"));
+}
+// Import…: adds the words from another book's dictionary (or any list of words) to this one's. Nothing is taken out.
+async function importDictionary() {
+  const f = await api.importText();
+  if (f.status === 204) return;
+  if (f.status !== 200) return alert("Do Tell couldn't read that file: " + (f.error || "unknown problem"));
+  const r = await importBookWords(f.text);
+  if (r.status !== 200) return dictionaryProblem(r);
+  renderLists();
+  const n = (c, one) => c + " " + (c === 1 ? one : one + "s");
+  showStatus(!r.added.length && !r.already ? `No words found in “${f.name}”`
+    : `Imported from “${f.name}”: ${n(r.added.length, "new word")}` + (r.already ? `, ${r.already} already here` : ""));
 }
 
 async function watch() {

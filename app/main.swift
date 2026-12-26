@@ -488,6 +488,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
             }
             return
         }
+        if name == "importText" {
+            // Import…: the person picks the file. Tell only reads it.
+            let panel = NSOpenPanel()
+            panel.canChooseFiles = true
+            panel.canChooseDirectories = false
+            panel.allowsMultipleSelection = false
+            panel.allowedContentTypes = [.init(filenameExtension: "md"), .plainText].compactMap { $0 }
+            panel.message = body["message"] as? String ?? ""
+            panel.beginSheetModal(for: window) { r in
+                guard r == .OK, let url = panel.url else { return replyHandler(["status": 204], nil) }
+                guard let d = try? Data(contentsOf: url) else { return replyHandler(["status": 500, "error": "couldn't read “\(url.lastPathComponent)”"], nil) }
+                replyHandler(["status": 200, "text": String(decoding: d, as: UTF8.self), "name": url.lastPathComponent], nil)
+            }
+            return
+        }
         if name == "spellingOn" { return replyHandler(["status": 200, "on": spellingOn], nil) }
         if name == "spell" { return replyHandler(spell.check(body), nil) }
         if name == "spellMenu" { return spell.menu(body, in: web, reply: { replyHandler($0, nil) }) }

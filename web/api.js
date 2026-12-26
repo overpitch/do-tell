@@ -16,6 +16,19 @@ async function call(name, body) {
   return { status: r.status, ...data };
 }
 
+// In a browser: the browser's own file picker.
+function pickFile() {
+  return new Promise(resolve => {
+    const input = Object.assign(document.createElement("input"), { type: "file", accept: ".md,.txt,text/plain,text/markdown" });
+    input.addEventListener("change", async () => {
+      const f = input.files[0];
+      resolve(f ? { status: 200, text: await f.text(), name: f.name } : { status: 204 });
+    });
+    input.addEventListener("cancel", () => resolve({ status: 204 }));
+    input.click();
+  });
+}
+
 let lastUnsaved = null;
 
 export const api = {
@@ -40,6 +53,8 @@ export const api = {
   prefWrite: (name, text) => call("prefWrite", { name, text }),
   // Mac app only: asks where to save a copy of some text (Export…).
   exportText: (name, text) => call("exportText", { name, text }),
+  // Asks which file to read in (Import…): resolves to {status: 200, text, name}, or status 204 if cancelled.
+  importText: () => native ? call("importText", {}) : pickFile(),
   // Tells the Mac app about unsaved edits (it shows a dot in the window's close button). Ignored in a browser.
   notify: (what, value) => {
     if (!native || (what === "unsaved" && value === lastUnsaved)) return;

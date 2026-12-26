@@ -28,17 +28,26 @@ ok("a word added in another app is picked up", mine().length === 0, mine().join(
 ok("the file isn't taken for a chapter", tell.chapters().join() === chapters && !$$('[data-add-book="Book Dictionary"]'));
 const m = await window.webkit.messageHandlers.tell.postMessage({ name: "testMenu", body: { path: ["Edit", "Spelling", "This Book's Dictionary…"] } });
 await sleep(400);
-const box = $$(".modal-area");
-ok("the list opens from the Edit menu", m.found && box && box.value === "optiox\npilumq");
-box.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
-ok("Return in the list doesn't close it", !!$$(".modal-area"));
-box.value = "pilumq"; $$(".modal .primary").click(); await sleep(500);
-ok("a word taken out is underlined again", mine().length === 3 && (await disk()) === "# Book Dictionary\n\n- pilumq\n", mine().join("|"));
-// A clash while the list is open.
-tell.editDictionary(); await sleep(300);
-f = await api.read(F); await api.write(F, f.text + "- other\n", f.hash);
-$$(".modal-area").value = "pilumq\nmine"; $$(".modal .primary").click(); await sleep(400);
-ok("a clash asks first and writes nothing", !!$$(".modal-area") && (await disk()).includes("- other") && $$(".modal-area").value === "pilumq\nmine");
-$$(".modal-btns button").click(); await sleep(300);
-ok("Cancel keeps the other version", (await disk()).includes("- other") && !(await disk()).includes("mine"));
+const dict = $$("#dict"), tagWords = () => [...document.querySelectorAll("#dict .tag")].map(t => t.dataset.w);
+ok("the Edit menu opens the Word lists at the book's dictionary", m.found && tell.layout().over === "lists" && !!dict && document.activeElement === dict.querySelector("input[data-add-dict]"));
+ok("it lists the book's words, A to Z", tagWords().join() === "optiox,pilumq", tagWords().join());
+ok("and says it's for this book's spelling only", dict.querySelector("h3").textContent.includes("spelling, for") && dict.textContent.includes("in no other"));
+const box = dict.querySelector("input[data-add-dict]");
+box.value = "Zedword, alphaq"; box.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true })); await sleep(500);
+ok("words typed there are added and saved at once", tagWords().join() === "alphaq,optiox,pilumq,Zedword" && (await disk()).endsWith("- Zedword\n- alphaq\n"), tagWords().join());
+document.querySelector('#dict .tag[data-w="optiox"] [data-del]').click(); await sleep(500);
+ok("× takes a word out, and it's underlined again", !tagWords().includes("optiox") && !(await disk()).includes("optiox") && mine().length === 3, mine().join("|"));
+// Import: the file picker can't be driven here, so the same step is run with a made-up exported list.
+const B = await import("./bookwords.js");
+const r2 = await B.importBookWords("# Book Dictionary\n\n- alphaq\n- Optiox\n- Betaq\n");
+await sleep(2000);
+ok("importing adds the new words and keeps the rest", r2.added.join() === "Optiox,Betaq" && r2.already === 1 && tagWords().join() === "alphaq,Betaq,Optiox,pilumq,Zedword", tagWords().join());
+const exp = B.exportedBookWords();
+ok("an export is the whole list, A to Z", exp === "# Book Dictionary\n\n- alphaq\n- Betaq\n- Optiox\n- pilumq\n- Zedword\n", exp);
+f = await api.read(F); await api.write(F, f.text + "- othera\n", f.hash); await sleep(3500);
+ok("a change made in another app shows in the panel", tagWords().includes("othera"), tagWords().join());
+// Every word list shows A to Z too.
+const lists = [...document.querySelectorAll("#lists .group > .tags")].map(t => [...t.querySelectorAll(".tag")].map(x => x.dataset.w));   // each list, and each list of exceptions
+const sorted = l => l.join("|") === l.slice().sort((a, b) => a.localeCompare(b, undefined, { sensitivity: "base", numeric: true })).join("|");
+ok("every word list is A to Z", lists.length > 3 && lists.every(sorted), lists.filter(l => !sorted(l)).map(l => l.slice(0, 5).join(",")).join(" / "));
 return out.join("\n");

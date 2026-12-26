@@ -1,4 +1,5 @@
 // The Word lists panel: Do Tell's own lists, shared by all your books, as rows of tags.
+// Below them, this book's dictionary: the spelling words for this book only (see bookwords.js).
 // Click a tag to change it, × to delete it, type in the box to add. Lists can be
 // added, renamed, recolored, moved and deleted here too. Every change is saved at once.
 
@@ -6,7 +7,7 @@ import * as L from "./lists.js";
 import { showDialog } from "./dialog.js";
 import { key } from "./platform.js";
 
-let ctx = null; // {el, groups(), edit(op, opts), exportLists()}
+let ctx = null; // {el, groups(), edit(op, opts), exportLists(), dict: {title(), words(), add(words), remove(word), export(), import()}}
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const SHOW = 40; // tags shown before "…and N more"
 const opened = new Set(); // lists whose every tag is shown
@@ -23,6 +24,11 @@ export function initLists(c) {
       return;
     }
     if (t.closest("#export-lists")) return ctx.exportLists();
+    if (t.closest("#export-dict")) return ctx.dict.export();
+    if (t.closest("#import-dict")) return ctx.dict.import();
+    const dictDel = t.closest(".dict [data-del]");
+    if (dictDel) return ctx.dict.remove(dictDel.closest(".tag").dataset.w);
+    if (t.closest(".dict [data-more-tags]")) { opened.add(":dict"); return render(); }
     const del = t.closest("[data-del]");
     if (del) { const tag = del.closest(".tag"); return ctx.edit(x => (tag.dataset.ex ? L.removeExcept(x, g, tag.dataset.w) : L.removeWord(x, g, tag.dataset.w))); }
     if (t.closest("[data-more-tags]")) { opened.add(g + (t.closest(".except") ? ":ex" : "")); return render(); }
@@ -54,6 +60,12 @@ export function initLists(c) {
     if (ly) ctx.edit(x => L.setLy(x, ly.dataset.ly, ly.checked));
   });
   el.addEventListener("keydown", e => {
+    const dictAdd = e.target.closest("input[data-add-dict]");
+    if (dictAdd && e.key === "Enter") {
+      e.preventDefault();
+      const v = dictAdd.value; dictAdd.value = "";
+      return ctx.dict.add(v);
+    }
     const add = e.target.closest("input[data-add], input[data-add-ex]");
     if (!add || e.key !== "Enter") return;
     e.preventDefault();
@@ -105,11 +117,24 @@ function startEdit(tag, g) {
   input.addEventListener("blur", () => finish(true));
 }
 
-function tags(words, key, ex) {
+function tags(words, key, ex, tip = "Click to change") {
+  words = words.slice().sort((a, b) => a.localeCompare(b, undefined, { sensitivity: "base", numeric: true }));   // always A to Z, capitals ignored
   const all = opened.has(key) || words.length <= SHOW + 5;
   const shown = all ? words : words.slice(0, SHOW);
-  return shown.map(w => `<span class="tag" data-w="${esc(w)}"${ex ? ' data-ex="1"' : ' title="Click to change"'}>${esc(w)}<button data-del title="Remove">×</button></span>`).join("") +
+  return shown.map(w => `<span class="tag" data-w="${esc(w)}"${ex ? ' data-ex="1"' : ` title="${tip}"`}>${esc(w)}<button data-del title="Remove">×</button></span>`).join("") +
     (all ? "" : `<button class="link" data-more-tags>…and ${words.length - SHOW} more</button>`);
+}
+
+// This book's dictionary: a section of its own, because it belongs to the book and is about spelling, not colors.
+function dictionary() {
+  const words = ctx.dict.words();
+  return `<section class="dict" id="dict"><h3>This Book's Dictionary <small>${words.length} ${words.length === 1 ? "word" : "words"} · spelling, for “${esc(ctx.dict.title())}” only</small>` +
+    `<span class="act"><button class="link" id="import-dict" title="Add the words from another book's dictionary, or any list of words">Import…</button>` +
+    `<button class="link" id="export-dict" title="Save a copy of this list, to import into another book">Export…</button></span></h3>` +
+    `<p class="hint">The spell check accepts these words in this book and in no other. They are never colored. Capitals don't matter, and “optio” also covers “optio's”. ` +
+    `Right-click an underlined word in the text to add it, or type here and press Return (commas for several). Names with a page in the Wiki are accepted too, without being listed here.</p>` +
+    `<div class="tags">${words.length ? tags(words, ":dict", false, "In this book's dictionary") : ""}<input data-add-dict="1" placeholder="add a word…" size="14" spellcheck="false"></div>` +
+    `<p class="hint">Kept in “Book Dictionary.md” in the book's folder. Export… saves a copy; in a sequel, Import… adds its words to the ones already there.</p></section>`;
 }
 
 export function render(focus) {
@@ -134,9 +159,10 @@ export function render(focus) {
     if (g.isNew) h += `<p class="hint">Adding a word creates this list.</p>`;
     h += `</div>`;
   });
-  ctx.el.querySelector(".panel-body").innerHTML = h + `</div>`;
+  ctx.el.querySelector(".panel-body").innerHTML = h + `</div>` + dictionary();
   if (focus) {
     const i = focus.indexOf(":"), kind = focus.slice(0, i), g = focus.slice(i + 1);
+    if (kind === "dict") return ctx.el.querySelector("input[data-add-dict]")?.focus();
     const inp = [...ctx.el.querySelectorAll(kind === "add" ? "input[data-add]" : "input[data-add-ex]")].find(x => (x.dataset.add || x.dataset.addEx) === g);
     if (inp) inp.focus();
   }
