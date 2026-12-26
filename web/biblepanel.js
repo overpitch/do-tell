@@ -25,6 +25,7 @@ let page = null;       // the name of the page that's open, or null for the list
 let about = null;      // the editor for what's written about it
 const fixed = new Map();   // names offered wrongly and put right: what was offered -> what you typed
 let everyChapter = false, allNew = false;   // the box of new names: where it looks, and whether all of them are listed
+let merged = null;     // { before, after, say }: the last merge, which can be undone until something else changes
 let timer = 0;
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
@@ -187,14 +188,29 @@ function strip(chapters) {
 }
 const plain = s => s.replace(/\*+|<\/?u>/g, "");
 
+const AT_ONCE = 5;     // similar pages listed at a time
+function renderAlike(b) {
+  for (const e of document.querySelectorAll(".bible-merged")) {
+    e.hidden = !merged || merged.after !== text;
+    e.innerHTML = e.hidden ? "" : `${esc(merged.say)} <button class="link" data-undo-merge>Undo</button>`;
+  }
+  pairs = B.similarPages(b);
+  $("bible-alike").innerHTML = !pairs.length ? "" : `<div class="bible-box"><div class="head"><span>Similar names</span></div>` + pairs.slice(0, AT_ONCE).map(([p, q], i) =>
+    `<div class="newname" data-i="${i}"><span class="words"><button class="link" data-page="${esc(p.name)}">${esc(p.name)}</button> <span>and</span> <button class="link" data-page="${esc(q.name)}">${esc(q.name)}</button></span><button class="btn" data-merge>Merge…</button><button class="btn" data-differ>Not the Same</button></div>`).join("") +
+    (pairs.length > AT_ONCE ? `<p class="hint">${pairs.length - AT_ONCE} more after these.</p>` : "") + "</div>";
+}
+let pairs = [];
+
 function renderList() {
   const b = bible(), here = ctx.text(ctx.current()), book = ctx.chapters().map(p => ctx.text(p));
+  renderAlike(b);
   const fresh = B.newNames(everyChapter ? book : [here], book, b), shown = allNew ? fresh : fresh.slice(0, FEW);
+  likes = shown.map(n => B.similarTo(b, fixed.get(n.name) || n.name));
   $("bible-new").innerHTML = `<div class="bible-box"><div class="head"><span>${everyChapter ? "New names in the whole book" : "New names in this chapter"}</span><button class="link" data-every>${everyChapter ? "This chapter only" : "Look in every chapter"}</button></div>` +
     (fresh.length ? "" : `<p class="hint">None. Names that don't have a page yet show here.</p>`) +
     shown.map((n, i) => {
       const w = around(n.sample.line, n.sample, 14, 26);
-      return `<div class="newname" data-i="${i}"><span class="words" title="${esc(n.sample.line.slice(0, 300))}"><strong data-fix title="Click to change the name before adding it">${esc(fixed.get(n.name) || n.name)}</strong> <span>${esc(w.before + w.match + w.after)}</span></span><button class="btn" data-add>Add</button><button class="btn" data-not>Not a Name</button></div>`;
+      return `<div class="newname" data-i="${i}"><span class="words" title="${esc(n.sample.line.slice(0, 300))}"><strong data-fix title="Click to change the name before adding it">${esc(fixed.get(n.name) || n.name)}</strong> <span>${esc(w.before + w.match + w.after)}</span></span><button class="btn" data-add>Add</button><button class="btn" data-not>Not a Name</button></div>` + (likes[i] ? `<div class="newname alike" data-i="${i}"><span class="words"><span>Looks like</span> ${esc(likes[i].name)}</span><button class="btn" data-same>Merge</button><button class="btn" data-differ>Not the Same</button></div>` : "");
     }).join("") +
     (fresh.length > FEW ? `<button class="link" data-more>${allNew ? "Show fewer" : `Show ${fresh.length - FEW} more`}</button>` : "") + "</div>";
   freshNames = shown;
@@ -210,7 +226,7 @@ function renderList() {
   }
   $("bible-list").innerHTML = h || `<p>No pages yet. Add one from the names above, or with “Add a Page…”.</p>`;
 }
-let freshNames = [], hitChapters = [], wrongs = [];
+let freshNames = [], likes = [], hitChapters = [], wrongs = [];
 
 // The parts of a page you type in. Filled when a page opens or changes some other way, never while you're typing in them.
 function fill() {
@@ -225,6 +241,7 @@ function fill() {
 }
 
 function renderPage(p) {
+  renderAlike(bible());
   const cs = chaptersFor(p), person = p.kind === "character", label = c => `<strong>${esc(c.label)}</strong>`;
   $("bible-title").textContent = p.name;
   $("bible-kind").value = p.kind;
@@ -293,6 +310,27 @@ function events() {
     if (e.target.closest("[data-not]")) { change(B.addNotName(text, n.name)); ctx.status(`“${n.name}” won't be offered again. To undo that, take it off the end of “${FILE}”`); }
     if (e.target.closest("[data-add]")) addFound(e.target, n);
     if (e.target.closest("[data-fix]")) fixName(n);
+    const like = likes[+row.dataset.i], name = fixed.get(n.name) || n.name;
+    if (e.target.closest("[data-differ]")) change(B.addNotSame(text, name, like.name));
+    if (e.target.closest("[data-same]")) mergeName(like.name, name);
+  });
+  on("bible-alike", "click", e => {
+    const to = e.target.closest("[data-page]"), row = e.target.closest(".newname"), two = row && pairs[+row.dataset.i];
+    if (to) return openPage(to.dataset.page);
+    if (two && e.target.closest("[data-differ]")) change(B.addNotSame(text, two[0].name, two[1].name));
+    if (two && e.target.closest("[data-merge]")) askMerge(e.target, two[0].name, two[1].name);
+  });
+  el.addEventListener("click", e => {
+    if (!e.target.closest("[data-undo-merge]") || !merged || merged.after !== text) return;
+    const { before } = merged;
+    merged = null;
+    change(before);
+  });
+  on("bible-merge", "click", e => {
+    const p = thisPage(), others = bible().pages.filter(q => q !== p);
+    if (!others.length) return ctx.status("There's no other page to merge with yet");
+    others.sort((x, y) => (y.kind === p.kind) - (x.kind === p.kind));
+    popMenu(e.target, others.map(q => ({ label: q.name, run: () => askMerge($("bible-merge"), p.name, q.name) })));
   });
   on("bible-list", "click", e => { const r = e.target.closest("[data-page]"); if (r) openPage(r.dataset.page); });
   on("bible-kind", "change", e => change(B.setKind(text, page, e.target.value)));
@@ -365,6 +403,24 @@ function addMenu(anchor, run, name, fix) {
   popMenu(anchor, [...Object.entries(KIND).map(([k, label]) => ({ label, run: () => run(k) })),
     ...(fix || (name && pages.length) ? ["-"] : []), ...(fix ? [{ label: "Change the Name First…", run: fix }] : []),
     ...(name && pages.length ? [{ label: "Another Name for…", run: () => popMenu(anchor.isConnected ? anchor : $("bible-new"), pages.map(p => ({ label: p.name, run: () => addName(p.name, name) }))) }] : [])]);
+}
+// Two pages into one: the only question is which name it goes by.
+function askMerge(anchor, a, b) {
+  popMenu(anchor, [[a, b], [b, a]].map(([keep, drop]) => ({ label: `Call it “${keep}”`, run: () => {
+    const was = text, after = B.mergePages(text, keep, drop);
+    if (after === was) return;
+    merged = { before: was, after, say: `Merged “${drop}” into “${keep}”.` };
+    if (page !== null) page = keep;
+    change(after);
+  } })));
+}
+// A new name that's another name for a page there is.
+async function mergeName(to, name) {
+  const was = text;
+  await addName(to, name);
+  if (text === was) return;
+  merged = { before: was, after: text, say: `“${name}” is now another name for “${to}”.` };
+  render();
 }
 async function addName(to, name) {
   const p = B.findPage(bible(), to), other = B.pageNamed(bible(), name);

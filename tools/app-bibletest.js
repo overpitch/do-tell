@@ -160,5 +160,26 @@ ok("a page made by hand takes its first and last names out of the box", lone ===
 if (shown($("bible-all"))) { rows().find(r => r.dataset.page === "Tarn Quombly").click(); await sleep(200); }
 ok("and says that they count", shown($("bible-short")) && $("bible-short").textContent === "“Tarn” and “Quombly” alone count too." && /Named in 1 of/.test($("bible-page").textContent), $("bible-short").textContent);
 await put("It was wet.\n");
+const box = (id, what) => $(id).querySelector(what), top = () => [...document.querySelectorAll(".bible-merged")].filter(shown).map(e => e.textContent).join();
+if (shown($("bible-page"))) { $("bible-back").click(); await sleep(200); }
+await put("He saw Tárn Quombly there.\n"); await sleep(700);
+ok("a new name says which page it looks like", box("bible-new", ".alike") && /Looks like Tarn Quombly/.test(box("bible-new", ".alike").textContent), $("bible-new").textContent);
+box("bible-new", "[data-same]").click(); await sleep(300);
+ok("Merge files it as another name", !news().length && top().startsWith("“Tárn Quombly” is now another name for “Tarn Quombly”."), news().join() + top());
+document.querySelector(".bible-merged:not([hidden]) [data-undo-merge]").click(); await sleep(300);
+ok("Undo takes it back", news().join() === "Tárn Quombly" && !top(), news().join() + top());
+await add("Tárn Quombly", "Character"); await sleep(200);
+ok("two pages that look alike are paired", /Tarn Quombly and Tárn Quombly/.test($("bible-alike").textContent), $("bible-alike").textContent);
+const count = rows().length;
+box("bible-alike", "[data-merge]").click(); await sleep(150); await pop("Call it “Tárn Quombly”"); await sleep(200);
+ok("merged under the name picked", rows().length === count - 1 && rows().some(r => r.dataset.page === "Tárn Quombly") && !rows().some(r => r.dataset.page === "Tarn Quombly") && !$("bible-alike").textContent, $("bible-alike").textContent);
+document.querySelector(".bible-merged:not([hidden]) [data-undo-merge]").click(); await sleep(300);
+ok("and Undo brings both back", rows().length === count);
+box("bible-alike", "[data-differ]").click(); await sleep(200);
+ok("Not the Same stops it", !$("bible-alike").textContent && rows().length === count);
+rows().find(r => r.dataset.page === "Tarn Quombly").click(); await sleep(200);
+$("bible-merge").click(); await sleep(150); await pop("Tárn Quombly"); await pop("Call it “Tarn Quombly”"); await sleep(200);
+ok("a page can be merged with any other from the page itself", $("bible-title").textContent === "Tarn Quombly" && [...document.querySelectorAll("#bible-also .tag")].map(t => t.firstChild.textContent).join() === "Tárn Quombly" && top().startsWith("Merged"));
+await put("It was wet.\n");
 ok("the chapters hold what was typed in them, nothing more", (await api.read(B + ".md")).text.startsWith("**Quay, 1940**\n\nIt was wet.") && before.every(Boolean));
 return out.join("\n");

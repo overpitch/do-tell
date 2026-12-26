@@ -184,6 +184,11 @@ body #editor .an-find span,body #editor .an-findnow span{opacity:1 !important}
 .newname strong:hover{text-decoration:underline}
 .newname .words{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .newname .words span,.bible-row small,.bible-hit small,.bible-card .kind{color:var(--mut)}
+#bible-alike:not(:empty){margin-bottom:10px}
+#bible-alike .words{white-space:normal}
+.bible-title .acts{margin-left:auto;display:flex;gap:12px;white-space:nowrap}
+.newname.alike{margin:2px 0 8px 12px}
+.newname .words .link{font-weight:600}
 .bible-box>.link{display:block;margin-top:8px}
 .bible-row{display:flex;align-items:center;gap:10px;width:100%;box-sizing:border-box;min-height:40px;padding:3px 4px;border:0;border-top:1px solid var(--line);background:none;color:var(--fg);font:13px/1.3 var(--ui);text-align:left;cursor:pointer}
 .bible-row:hover,.bible-hit button.to:hover{background:rgba(127,127,127,.1)}

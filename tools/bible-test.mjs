@@ -73,9 +73,28 @@ is("a character's first and last names aren't offered again", left(leo, "“Yes,
 is("and they count as mentions", at(leo, "“Yes, Dr. Sorley?” Ned Sorley sat. “Call me Ned.” SORLEY!"), ["Sorley=Ned Sorley", "Ned Sorley=Ned Sorley", "Ned=Ned Sorley", "SORLEY=Ned Sorley"]);
 is("but not in someone else's name", [at(leo, "We saw Ned Quill there."), left(leo, "We saw Ned Quill there.")], [[], ["Ned Quill"]]);
 is("a last name two characters share is neither's, and isn't offered", [at(cast(["Ned Sorley", "Ada Sorley"]), "It was Sorley and Ada."), left(cast(["Ned Sorley", "Ada Sorley"]), "It was Sorley and Ada.")], [["Ada=Ada Sorley"], []]);
+const ned = cast(["Ned"]);
+is("a page with only a first name still gets the full name offered", [left(ned, "We saw Ned Sorley there.", "Ned Sorley, or Ned, or Sorley.", "It was Ned."), B.similarTo(ned, "Ned Sorley").name], [["Ned Sorley"], "Ned"]);
 is("a page of its own comes first", at(cast(["Ned Sorley", "Ned"]), "I saw Ned."), ["Ned=Ned"]);
 is("an ordinary word isn't the name", at(cast(["Will Sorley"]), "Will you come? I will. He saw Will."), ["Will=Will Sorley"]);
 is("only for characters", at(B.parseBible(B.addPage("", "group", "Night Watch")), "The Night fell."), []);
+const likes = (person, ...two) => B.alike(two[0], two[1], person);
+is("names alike but for accents or marks", [likes(true, "Zoé Sorley", "Zoe Sorley"), likes(false, "The Night Watch", "Night-Watch")], [1, 1]);
+is("likely the same person", [["Ned", "Ned Sorley"], ["Ray Sorley", "Raymond Sorley"], ["R. Sorley", "Ray Sorley"], ["Dr. Sorley", "Ned Sorley"], ["Ned Sorley", "Ned Sorely"]].map(t => likes(true, ...t)), [2, 2, 2, 2, 0]);
+is("one letter off", [likes(true, "Mara Dunmore", "Mara Dunmoor"), likes(true, "Mara Dunmore", "Mara Dunmor"), likes(false, "Quillian", "Quillians")], [0, 2, 2]);
+is("not the same", [likes(true, "Ned Sorley", "Ada Sorley"), likes(false, "Building B", "Building C"), likes(false, "Harbor", "Harbor Board"), likes(true, "Ned", "Ted")], [0, 0, 0, 0]);
+let twin = B.parseBible("").pages.length ? "" : "# Wiki\n\n## Characters\n\n### Zoé Sorley\n\n- Also called: Zoé\n- Born: 1900\n- Also in: Harbor\n\nTall.\n\n### Mara Voss\n\n### Zoe Sorley\n\n- Also called: Zo\n- Born: 1901\n- Died: 1950\n- Moves through time: yes\n- Also in: Quay\n- Not a problem: died in 1950, but in Quay (1960)\n\nShort.\n\n\\### A line like a heading\n";
+const same = x => B.similarPages(B.parseBible(x)).map(t => t.map(p => p.name).join(" ~ "));
+is("pages that look alike", same(twin), ["Zoé Sorley ~ Zoe Sorley"]);
+const one = B.mergePages(twin, "Zoé Sorley", "Zoe Sorley"), z = B.findPage(B.parseBible(one), "Zoé Sorley");
+is("a merge keeps every name, chapter and fact", [z.also, z.born, z.died, z.travels, z.alsoIn, z.fine], [["Zoé", "Zoe Sorley", "Zo"], "1900", "1950", true, ["Harbor", "Quay"], ["died in 1950, but in Quay (1960)"]]);
+is("and all that's written, with a date that differed", z.about, "Tall.\n\nShort.\n\n### A line like a heading\n\nBorn: 1901 (from the page for Zoe Sorley)");
+is("leaving one page, and the others alone", B.parseBible(one).pages.map(p => p.name), ["Zoé Sorley", "Mara Voss"]);
+is("the other way round", B.parseBible(B.mergePages(twin, "Zoe Sorley", "Zoé Sorley")).pages.map(p => [p.name, p.born]), [["Mara Voss", ""], ["Zoe Sorley", "1901"]]);
+is("nothing to merge", [B.mergePages(twin, "Zoé Sorley", "Nobody"), B.mergePages(twin, "Zoé Sorley", "Zoé Sorley")], [twin, twin]);
+const apart = B.addNotSame(twin, "Zoe Sorley", "Zoé Sorley");
+is("'Not the same' is kept in the file, once", [same(apart), B.addNotSame(apart, "Zoé Sorley", "Zoe Sorley") === apart, /## Not the same\n\n- Zoe Sorley \/ Zoé Sorley\n$/.test(apart)], [[], true, true]);
+is("a new name that looks like a page's", [B.similarTo(B.parseBible(twin), "Zoë Sorley"), B.similarTo(B.parseBible(twin), "Maria Quill")].map(p => p && p.name), ["Zoé Sorley", null]);
 is("not the ones that have a page or were turned down", B.newNames([c1], [c1, c2], B.parseBible(B.addNotName(t, "Yates"))).map(n => n.name), []);
 
 // ---------- years ----------

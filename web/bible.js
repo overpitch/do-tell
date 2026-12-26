@@ -25,6 +25,10 @@
 //   ## Not names
 //
 //   - Tuesday Club
+//
+//   ## Not the same
+//
+//   - Mara Voss / Maria Voss            (two names that look alike but aren't to be merged)
 // Chapters go by their name without its number, so moving them never makes it wrong.
 // Only the lines that change are rewritten. Anything else typed in the file is left alone.
 
@@ -32,7 +36,7 @@ import { titleOf } from "./chapters.js";
 import { headingFor, chapterOf } from "./todo.js";
 
 export const KINDS = [["character", "Characters"], ["group", "Groups"], ["place", "Places"], ["event", "Events"], ["thing", "Things"]];
-const YEARS = "Chapter years", NOT_NAMES = "Not names";
+const YEARS = "Chapter years", NOT_NAMES = "Not names", NOT_SAME = "Not the same";
 const FACTS = ["Also called", "When", "Born", "Died", "Moves through time", "Also in", "Not a problem"];
 const FACT = new RegExp(`^[-*+][ \\t]+(${FACTS.join("|")}):[ \\t]*(.*?)[ \\t]*$`, "i");
 const BULLET = /^[-*+][ \t]+(.*?)[ \t]*$/;
@@ -49,10 +53,10 @@ const kindOf = part => { const k = KINDS.find(k => low(k[1]) === low(part) || (k
 const guard = (line, first) => (/^\\*#{1,3}[ \t]/.test(line) || (first && FACT.test(line.replace(/^\\+/, ""))) ? "\\" + line : line);
 const unguard = line => (/^\\+(#{1,3}[ \t]|[-*+][ \t])/.test(line) ? line.slice(1) : line);
 
-// { pages, years: Map(chapter title -> year as typed), notNames: [..], parts }
+// { pages, years: Map(chapter title -> year as typed), notNames: [..], notSame: [[name, name], ..], parts }
 // Each page: { name, kind, also, when, born, died, travels, alsoIn, fine, about, at, end, facts: [{ at, key, value }], aboutAt }.
 export function parseBible(text) {
-  const lines = linesOf(text), parts = [], pages = [], years = new Map(), notNames = [];
+  const lines = linesOf(text), parts = [], pages = [], years = new Map(), notNames = [], notSame = [];
   let part = null, page = null;
   const endPage = at => { if (page) { page.end = at; page = null; } }, endPart = at => { endPage(at); if (part) part.end = at; };
   lines.forEach((line, at) => {
@@ -63,6 +67,7 @@ export function parseBible(text) {
     if (!b) return;
     if (low(part.name) === low(YEARS)) { const m = /^(.*):[ \t]*(.*)$/.exec(b[1]); if (m && m[2]) years.set(m[1].trim(), m[2]); }
     else if (low(part.name) === low(NOT_NAMES)) notNames.push(b[1]);
+    else if (low(part.name) === low(NOT_SAME)) { const two = b[1].split(" / "); if (two.length === 2) notSame.push(two.map(tidy)); }
   });
   for (const p of pages) {
     Object.assign(p, { also: [], when: "", born: "", died: "", travels: false, alsoIn: [], fine: [], facts: [], about: "" });
@@ -86,7 +91,7 @@ export function parseBible(text) {
     p.aboutAt = [a, z];
     p.about = lines.slice(a, z).map(unguard).join("\n");
   }
-  return { pages, years, notNames, parts, lines };
+  return { pages, years, notNames, notSame, parts, lines };
 }
 // A file from before those names changed, with today's headings. Nothing else in it is touched.
 export function upgrade(text) {
@@ -116,7 +121,7 @@ function addToPart(text, name, add, list) {
     const joined = list && BULLET.test(lines[k - 1]);
     lines.splice(k, part.end - k, ...(joined ? [] : [""]), ...add, ...(part.end < lines.length ? [""] : []));
   } else {
-    const order = [...KINDS.map(k => k[1]), YEARS, NOT_NAMES].map(low), mine = order.indexOf(low(name));
+    const order = [...KINDS.map(k => k[1]), YEARS, NOT_NAMES, NOT_SAME].map(low), mine = order.indexOf(low(name));
     const next = b.parts.find(p => order.indexOf(low(p.name)) > mine);
     if (next) lines.splice(next.at, 0, "## " + name, "", ...add, "");
     else lines.push("", "## " + name, "", ...add);
@@ -188,6 +193,76 @@ export function setAbout(text, name, about) {
 export function addNotName(text, name) {
   return parseBible(text).notNames.some(n => n === name) ? text : addToPart(text, NOT_NAMES, ["- " + tidy(name)], true);
 }
+const refused = (b, x, y) => b.notSame.some(t => (low(t[0]) === low(x) && low(t[1]) === low(y)) || (low(t[0]) === low(y) && low(t[1]) === low(x)));
+export function addNotSame(text, x, y) {
+  return refused(parseBible(text), x, y) ? text : addToPart(text, NOT_SAME, [`- ${tidy(x)} / ${tidy(y)}`], true);
+}
+// Two pages made into one, called `keep`. Everything on both is kept: names, chapters and what's written. Where
+// both have a date and they differ, the page keeps its own and the other's is written at the end of About.
+export function mergePages(text, keep, drop) {
+  const b = parseBible(text), k = findPage(b, keep), d = findPage(b, drop);
+  if (!k || !d || k === d) return text;
+  const union = (...all) => { const had = new Set(); return all.filter(v => !had.has(low(v)) && had.add(low(v))); };
+  const notes = [];
+  let t = removePage(text, d.name);
+  t = setFacts(t, k.name, "Also called", union(k.name, ...k.also, d.name, ...d.also).slice(1));
+  for (const [key, mine, other] of [["When", k.when, d.when], ["Born", k.born, d.born], ["Died", k.died, d.died]]) {
+    if (!mine && other) t = setFacts(t, k.name, key, [other]);
+    if (mine && other && low(mine) !== low(other)) notes.push(`${key}: ${other} (from the page for ${d.name})`);
+  }
+  if (d.travels && !k.travels) t = setFacts(t, k.name, "Moves through time", ["yes"]);
+  t = setFacts(t, k.name, "Also in", union(...k.alsoIn, ...d.alsoIn));
+  t = setFacts(t, k.name, "Not a problem", union(...k.fine, ...d.fine));
+  return setAbout(t, k.name, [k.about, d.about === k.about ? "" : d.about, notes.join("\n")].filter(Boolean).join("\n\n"));
+}
+
+// ---------- names that look alike ----------
+const fold = s => low(tidy(s).normalize("NFD").replace(/\p{M}/gu, "")).replace(/['’]s?(?![\p{L}])|[^\p{L}\p{N}]+/gu, " ").replace(/^ *the /, "").trim();
+// One letter added, left out or changed.
+function oneOff(a, b) {
+  if (a.length > b.length) [a, b] = [b, a];
+  if (b.length - a.length > 1 || a === b) return false;
+  let i = 0;
+  while (i < a.length && a[i] === b[i]) i++;
+  return a.slice(a.length === b.length ? i + 1 : i) === b.slice(i + 1);
+}
+// How alike two names are: 1 for the same but for accents, capitals or marks, 2 for likely, 0 for not.
+export function alike(x, y, person) {
+  const plain = s => { const w = fold(s).split(" "); const k = person ? w.filter(v => !TITLE.test(v)) : w; return k.length ? k : w; };
+  if (fold(x) === fold(y)) return 1;
+  let a = plain(x), b = plain(y);
+  if (a.join(" ") === b.join(" ")) return 1;
+  if (a.length > b.length) [a, b] = [b, a];
+  // "Mara" and "Mara Voss", or "Seventh Watch" and "Seventh Watch Company".
+  if (a.length < b.length) return (person || a.length > 1) && a.every(w => b.includes(w)) ? 2 : sameLast(a, b, person);
+  const off = a.map((w, i) => i).filter(i => a[i] !== b[i]);
+  if (off.length === 1 && Math.min(a[off[0]].length, b[off[0]].length) > 4 && !/\d/.test(a[off[0]] + b[off[0]]) && oneOff(a[off[0]], b[off[0]])) return 2;
+  return sameLast(a, b, person);
+}
+// "Ray Sorley", "R. Sorley" and "Raymond Sorley".
+function sameLast(a, b, person) {
+  if (!person || a.length < 2 || a[a.length - 1] !== b[b.length - 1]) return 0;
+  const [f, g] = [a[0], b[0]];
+  return f.startsWith(g) || g.startsWith(f) || f.slice(0, 4) === g.slice(0, 4) ? 2 : 0;
+}
+const likeness = (name, p, person) => Math.min(...[p.name, ...p.also].map((n, i) => { const r = alike(name, n, person); return r === 1 || (r && (!i || n.includes(" "))) ? r : 9; }));
+// Pairs of pages that may be about the same one, the surest first: [[page, page], ..].
+export function similarPages(b) {
+  const out = [];
+  b.pages.forEach((p, i) => b.pages.slice(i + 1).forEach(q => {
+    if (low(p.name) === low(q.name) || refused(b, p.name, q.name)) return;
+    const r = Math.min(likeness(p.name, q, p.kind === "character"), likeness(q.name, p, p.kind === "character"));
+    if (r === 1 || (r === 2 && p.kind === q.kind)) out.push([p, q, r]);
+  }));
+  return out.sort((x, y) => x[2] - y[2]).map(o => o.slice(0, 2));
+}
+// The page that a new name looks like, or null.
+export function similarTo(b, name) {
+  let best = null, least = 9;
+  for (const p of b.pages) { const r = refused(b, name, p.name) ? 9 : likeness(name, p, p.kind === "character"); if (r < least) { least = r; best = p; } }
+  return best;
+}
+
 // A chapter's year as set by hand; an empty one takes it off.
 export function setYear(text, chapter, names, year) {
   const title = headingFor(chapter, names), eol = eolOf(text || ""), part = parseBible(text).parts.find(p => low(p.name) === low(YEARS));
@@ -290,7 +365,7 @@ const isDateLine = l => /^\*\*[^*]+\*\*$/.test(l.trim());
 export function newNames(texts, book, b) {
   const small = new Set(), alone = new Map(), found = new Map(), mid = new Set(), full = new Map();
   for (const t of book) for (const m of t.matchAll(/(?<![\p{L}\p{N}'’])\p{Ll}[\p{L}'’]*/gu)) small.add(m[0].replace(/['’]s$/, ""));
-  const known = nameFinder(b.pages), parts = shortNames(b.pages), skip = new Set(b.notNames.map(low));
+  const known = nameFinder(b.pages), parts = shortNames(b.pages), people = new Set(b.pages.filter(p => p.kind === "character").map(p => p.name)), skip = new Set(b.notNames.map(low));
   const ordinary = w => COMMON.has(low(w)) || small.has(low(w));
   // Each run of capitalized words in a line. "of" holds one together only after a word like "Bank" or "Department".
   const runs = line => [...line.matchAll(RUN)].flatMap(m => {
@@ -312,7 +387,10 @@ export function newNames(texts, book, b) {
       if (isDateLine(raw)) continue;
       const line = bare(raw), taken = known(line);
       for (const m of runs(line)) {
-        if (taken.some(k => k.from < m.at + m.words.join(" ").length && k.to > m.at)) continue;
+        const over = taken.filter(k => k.from < m.at + m.words.join(" ").length && k.to > m.at);
+        // A page called only "Mara" doesn't hide "Mara Voss", which may well be her whole name.
+        const longer = over.length === 1 && people.has(over[0].page) && over[0].from === m.at && over[0].to === m.at + m.words[0].length && m.words.length > 1;
+        if (over.length && !longer) continue;
         // Inside a sentence: after a word or a comma, or a nickname in quotes right after a name: Rosa "Finch" Adair.
         const before = line.slice(0, m.at), starts = !/(?:[\p{L}\p{N},;)’'—–-][ \u00a0]*|[\p{L}\p{N}][ \u00a0]+["“‘']|(?<![\p{L}])(?:Dr|Mr|Mrs|Ms|Prof|Capt|Col|Gen|Lt|Sgt)\.[ \u00a0]+)$/u.test(before);
         const words = m.words.slice(), key = () => words.join(" ").replace(/’/g, "'");
@@ -324,8 +402,9 @@ export function newNames(texts, book, b) {
         while (words.length && NEVER.has(low(words[words.length - 1]))) { words.pop(); while (words.length && /^\p{Ll}/u.test(words[words.length - 1])) words.pop(); }
         if (!words.length || (words.length === 1 && (words[0].length < 2 || ordinary(words[0])))) continue;
         if (words.every(w => /^[\p{Lu}\p{N}'’-]+$/u.test(w)) && words.join("").length > 6 && words.length > 1) continue;   // a sign or a shout in capitals
-        // "Leo" when there's a page for Leo Sorokin, and "Doctor Sorokin".
+        // "Mara" when there's a page for Mara Voss, and "Doctor Voss".
         if (parts.has(words[words.length - 1].replace(/’/g, "'")) && words.slice(0, -1).every(w => TITLE.test(w))) continue;
+        if (longer && (words.length < 2 || words[0] !== m.words[0])) continue;
         const name = words.join(" "), k = key();
         if (first) { if (sure && words.length > 1) wholes.add(k); continue; }
         // A lone word that opens a quotation, after a comma, is offered: it's more often a name than not.
