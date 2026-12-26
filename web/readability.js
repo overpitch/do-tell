@@ -11,10 +11,11 @@ import { sentences } from "./analytics.js";
 const MIN_WORDS = 14, HARD = 10, VERY_HARD = 14;
 
 // "hard", "very" or "" for one sentence. As on Hemingway's page: a hyphenated word is one word, a dash
-// separates words, digits count as letters, and apostrophes and other punctuation don't.
+// separates words, digits count as letters, and apostrophes and other punctuation don't. Not checked there:
+// an ellipsis with no spaces around it separates words too, so "one...two" isn't one long word.
 export function difficulty(sentence) {
   const shown = sentence.replace(/<\/?[a-z]+>/gi, "").replace(/\[\[(?:[^\]|]*\|)?([^\]]*)\]\]/g, "$1");
-  const words = shown.split(/[\s–—]+/).filter(w => /[\p{L}\p{N}]/u.test(w)).length;
+  const words = shown.split(/(?:[\s–—…]|\.{2,})+/).filter(w => /[\p{L}\p{N}]/u.test(w)).length;
   if (words < MIN_WORDS) return "";
   const letters = shown.match(/[\p{L}\p{N}]/gu).length;
   const grade = Math.round(4.71 * letters / words + 0.5 * words - 21.43);

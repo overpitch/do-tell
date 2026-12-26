@@ -1,6 +1,7 @@
 // Hard-to-read sentences: node tools/readability-test.mjs
 // The expected answers are what hemingwayapp.com showed for the same sentences on 2026-12-25.
 import { difficulty, hardSentences, hardCounts } from "../web/readability.js";
+import { sentences } from "../web/analytics.js";
 let bad = 0;
 const is = (name, got, want) => { const ok = JSON.stringify(got) === JSON.stringify(want); if (!ok) bad++; console.log((ok ? "ok   " : "FAIL ") + name + (ok ? "" : `: got ${JSON.stringify(got)}, want ${JSON.stringify(want)}`)); };
 const levels = t => hardSentences(t).map(s => s.level);
@@ -15,6 +16,12 @@ is("a digit counts as a letter", difficulty("Garden table under house after gree
 is("an apostrophe doesn't", difficulty("Garden table under house after green brown table under house after green brown tab’le."), "");
 is("a dash separates words", difficulty(`${G} around brown—garden little yellow bright window around brown.`), "hard");
 is("a hyphen doesn't", difficulty(`${G} around yellow-window garden little yellow bright window around.`), "");
+is("an ellipsis with no spaces separates words", [difficulty(`${G} around brown...garden little yellow bright window around brown.`), difficulty(`${G} around brown…garden little yellow bright window around brown.`)], ["hard", "hard"]);
+is("U.S. inside a name doesn't end a sentence", hardSentences(`The U.S. ${G8}, ${g8}.`).length, 1);
+is("U.S. before a new sentence does", sentences("They flew back to the U.S. He slept.").length, 2);
+is("U.S. at the end of a line does", sentences("They flew back to the U.S.\nHe slept.").length, 2);
+is("the answer No. ends a sentence", sentences("She shook her head. No. We stay.").length, 3);
+is("No. 7 doesn't", sentences("He lived at No. 7 for years.").length, 1);
 is("a closing quote ends a sentence", levels(`“${G8}?” ${g8}.`), []);
 is("a comma and a quote don't", levels(`“${G8},” ${g8}.`), ["hard"]);
 is("a colon doesn't", levels(`${G8}: ${g8}.`), ["hard"]);

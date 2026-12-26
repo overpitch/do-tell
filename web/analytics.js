@@ -19,7 +19,15 @@ const STOP = new Set((
   "you'd you'll you're you've your yours yourself asked replied told back"
 ).split(" "));
 
-const ABBREV = /(?:^|\s)(?:Mr|Mrs|Ms|Dr|St|Lt|Col|Gen|Sgt|Capt|Maj|Sen|Rep|Gov|Prof|Rev|vs|etc|e\.g|i\.e|No|Jr|Sr)\.$/;
+const ABBREV = /(?:^|\s)(?:Mr|Mrs|Ms|Dr|St|Lt|Col|Gen|Sgt|Capt|Maj|Sen|Rep|Gov|Prof|Rev|vs|etc|e\.g|i\.e|Jr|Sr)\.$/;
+// "No." is short for "number" only before a digit. After initials such as "U.S." the sentence goes on,
+// unless the next word is one that usually starts a new one ("in the U.S. He left.").
+const NUMBER = /(?:^|\s)No\.$/, INITIALS = /(?:^|[^A-Za-z])(?:[A-Z]\.){2,}$/;
+const STARTER = /^\s+[“"*‘]*(?:I|He|She|It|We|You|They|The|A|An|This|That|These|Those|There|His|Her|Its|Our|My|Your|Their|But|And|So|If|When|Then|What|Who|Why|How|Where|No|Yes|Not|In|On|At|As|For|After|Before)(?![A-Za-z])/;
+function goesOn(line, at) {
+  const before = line.slice(0, at), after = line.slice(at);
+  return ABBREV.test(before) || (NUMBER.test(before) && /^\s+\d/.test(after)) || (INITIALS.test(before) && /^\s+\S/.test(after) && !STARTER.test(after));
+}
 
 const norm = w => w.toLowerCase().replace(/’/g, "'").replace(/'s$/, "").replace(/^'+|'+$/g, "");
 
@@ -35,7 +43,7 @@ export function sentences(text) {
       let start = 0, m;
       const cut = [];
       while ((m = ends.exec(line))) {
-        if (ABBREV.test(line.slice(0, m.index + 1))) continue;
+        if (goesOn(line, m.index + 1)) continue;
         cut.push(m.index + m[0].length);
       }
       if (!cut.length || cut[cut.length - 1] < line.trimEnd().length) cut.push(line.trimEnd().length);
