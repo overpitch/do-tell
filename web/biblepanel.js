@@ -23,6 +23,7 @@ let conflict = null;   // { hash } when another app changed the file while there
 let ready = false;     // false until the file has been read, so it can't be written over unread
 let page = null;       // the name of the page that's open, or null for the list
 let about = null;      // the editor for what's written about it
+const fixed = new Map();   // names offered wrongly and put right: what was offered -> what you typed
 let everyChapter = false, allNew = false;   // the box of new names: where it looks, and whether all of them are listed
 let timer = 0;
 const $ = id => document.getElementById(id);
@@ -193,7 +194,7 @@ function renderList() {
     (fresh.length ? "" : `<p class="hint">None. Names that don't have a page yet show here.</p>`) +
     shown.map((n, i) => {
       const w = around(n.sample.line, n.sample, 14, 26);
-      return `<div class="newname" data-i="${i}"><span class="words" title="${esc(n.sample.line.slice(0, 300))}"><strong>${esc(n.name)}</strong> <span>${esc(w.before + w.match + w.after)}</span></span><button class="btn" data-add>Add</button><button class="btn" data-not>Not a Name</button></div>`;
+      return `<div class="newname" data-i="${i}"><span class="words" title="${esc(n.sample.line.slice(0, 300))}"><strong data-fix title="Click to change the name before adding it">${esc(fixed.get(n.name) || n.name)}</strong> <span>${esc(w.before + w.match + w.after)}</span></span><button class="btn" data-add>Add</button><button class="btn" data-not>Not a Name</button></div>`;
     }).join("") +
     (fresh.length > FEW ? `<button class="link" data-more>${allNew ? "Show fewer" : `Show ${fresh.length - FEW} more`}</button>` : "") + "</div>";
   freshNames = shown;
@@ -287,7 +288,8 @@ function events() {
     const row = e.target.closest(".newname"), n = row && freshNames[+row.dataset.i];
     if (!n) return;
     if (e.target.closest("[data-not]")) { change(B.addNotName(text, n.name)); ctx.status(`“${n.name}” won't be offered again. To undo that, take it off the end of “${FILE}”`); }
-    if (e.target.closest("[data-add]")) addMenu(e.target, kind => { change(B.addPage(text, kind, n.name, n.also)); ctx.status(`Added a page for “${n.name}”`); }, n.name);
+    if (e.target.closest("[data-add]")) addFound(e.target, n);
+    if (e.target.closest("[data-fix]")) fixName(n);
   });
   on("bible-list", "click", e => { const r = e.target.closest("[data-page]"); if (r) openPage(r.dataset.page); });
   on("bible-kind", "change", e => change(B.setKind(text, page, e.target.value)));
@@ -333,11 +335,33 @@ function events() {
   });
 }
 function back() { page = null; render(); $("bible").scrollTop = 0; }
+// A name from the box of new names, as you corrected it if you did.
+function addFound(anchor, n) {
+  const name = fixed.get(n.name) || n.name;
+  addMenu(anchor, async kind => {
+    const other = B.pageNamed(bible(), name);
+    if (other) return taken(name, other);
+    change(B.addPage(text, kind, name, name === n.name ? n.also : n.also.filter(w => name.split(" ").includes(w))));
+    ctx.status(`Added a page for “${name}”`);
+  }, name, () => fixName(n));
+}
+// The box offered only part of a name, or too much: type the right one, then say what it is.
+async function fixName(n) {
+  const w = around(n.sample.line, n.sample, 60, 60);
+  const r = await showDialog({ title: "Change the name", text: `Found in: “${(w.before + w.match + w.after).trim()}” Type the whole name as the chapters have it.`, input: { value: fixed.get(n.name) || n.name }, buttons: [{ label: "Next", value: "ok", kind: "primary" }] });
+  const name = r.button && r.input.replace(/\s+/g, " ").trim();
+  if (!name) return;
+  if (name === n.name) fixed.delete(n.name); else fixed.set(n.name, name);
+  render();
+  const i = freshNames.findIndex(f => f.name === n.name), row = i >= 0 && document.querySelector(`.newname[data-i="${i}"] [data-add]`);
+  if (row) addFound(row, freshNames[i]);
+}
 // What kind of page, or, for a name found in the text, whose other name it is.
-function addMenu(anchor, run, name) {
+function addMenu(anchor, run, name, fix) {
   const pages = bible().pages;
   popMenu(anchor, [...Object.entries(KIND).map(([k, label]) => ({ label, run: () => run(k) })),
-    ...(name && pages.length ? ["-", { label: "Another Name for…", run: () => popMenu(anchor.isConnected ? anchor : $("bible-new"), pages.map(p => ({ label: p.name, run: () => addName(p.name, name) }))) }] : [])]);
+    ...(fix || (name && pages.length) ? ["-"] : []), ...(fix ? [{ label: "Change the Name First…", run: fix }] : []),
+    ...(name && pages.length ? [{ label: "Another Name for…", run: () => popMenu(anchor.isConnected ? anchor : $("bible-new"), pages.map(p => ({ label: p.name, run: () => addName(p.name, name) }))) }] : [])]);
 }
 async function addName(to, name) {
   const p = B.findPage(bible(), to), other = B.pageNamed(bible(), name);

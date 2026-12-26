@@ -250,8 +250,13 @@ const COMMON = new Set(("I I'm I'll I'd I've Monday Tuesday Wednesday Thursday F
   "Mr Mrs Ms Miss Dr Sir Madam Lord Lady Mister Mom Dad Mum God Jesus Christ Christmas Easter Bible TV OK Okay AD BC CE BCE AM PM Yes No " +
   "American British English French German Italian Spanish Russian Chinese Japanese Roman Romans Greek Greeks Latin European African Asian Indian Irish Scottish Welsh Dutch Jewish Christian Christians Muslim Catholic Americans Germans Internet " +
   "The A An And But Or So If It He She They We You His Her Their My Your Our This That These Those There Here What Who Why How When Where Is Are Was Were Do Did Not").split(" ").map(low));
+// These are never part of a name, wherever they stand: "Dr Voss" is Voss. The rest of the list can be, as in "Greek Street".
+const NEVER = new Set([...COMMON].filter(w => !/^(american|british|english|french|german|italian|spanish|russian|chinese|japanese|roman|greek|latin|european|african|asian|indian|irish|scottish|welsh|dutch|jewish|christian|muslim|catholic|internet|bible|christmas|easter|god|lady|lord)$/.test(w)));
+// Ordinary words that begin a place's name even at the start of a sentence, and ones that go on with "of": "Bank of Dunmore".
+const PLACE = /^(fort|port|mount|lake|cape|camp|saint|st|new|san|santa|north|south|east|west)$/i;
+const BODY = /^(department|bureau|office|ministry|council|university|college|house|institute|cent(?:er|re)|board|bank|church|order|society|academy|school|court|army|legion|bay|gulf|city|isle|director|secretary|president|king|queen|duke|joint chiefs)$/i;
 const CAP = "\\p{Lu}[\\p{L}\\p{N}]*(?:['’-]\\p{Lu}[\\p{L}\\p{N}]*)*";
-const RUN = new RegExp(`(?<![${letter}'’])${CAP}(?:[ \\u00a0]+${CAP})*(?![${letter}])(?!['’](?!s(?![${letter}]))[\\p{Ll}])`, "gu");
+const RUN = new RegExp(`(?<![${letter}'’])${CAP}(?:[ \\u00a0]+(?:of (?:the )?)?${CAP})*(?![${letter}])(?!['’](?!s(?![${letter}]))[\\p{Ll}])`, "gu");
 const bare = s => s.replace(/\*/g, "");
 // Lines set in bold at the top of a chapter say where and when it is, not who is in it.
 const isDateLine = l => /^\*\*[^*]+\*\*$/.test(l.trim());
@@ -263,31 +268,52 @@ export function newNames(texts, book, b) {
   for (const t of book) for (const m of t.matchAll(/(?<![\p{L}\p{N}'’])\p{Ll}[\p{L}'’]*/gu)) small.add(m[0].replace(/['’]s$/, ""));
   const known = nameFinder(b.pages), skip = new Set(b.notNames.map(low));
   const ordinary = w => COMMON.has(low(w)) || small.has(low(w));
-  const scan = (t, mine) => {
+  // Each run of capitalized words in a line. "of" holds one together only after a word like "Bank" or "Department".
+  const runs = line => [...line.matchAll(RUN)].flatMap(m => {
+    const out = [];
+    let at = m.index, words = [];
+    for (const t of m[0].matchAll(/[^ \u00a0]+/g)) {
+      const last = words[words.length - 1];
+      if (t[0] === "of" && !BODY.test(last) && !small.has(low(last))) { out.push({ at, words }); words = []; continue; }
+      if (!words.length && /^\p{Ll}/u.test(t[0])) continue;
+      if (!words.length) at = m.index + t.index;
+      words.push(t[0]);
+    }
+    return [...out, { at, words }].filter(r => r.words.length);
+  });
+  const wholes = new Set();   // names of several words seen inside a sentence, where a capital is never by chance
+  // `first` only gathers those; the second time round does the rest.
+  const scan = (t, mine, first) => {
     for (const raw of t.split("\n")) {
       if (isDateLine(raw)) continue;
       const line = bare(raw), taken = known(line);
-      for (const m of line.matchAll(RUN)) {
-        if (taken.some(k => k.from < m.index + m[0].length && k.to > m.index)) continue;
-        const starts = !/[\p{L}\p{N},;:)’'][ \u00a0]+(?:["“‘']?)$/u.test(line.slice(0, m.index)) || /[.!?…]["”’']?\s+["“‘']?$/.test(line.slice(0, m.index));
-        let words = m[0].split(/[ \u00a0]+/);
-        // An ordinary word that only starts the sentence isn't part of the name: "Then Mara".
-        let first = starts;
-        while (words.length && ordinary(words[0])) { words.shift(); first = false; }
-        while (words.length && ordinary(words[words.length - 1])) words.pop();
-        if (!words.length || words.some(w => w.length < 2 && words.length === 1)) continue;
+      for (const m of runs(line)) {
+        if (taken.some(k => k.from < m.at + m.words.join(" ").length && k.to > m.at)) continue;
+        // Inside a sentence: after a word or a comma, or a nickname in quotes right after a name: Rosa "Finch" Adair.
+        const before = line.slice(0, m.at), starts = !/(?:[\p{L}\p{N},;)’'—–-][ \u00a0]*|[\p{L}\p{N}][ \u00a0]+["“‘'])$/u.test(before);
+        const words = m.words.slice(), key = () => words.join(" ").replace(/’/g, "'");
+        const drop = () => { do words.shift(); while (words.length && /^\p{Ll}/u.test(words[0])); };
+        let sure = !starts;   // is its capital certainly there because it's a name?
+        while (words.length && NEVER.has(low(words[0]))) { drop(); sure = true; }
+        // An ordinary word that only starts the sentence isn't part of the name: "Then Mara". But "Fort Dunmore" is whole.
+        if (!sure && words.length > 1 && ordinary(words[0]) && !wholes.has(key()) && !(PLACE.test(words[0]) && !ordinary(words[1]))) { drop(); sure = true; }
+        while (words.length && NEVER.has(low(words[words.length - 1]))) { words.pop(); while (words.length && /^\p{Ll}/u.test(words[words.length - 1])) words.pop(); }
+        if (!words.length || (words.length === 1 && (words[0].length < 2 || ordinary(words[0])))) continue;
         if (words.every(w => /^[\p{Lu}\p{N}'’-]+$/u.test(w)) && words.join("").length > 6 && words.length > 1) continue;   // a sign or a shout in capitals
-        const name = words.join(" "), k = name.replace(/’/g, "'");
-        if (!first) mid.add(k);
+        const name = words.join(" "), k = key();
+        if (first) { if (sure && words.length > 1) wholes.add(k); continue; }
+        // A lone word that opens a quotation, after a comma, is offered: it's more often a name than not.
+        if (sure || (words.length === 1 && /,[ \u00a0]+["“‘']$/.test(before))) mid.add(k);
         (words.length > 1 ? full : alone).set(k, name);
         if (!mine) continue;
         const f = found.get(k) || { name, count: 0, sample: null };
         f.count++;
-        if (!f.sample) { const at = line.indexOf(words[0], m.index); f.sample = { line, from: at, to: at + name.length }; }
+        if (!f.sample) { const at = line.indexOf(words[0], m.at); f.sample = { line, from: at, to: at + name.length }; }
         found.set(k, f);
       }
     }
   };
+  for (const t of book) scan(t, false, true);
   for (const t of texts) scan(t, true);
   for (const t of book) if (!texts.includes(t)) scan(t, false);
   // "Mara" goes with "Mara Voss" when only one full name in the book has a Mara in it.

@@ -58,6 +58,14 @@ const c1 = "**Dunmore Quay, 1950**\n\nThen Mara Voss ran. Rain fell. “This is 
 const c2 = "Old Harl Pike sat with Tom Pike. He was old and then nobody spoke.";
 const e = B.parseBible("");
 is("new names, with their short forms", B.newNames([c1], [c1, c2], e).map(n => [n.name, n.also, n.count]), [["Mara Voss", ["Mara"], 3], ["Yates", [], 2], ["Dunmore", [], 1]]);
+const offered = (...lines) => B.newNames(lines, lines, e).map(n => n.name).sort();
+is("a whole name, though its words are ordinary ones elsewhere", offered("The Harbor's Night Watch came in.", "Night Watch rules are strict.", "His night was a long watch."), ["Harbor", "Night Watch"]);
+is("Fort, Lake and so on belong to the name", offered("We drove to Fort Dunmore.", "Fort Dunmore was shut.", "They held the fort."), ["Fort Dunmore"]);
+is("a word that only starts the sentence doesn't", offered("Then Mara left.", "And then Mara sat."), ["Mara"]);
+is("'of' inside a name", offered("She worked at the Bank of Dunmore for years.", "He knew the Office of Harbor Lights."), ["Bank of Dunmore", "Office of Harbor Lights"]);
+is("but not between two names", offered("It was Mara of Dunmore."), ["Dunmore", "Mara"]);
+is("a title isn't part of a name", offered("We met Dr Voss today."), ["Voss"]);
+is("a nickname in quotes", offered("Rosa “Finch” Adair came in.").includes("Finch"), true);
 is("not the ones that have a page or were turned down", B.newNames([c1], [c1, c2], B.parseBible(B.addNotName(t, "Yates"))).map(n => n.name), []);
 
 // ---------- years ----------

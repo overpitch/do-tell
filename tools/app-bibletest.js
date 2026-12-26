@@ -140,5 +140,16 @@ $("bible-kind").value = "place"; $("bible-kind").dispatchEvent(new Event("change
 ok("a place has no birth or death, and no When", !shown($("bible-when")) && !shown($("bible-facts")) && !warns().length && $("bible-title").textContent === "Zorbla Voss");
 $("bible-remove").click(); await dialog(null, ".danger");
 ok("a page removed", shown($("bible-all")) && !rows().length);
+await put("The hat was in the Quillix hold.\n"); await sleep(700);
+const newRow = name => [...document.querySelectorAll(".newname")].find(r => r.querySelector("strong").textContent === name);
+newRow("Quillix").querySelector("strong").click(); await dialog("Quillix hold");
+ok("a wrongly found name can be put right, and then asks what it is", !!newRow("Quillix hold") && [...document.querySelectorAll(".pop [data-i]")].some(d => d.textContent === "Group"), news().join());
+document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })); await sleep(150);
+if (document.querySelector(".pop")) { document.body.dispatchEvent(new MouseEvent("mousedown", { bubbles: true })); await sleep(150); }
+newRow("Quillix hold").querySelector("[data-add]").click(); await pop("Change the Name First…"); await dialog("Quillix hold"); await pop("Group");
+ok("the page has the name as typed, and the fragment isn't offered again", rows().length === 1 && rows()[0].querySelector("strong").textContent === "Quillix hold" && !news().includes("Quillix"), news().join());
+rows()[0].click(); await sleep(200);
+ok("with no stray other names", !document.querySelector("#bible-also .tag") && $("bible-kind").value === "group");
+await put("It was wet.\n");
 ok("the chapters hold what was typed in them, nothing more", (await api.read(B + ".md")).text.startsWith("**Quay, 1940**\n\nIt was wet.") && before.every(Boolean));
 return out.join("\n");

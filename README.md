@@ -109,7 +109,7 @@ The list is kept in "To Do.md" in the book's folder, as an ordinary checklist wi
 
 Click **Wiki** in the top bar (View ▸ Wiki, ⇧⌘B). Like Search, it borrows the tools column, and the tab that was there comes back when you close it.
 
-- **New names in this chapter** lists likely names that don't have a page yet. **Add** makes a page, or files the name as another name for a page you have. **Not a Name** stops it being offered. "Look in every chapter" covers the whole book at once. Nothing pops up while you write.
+- **New names in this chapter** lists likely names that don't have a page yet. **Add** makes a page, or files the name as another name for a page you have. If only part of a name was found, or too much, click the name (or Add ▸ Change the Name First…), type it as it should be, and then choose what it is. **Not a Name** stops it being offered. "Look in every chapter" covers the whole book at once. Nothing pops up while you write.
 - The list shows every page with a strip of the chapters that name it. While it's open, those names are quietly underlined in the chapter.
 - A page has the name, other names for the same one, whatever you want to write about it, and the first mention in each chapter. Click a mention to go to it. You can also add a chapter where someone appears without being named.
 - An event, such as a holiday or a battle, has a **When** line, written any way you like ("every December", "9 AD"). It shows on the event's card and isn't checked. A **group** can be an institution or a kind of person. A **thing** is any other name.
