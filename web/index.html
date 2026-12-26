@@ -93,10 +93,15 @@
     <div id="bible-page" hidden>
       <header class="bible-top"><span class="grow"><button id="bible-back" class="link">‹ All pages</button></span><button class="icon bible-close" aria-label="Close" title="Close the wiki">✕</button></header>
       <p class="hint said bible-clash" hidden>“Wiki.md” was changed in another app while you had unsaved changes here. Your changes are kept. Saving asks which version to keep.</p>
-      <div class="bible-title"><h2 id="bible-title"></h2><select id="bible-kind" aria-label="What kind of page this is"><option value="character">Character</option><option value="group">Group</option><option value="place">Place</option><option value="thing">Thing</option></select><span class="grow"></span><button id="bible-rename" class="link">Rename…</button><button id="bible-remove" class="link">Remove…</button></div>
+      <div class="bible-title"><h2 id="bible-title"></h2><select id="bible-kind" aria-label="What kind of page this is"><option value="character">Character</option><option value="group">Group</option><option value="place">Place</option><option value="event">Event</option><option value="thing">Thing</option></select><span class="grow"></span><button id="bible-rename" class="link">Rename…</button><button id="bible-remove" class="link">Remove…</button></div>
       <h3>Also called</h3>
       <div id="bible-also" class="bible-also"></div>
       <div id="bible-warnings"></div>
+      <div id="bible-event" hidden>
+        <h3>When</h3>
+        <div class="bible-facts"><input id="bible-when" class="wide" type="text" spellcheck="false" autocomplete="off" aria-label="When it happens" placeholder="A day, a year, or every year"></div>
+        <p class="hint">Write it any way you like, such as “every December” or “9 AD”. It's for you to look up, and isn't checked against the chapters.</p>
+      </div>
       <div id="bible-facts">
         <h3>Facts</h3>
         <div class="bible-facts"><label>Born <input id="bible-born" type="text" spellcheck="false" autocomplete="off" placeholder="Year"></label><label>Died <input id="bible-died" type="text" spellcheck="false" autocomplete="off" placeholder="Year"></label><label class="switch"><input id="bible-travels" type="checkbox"><i></i> Moves through time</label></div>

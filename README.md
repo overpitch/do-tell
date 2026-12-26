@@ -105,13 +105,14 @@ Open the **To Do** tab (View ▸ To Do, ⌥⌘9) for a list of things to do. Gen
 
 The list is kept in "To Do.md" in the book's folder, as an ordinary checklist with a heading for each chapter that has any. Do Tell makes the file the first time you save a to-do, and it's saved with everything else (⌘S). Headings use the chapter's name without its number, so moving chapters doesn't affect them, and renaming a chapter in Do Tell renames its heading. If another app changes the file, the list reloads, and Do Tell never writes over a newer version without asking.
 
-## Wiki (a page for each character, group, place and thing)
+## Wiki (a page for each character, group, place, event and thing)
 
 Click **Wiki** in the top bar (View ▸ Wiki, ⇧⌘B). Like Search, it borrows the tools column, and the tab that was there comes back when you close it.
 
 - **New names in this chapter** lists likely names that don't have a page yet. **Add** makes a page, or files the name as another name for a page you have. **Not a Name** stops it being offered. "Look in every chapter" covers the whole book at once. Nothing pops up while you write.
 - The list shows every page with a strip of the chapters that name it. While it's open, those names are quietly underlined in the chapter.
 - A page has the name, other names for the same one, whatever you want to write about it, and the first mention in each chapter. Click a mention to go to it. You can also add a chapter where someone appears without being named.
+- An event, such as a holiday or a battle, has a **When** line, written any way you like ("every December", "9 AD"). It shows on the event's card and isn't checked. A **group** can be an institution or a kind of person. A **thing** is any other name.
 - Right-click a name in the chapter for a short card about it, even with the tools hidden. Select more than the name first to get the usual menu.
 - The spell check accepts every name that has a page.
 - Capitals count when names are looked up, so a man called Will isn't found in "he will".

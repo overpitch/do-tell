@@ -207,6 +207,7 @@ body #editor .an-find span,body #editor .an-findnow span{opacity:1 !important}
 .bible-warn .links{display:flex;gap:16px;margin-top:4px}
 .bible-facts{display:flex;flex-wrap:wrap;align-items:center;gap:8px 18px}
 .bible-facts input[type=text]{width:92px;box-sizing:border-box;height:28px;margin-left:6px;padding:0 8px;border:1px solid var(--btn-line);border-radius:6px;background:var(--page);color:var(--fg);font:13px var(--ui)}
+.bible-facts input.wide{width:100%;margin-left:0}
 #bible-about{flex:none;overflow:visible;min-height:5.5em;padding:9px 12px;border:1px solid var(--btn-line);border-radius:6px;background:var(--page);cursor:text}
 #bible-about .cm-scroller{font:16px/1.6 var(--serif)}
 .bible-hit{display:flex;gap:12px;align-items:baseline;border-top:1px solid var(--line);padding:6px 0}

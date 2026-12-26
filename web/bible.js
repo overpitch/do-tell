@@ -31,9 +31,9 @@
 import { titleOf } from "./chapters.js";
 import { headingFor, chapterOf } from "./todo.js";
 
-export const KINDS = [["character", "Characters"], ["group", "Groups"], ["place", "Places"], ["thing", "Things"]];
+export const KINDS = [["character", "Characters"], ["group", "Groups"], ["place", "Places"], ["event", "Events"], ["thing", "Things"]];
 const YEARS = "Chapter years", NOT_NAMES = "Not names";
-const FACTS = ["Also called", "Born", "Died", "Moves through time", "Also in", "Not a problem"];
+const FACTS = ["Also called", "When", "Born", "Died", "Moves through time", "Also in", "Not a problem"];
 const FACT = new RegExp(`^[-*+][ \\t]+(${FACTS.join("|")}):[ \\t]*(.*?)[ \\t]*$`, "i");
 const BULLET = /^[-*+][ \t]+(.*?)[ \t]*$/;
 const HEAD = /^(#{1,3})[ \t]+(.*?)[ \t]*$/;
@@ -50,7 +50,7 @@ const guard = (line, first) => (/^\\*#{1,3}[ \t]/.test(line) || (first && FACT.t
 const unguard = line => (/^\\+(#{1,3}[ \t]|[-*+][ \t])/.test(line) ? line.slice(1) : line);
 
 // { pages, years: Map(chapter title -> year as typed), notNames: [..], parts }
-// Each page: { name, kind, also, born, died, travels, alsoIn, fine, about, at, end, facts: [{ at, key, value }], aboutAt }.
+// Each page: { name, kind, also, when, born, died, travels, alsoIn, fine, about, at, end, facts: [{ at, key, value }], aboutAt }.
 export function parseBible(text) {
   const lines = linesOf(text), parts = [], pages = [], years = new Map(), notNames = [];
   let part = null, page = null;
@@ -65,7 +65,7 @@ export function parseBible(text) {
     else if (low(part.name) === low(NOT_NAMES)) notNames.push(b[1]);
   });
   for (const p of pages) {
-    Object.assign(p, { also: [], born: "", died: "", travels: false, alsoIn: [], fine: [], facts: [], about: "" });
+    Object.assign(p, { also: [], when: "", born: "", died: "", travels: false, alsoIn: [], fine: [], facts: [], about: "" });
     let k = p.at + 1;
     while (k < p.end && !lines[k].trim()) k++;
     for (let m; k < p.end && (m = FACT.exec(lines[k])); k++) {
@@ -73,6 +73,7 @@ export function parseBible(text) {
       p.facts.push({ at: k, key, value });
       if (!value) continue;
       if (key === "Also called") p.also.push(value);
+      if (key === "When") p.when = value;
       if (key === "Born") p.born = value;
       if (key === "Died") p.died = value;
       if (key === "Moves through time") p.travels = /^(yes|true)$/i.test(value);

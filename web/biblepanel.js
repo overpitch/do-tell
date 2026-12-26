@@ -1,4 +1,4 @@
-// The wiki: a page for each character, group, place and thing in the book, the chapters each one is named in,
+// The wiki: a page for each character, group, place, event and thing in the book, the chapters each one is named in,
 // and a few checks of its facts against the chapters. Like Search, it borrows the tools column while it's open.
 // Everything is kept in one plain text file in the book's folder, "Wiki.md" (see bible.js), saved with ⌘S
 // like everything else, and made the first time there's something to save in it. It never changes a chapter.
@@ -15,7 +15,7 @@ import { EditorView } from "./vendor/codemirror.js";
 const FILE = "Wiki.md";
 const OLD_FILE = "Story Bible.md";   // what the file was called at first
 const FEW = 5;         // new names listed before "more"
-const KIND = { character: "Character", group: "Group", place: "Place", thing: "Thing" };
+const KIND = { character: "Character", group: "Group", place: "Place", event: "Event", thing: "Thing" };
 let ctx = null;        // { view(), current(), chapters(), text(path), openChapter(path), changed(), marks(), status(text), saveAll(), open(), close() } from app.js
 let open = false;
 let text = "", saved = "", hash = null;   // the file's text now, as last saved, and the saved file's fingerprint (null: no file)
@@ -215,7 +215,7 @@ let freshNames = [], hitChapters = [], wrongs = [];
 function fill() {
   const p = thisPage();
   if (!p || !about) return;
-  for (const [id, v] of [["bible-born", p.born], ["bible-died", p.died]]) if ($(id).value.trim() !== v) $(id).value = v;
+  for (const [id, v] of [["bible-when", p.when], ["bible-born", p.born], ["bible-died", p.died]]) if ($(id).value.trim() !== v) $(id).value = v;
   if (about.page !== p.name || about.state.doc.toString().replace(/^(?:[ \t]*\n)+|\s+$/g, "") !== p.about) {
     about.page = p.name;
     about.setState(makePlainState(p.about, { styled: true, onSave: () => ctx.saveAll(),
@@ -229,6 +229,7 @@ function renderPage(p) {
   $("bible-kind").value = p.kind;
   $("bible-also").innerHTML = p.also.map((a, i) => `<span class="tag">${esc(a)}<button data-drop="${i}" aria-label="Take off ${esc(a)}" title="Take this name off">×</button></span>`).join("") + `<button class="link" data-add-name>Add another name…</button>`;
   $("bible-facts").hidden = $("bible-check-hint").hidden = !person;
+  $("bible-event").hidden = p.kind !== "event";
   $("bible-travels").checked = p.travels;
   const odd = [p.born, p.died].filter(v => v && B.yearOf(v) === null);
   $("bible-unread").hidden = !odd.length;
@@ -304,7 +305,7 @@ function events() {
     const r = await showDialog({ title: `Another name for “${p.name}”`, text: "A short name, a full name, a nickname or a title. It counts as the same one everywhere.", input: { placeholder: "Name" }, buttons: [{ label: "Add", value: "ok", kind: "primary" }] });
     if (r.button && r.input) addName(p.name, r.input);
   });
-  for (const [id, fact] of [["bible-born", "Born"], ["bible-died", "Died"]]) on(id, "input", e => change(B.setFacts(text, page, fact, [e.target.value]), true));
+  for (const [id, fact] of [["bible-when", "When"], ["bible-born", "Born"], ["bible-died", "Died"]]) on(id, "input", e => change(B.setFacts(text, page, fact, [e.target.value]), true));
   on("bible-travels", "change", e => change(B.setFacts(text, page, "Moves through time", e.target.checked ? ["yes"] : [])));
   // A click in the blank space under the text puts the cursor at its end.
   on("bible-about", "mousedown", e => {
@@ -392,7 +393,7 @@ export function showCard(e, view) {
   closeCard();
   const p = B.findPage(bible(), hit.page), cs = chaptersFor(p), n = B.checks(p, cs).length;
   const words = plain(p.about), short = words.length > 320 ? words.slice(0, 320).replace(/\s\S*$/, "") + "…" : words;
-  const facts = p.kind !== "character" ? "" : [p.born && "born " + p.born, p.died && "died " + p.died].filter(Boolean).join(", ");
+  const facts = p.kind === "event" ? p.when : p.kind !== "character" ? "" : [p.born && "born " + p.born, p.died && "died " + p.died].filter(Boolean).join(", ");
   card = document.createElement("div");
   card.className = "bible-card";
   card.setAttribute("role", "dialog");

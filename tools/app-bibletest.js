@@ -130,8 +130,14 @@ ok("a page can be a group, with no birth or death", $("bible-kind").value === "g
 $("bible-back").click(); await sleep(200);
 ok("listed under Groups", $("bible-list").querySelector("h3").textContent === "Groups" && rows().length === 1);
 rows()[0].click(); await sleep(200);
+$("bible-kind").value = "event"; $("bible-kind").dispatchEvent(new Event("change")); await sleep(200);
+ok("an event has When, and no birth or death", shown($("bible-when")) && !shown($("bible-facts")));
+await type("bible-when", "every December");
+ok("When is kept, and typing keeps the cursor", document.activeElement === $("bible-when") && tell.unsavedNames().includes("Wiki"));
+await tell.saveAll();
+ok("and saved under Events", /## Events\n\n### Zorbla Voss\n[^#]*- When: every December\n/.test((await api.read(FILE)).text), (await api.read(FILE)).text);
 $("bible-kind").value = "place"; $("bible-kind").dispatchEvent(new Event("change")); await sleep(200);
-ok("a place has no birth or death", !shown($("bible-facts")) && !warns().length && $("bible-title").textContent === "Zorbla Voss");
+ok("a place has no birth or death, and no When", !shown($("bible-when")) && !shown($("bible-facts")) && !warns().length && $("bible-title").textContent === "Zorbla Voss");
 $("bible-remove").click(); await dialog(null, ".danger");
 ok("a page removed", shown($("bible-all")) && !rows().length);
 ok("the chapters hold what was typed in them, nothing more", (await api.read(B + ".md")).text.startsWith("**Quay, 1940**\n\nIt was wet.") && before.every(Boolean));

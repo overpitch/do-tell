@@ -85,6 +85,11 @@ const said = B.checks(P({ died: "1944" }), ch)[0].keys;
 is("not a problem, until the facts change", [seen(P({ died: "1944", fine: said })), seen(P({ died: "1943", fine: said })).length], [[], 1]);
 is("a year that can't be read is left alone", seen(P({ died: "in the war" })), []);
 
+const fair = B.setFacts(B.addPage(t, "event", "Lantern Fair"), "Lantern Fair", "When", ["every October"]);
+is("an event goes between places and things", fair.split("\n").filter(l => l.startsWith("## ")), ["## Characters", "## Places", "## Events", "## Things"]);
+is("and keeps when it is", [B.findPage(B.parseBible(fair), "Lantern Fair")].map(p => [p.kind, p.when]), [["event", "every October"]]);
+is("which goes again when it's emptied", B.setFacts(fair, "Lantern Fair", "When", [""]), B.addPage(t, "event", "Lantern Fair"));
+
 // Files from when the wiki was the Story Bible and groups were Organizations.
 const early = "# Story Bible\n\n## Characters\n\n### Ann\n\n\\# Story Bible\n\n## Organizations\n\n### Harbor Board\n\nMeets on Mondays.\n";
 is("an early file still reads", B.parseBible(early).pages.map(p => [p.name, p.kind]), [["Ann", "character"], ["Harbor Board", "group"]]);
