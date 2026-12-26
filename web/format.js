@@ -3,6 +3,7 @@
 // takes the wrapping off if it's already there, so pressing it twice undoes it.
 
 import { EditorState, Decoration, ViewPlugin, RangeSetBuilder } from "./vendor/codemirror.js";
+import { curlRange } from "./quotes.js";
 
 // The bundled editor doesn't name its selection maker, so take it from an empty state.
 const EditorSelection = EditorState.create().selection.constructor;
@@ -125,11 +126,20 @@ export function clear(view) {
   return true;
 }
 
+// Turns every straight quote in this text curly, as one step for Undo.
+export function curl(view) {
+  const changes = curlRange(view.state.doc, 0, view.state.doc.length);
+  if (changes.length) view.dispatch({ changes, userEvent: "tidy" });
+  view.focus();
+  return true;
+}
+
 export function format(view, name) {
   if (!view) return false;
   if (name === "link") return link(view);
   if (name === "image") return image(view);
   if (name === "clear") return clear(view);
+  if (name === "curl") return curl(view);
   return WRAPS[name] ? toggle(view, name) : false;
 }
 

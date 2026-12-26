@@ -101,7 +101,7 @@ const menu = EditorView.domEventHandlers({
     const word = view.state.sliceDoc(from, to);
     api.spellMenu(word, baseOf(word), e.clientX, e.clientY).then(r => {
       if (r.choice === "replace" && view.state.sliceDoc(from, to) === word)
-        view.dispatch({ changes: { from, to, insert: r.word }, selection: { anchor: from + r.word.length } });
+        view.dispatch({ changes: { from, to, insert: r.word }, selection: { anchor: from + r.word.length }, userEvent: "input.complete" });
       else if (r.choice === "ignore" || r.choice === "learn") { cache.clear(); view.plugin(plugin)?.schedule(); }
       else if (r.choice === "book") window.tell.addBookWord(word);
       else if (r.choice === "myword") window.tell.addMyWord(word);

@@ -1,0 +1,20 @@
+// node tools/quotes-test.mjs   Checks which way straight quotes turn. All text here is made up.
+import { curlLine } from "../web/quotes.js";
+let bad = 0;
+const curl = s => { const a = [...s]; for (const [i, c] of curlLine(s)) a[i] = c; return a.join(""); };
+const is = (what, got, want) => { const y = got === want; if (!y) bad++; console.log((y ? "ok   " : "FAIL ") + what + (y ? "" : `\n  got  ${got}\n  want ${want}`)); };
+const t = (what, s, want) => is(what, curl(s), want);
+t("dialog and apostrophes", `"We can't," she said. "It's the dogs' turn."`, "“We can’t,” she said. “It’s the dogs’ turn.”");
+t("half curly already", `“I'm going," he said.`, "“I’m going,” he said.");
+t("a quote inside a quote", `"He said 'no.'" "'No,' he said."`, "“He said ‘no.’” “‘No,’ he said.”");
+t("dialog cut off by a dash", `"But I—" She stopped. "Wait—"`, "“But I—” She stopped. “Wait—”");
+t("dialog after a dash", `He turned—"Go!"—and ran.`, "He turned—“Go!”—and ran.");
+t("a single quote cut off by a dash", `"He said 'I never—' and left."`, "“He said ‘I never—’ and left.”");
+t("clipped words", `Get 'em. 'Tis the '90s, rock 'n' roll.`, "Get ’em. ’Tis the ’90s, rock ’n’ roll.");
+t("not clipped words", `'Emily,' he said, 'empty'.`, "‘Emily,’ he said, ‘empty’.");
+t("italics and bold", `*"Go,"* he said. **"Now."** *It's*`, "*“Go,”* he said. **“Now.”** *It’s*");
+t("underline", `<u>"Go"</u>`, "<u>“Go”</u>");
+t("brackets", `("Go")`, "(“Go”)");
+t("code, tags and addresses stay straight", '<a href="x">it\'s</a> `a "b"` [it\'s](x "y")', '<a href="x">it’s</a> `a "b"` [it’s](x "y")');
+is("only the part asked for", JSON.stringify(curlLine(`"a" "b"`, 4)), JSON.stringify([[4, "“"], [6, "”"]]));
+process.exit(bad ? 1 : 0);

@@ -55,7 +55,9 @@ View ▸ Manuscript Format (on by default) shows the chapter the way William Shu
 
 In manuscript format the chapter is also laid out the way the manuscript export (Smooth/export/build.py) lays it out: "Chapter N" at the top of the page (only the export drops it about three inches down, for paper submissions), the bold dateline lines at the top centered and plain, then one empty line; two or more blank lines in a row show as a centered "#" scene break; the first paragraph of a chapter and after a scene break isn't indented. The one blank line markdown needs between paragraphs takes no space, and the arrow keys step over it.
 
-Format ▸ Smart Quotes (on by default) turns a typed " or ' into a curly one as you type. Quotes already in the file, and pasted text, are left as they are.
+Format ▸ Smart Quotes (on by default) makes every straight " or ' you put in curly: typed, pasted, or put in by a spelling or grammar correction. After a dash, a quote closes the dialog that's open ("But I—") or starts a new one. Clipped words such as 'em and '90s are recognized in pasted text. Quotes inside tags, `code` and link addresses stay straight.
+
+Quotes already in the file are left as they are. Format ▸ Make Straight Quotes Curly turns all of them curly in the chapter that's open, or in the notes or breakdown sheet if you're typing there. Undo takes it back in one step, and the file changes only when you save.
 
 ## One space between sentences
 

@@ -13,6 +13,7 @@ import { grammar } from "./grammar.js";
 import { analysisMarks } from "./marks.js";
 import { readability } from "./readability.js";
 import { spaceTyped, oneSpaced } from "./spaces.js";
+import { curlRange } from "./quotes.js";
 import { KEYS, format, formatStyles } from "./format.js";
 export { undo, redo, openSearchPanel };
 
@@ -20,20 +21,16 @@ let groups = [];
 export const refresh = StateEffect.define();
 export function setGroups(g) { groups = g; }
 
-// Smart quotes: a typed " or ' becomes a curly one, opening or closing by what's before it.
+// Smart quotes: every straight " or ' you put in becomes a curly one, however it gets there: typed, pasted, dropped,
+// put in by a correction or Replace, or several characters at once. Format commands and changes from the file are left alone.
 let smart = true;
 export function setSmartQuotes(on) { smart = on; }
-function smartQuote(view, from, to, text) {
-  if (!smart || (text !== '"' && text !== "'")) return false;
-  const line = view.state.doc.lineAt(from);
-  // Look past italic and bold markers (*"Hello"*) to the character that decides.
-  const before = view.state.sliceDoc(line.from, from).replace(/[*_]+$/, "");
-  const prev = before.slice(-1);
-  const opening = prev === "" || /[\s(\[{\u2014\u2013\-“‘"']/.test(prev);
-  const curly = text === '"' ? (opening ? "“" : "”") : (opening ? "‘" : "’");
-  view.dispatch({ changes: { from, to, insert: curly }, selection: { anchor: from + 1 }, userEvent: "input.type", scrollIntoView: true });
-  return true;
-}
+const smartQuotes = EditorState.transactionFilter.of(tr => {
+  if (!smart || !tr.docChanged || !tr.isUserEvent("input") || tr.isUserEvent("input.format")) return tr;
+  const changes = [];
+  tr.changes.iterChanges((fromA, toA, from, to, text) => { if (/["']/.test(text.toString())) changes.push(...curlRange(tr.newDoc, from, to)); });
+  return changes.length ? [tr, { changes, sequential: true }] : tr;
+});
 
 // One space between sentences: a second one typed after a sentence is quietly left out.
 // (app.js takes out the ones already in the chapter when it opens.)
@@ -248,7 +245,7 @@ export function makeState(text, { eol = "\n", onSave, onChange, onFind, onNext, 
       highlighter,
       readability,
       formatStyles,
-      EditorView.inputHandler.of(smartQuote),
+      smartQuotes,
       EditorView.inputHandler.of(sentenceSpace),
       pastedSpaces,
     ],
@@ -407,7 +404,7 @@ export function makePlainState(text, { eol = "\n", onSave, onChange, styled = fa
       EditorView.contentAttributes.of({ spellcheck: nativeSpelling ? "false" : "true", autocorrect: "off", autocapitalize: "sentences" }),
       spelling,
       EditorView.updateListener.of(u => { if (u.docChanged) onChange(u); }),
-      EditorView.inputHandler.of(smartQuote),
+      smartQuotes,
       EditorView.inputHandler.of(sentenceSpace),
       plainMarks,
       styled ? [styledMarks, formatStyles] : [],

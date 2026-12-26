@@ -463,6 +463,23 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
                                      charactersIgnoringModifiers: k, isARepeat: false, keyCode: UInt16(body["code"] as? Int ?? 0))
             return replyHandler(["status": 200, "handled": e.map { NSApp.mainMenu?.performKeyEquivalent(with: $0) ?? false } ?? false], nil)
         }
+        if name == "testType", testing {
+            // Automated checks only: real key presses, one for each character, sent as fast as they'll go
+            // or b["gap"] milliseconds apart.
+            let gap = (body["gap"] as? Double ?? 0) / 1000
+            for (n, c) in (body["text"] as? String ?? "").enumerated() {
+                DispatchQueue.main.asyncAfter(deadline: .now() + gap * Double(n)) { [self] in
+                    for type in [NSEvent.EventType.keyDown, .keyUp] {
+                        if let e = NSEvent.keyEvent(with: type, location: .zero, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+                                                    windowNumber: window.windowNumber, context: nil, characters: String(c),
+                                                    charactersIgnoringModifiers: String(c), isARepeat: false, keyCode: 0) {
+                            if type == .keyDown { web.keyDown(with: e) } else { web.keyUp(with: e) }
+                        }
+                    }
+                }
+            }
+            return replyHandler(["status": 200], nil)
+        }
         if name == "notify" {
             if body["what"] as? String == "contextWord" { web.contextWord = body["value"] as? String ?? "" }
             if body["what"] as? String == "numbered" { numbered = body["value"] as? Bool ?? false }
@@ -842,6 +859,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
             imageItem, sep(),
             fmt("Clear Format", "clear", "\\", .command), sep(),
             flagItem("Smart Quotes", "smart"),
+            fmt("Make Straight Quotes Curly", "curl", "", []),
             flagItem("One Space Between Sentences", "onespace"),
         ])
         _ = menu("View", [
