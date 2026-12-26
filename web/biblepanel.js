@@ -229,6 +229,9 @@ function renderPage(p) {
   $("bible-title").textContent = p.name;
   $("bible-kind").value = p.kind;
   $("bible-also").innerHTML = p.also.map((a, i) => `<span class="tag">${esc(a)}<button data-drop="${i}" aria-label="Take off ${esc(a)}" title="Take this name off">×</button></span>`).join("") + `<button class="link" data-add-name>Add another name…</button>`;
+  const alone = [...B.shortNames(bible().pages)].filter(([, to]) => to === p.name).map(([w]) => `“${w}”`);
+  $("bible-short").hidden = !alone.length;
+  $("bible-short").textContent = `${listed(alone)} alone ${alone.length > 1 ? "count" : "counts"} too.`;
   $("bible-facts").hidden = $("bible-check-hint").hidden = !person;
   $("bible-event").hidden = p.kind !== "event";
   $("bible-travels").checked = p.travels;

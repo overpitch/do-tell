@@ -65,7 +65,17 @@ is("a word that only starts the sentence doesn't", offered("Then Mara left.", "A
 is("'of' inside a name", offered("She worked at the Bank of Dunmore for years.", "He knew the Office of Harbor Lights."), ["Bank of Dunmore", "Office of Harbor Lights"]);
 is("but not between two names", offered("It was Mara of Dunmore."), ["Dunmore", "Mara"]);
 is("a title isn't part of a name", offered("We met Dr Voss today."), ["Voss"]);
+is("nor is one with a period", offered("“Yes, Dr. Voss?”"), ["Voss"]);
 is("a nickname in quotes", offered("Rosa “Finch” Adair came in.").includes("Finch"), true);
+const cast = names => B.parseBible(names.reduce((x, n) => B.addPage(x, "character", n), "")), left = (b, ...l) => B.newNames(l, l, b).map(n => n.name), at = (b, l) => B.nameFinder(b.pages)(l).map(h => l.slice(h.from, h.to) + "=" + h.page);
+const leo = cast(["Ned Sorley"]);
+is("a character's first and last names aren't offered again", left(leo, "“Yes, Dr. Sorley?”", "“Call me Ned, please.”", "Then Doctor Sorley sat by Ned."), []);
+is("and they count as mentions", at(leo, "“Yes, Dr. Sorley?” Ned Sorley sat. “Call me Ned.” SORLEY!"), ["Sorley=Ned Sorley", "Ned Sorley=Ned Sorley", "Ned=Ned Sorley", "SORLEY=Ned Sorley"]);
+is("but not in someone else's name", [at(leo, "We saw Ned Quill there."), left(leo, "We saw Ned Quill there.")], [[], ["Ned Quill"]]);
+is("a last name two characters share is neither's, and isn't offered", [at(cast(["Ned Sorley", "Ada Sorley"]), "It was Sorley and Ada."), left(cast(["Ned Sorley", "Ada Sorley"]), "It was Sorley and Ada.")], [["Ada=Ada Sorley"], []]);
+is("a page of its own comes first", at(cast(["Ned Sorley", "Ned"]), "I saw Ned."), ["Ned=Ned"]);
+is("an ordinary word isn't the name", at(cast(["Will Sorley"]), "Will you come? I will. He saw Will."), ["Will=Will Sorley"]);
+is("only for characters", at(B.parseBible(B.addPage("", "group", "Night Watch")), "The Night fell."), []);
 is("not the ones that have a page or were turned down", B.newNames([c1], [c1, c2], B.parseBible(B.addNotName(t, "Yates"))).map(n => n.name), []);
 
 // ---------- years ----------

@@ -226,6 +226,18 @@ export function renameChapters(text, from, to) {
 // ---------- names in the text ----------
 const letter = "\\p{L}\\p{N}";
 const formRx = f => tidy(f).replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/['’]/g, "['’]").replace(/ /g, "\\s+");
+// Titles, which go before a name without being part of it.
+const TITLE = /^(?:mr|mrs|ms|miss|mx|dr|doctor|prof|professor|sir|dame|lord|lady|madam|father|mother|brother|sister|uncle|aunt|captain|capt|major|colonel|col|general|gen|lieutenant|lt|sergeant|sgt|corporal|private|admiral|commander|officer|detective|inspector|agent|director|president|senator|governor|judge|king|queen|prince|princess|saint|st|jr|sr|ii|iii|iv)$/i;
+// The single words of a character's names: "Mara Voss" is also "Mara", and "Dr. Voss". Not one that's on a page
+// in its own right, and one that two characters share is nobody's: Map(word -> page's name, or null when shared).
+export function shortNames(pages) {
+  const out = new Map(), whole = new Set(pages.flatMap(p => [p.name, ...p.also]).map(n => low(tidy(n).replace(/’/g, "'"))));
+  for (const p of pages) if (p.kind === "character") for (const n of [p.name, ...p.also]) {
+    const words = tidy(n).replace(/’/g, "'").split(/\s+/).map(w => w.replace(/^[^\p{L}]+|[^\p{L}\p{N}]+$/gu, ""));
+    if (words.length > 1) for (const w of words) if (w.length > 1 && /^\p{Lu}/u.test(w) && !TITLE.test(w) && !NEVER.has(low(w)) && !whole.has(low(w))) out.set(w, out.has(w) && out.get(w) !== p.name ? null : p.name);
+  }
+  return out;
+}
 // Finds every page's names. Capitals count, so a man called Will isn't found in "he will", but a name in all
 // capitals is found too, and so is a term written small ("optio") at the start of a sentence.
 // The longest name wins: "Mara Voss" is one mention, not two.
@@ -240,8 +252,20 @@ export function nameFinder(pages) {
     if (/^\p{Ll}/u.test(n)) own(n[0].toUpperCase() + n.slice(1), p);
   }
   if (!forms.length) return () => [];
+  // One word of a longer name is looser, so it's left alone beside another capitalized word ("Marcus Bell" isn't
+  // Marcus Voss), and at the start of a sentence if the text also has it as an ordinary word ("Will you come?").
+  const short = new Map();
+  for (const [w, page] of shortNames(pages)) if (page) for (const f of [w, w.toUpperCase()]) if (!owner.has(f)) { owner.set(f, page); short.set(f, page); forms.push(f); }
+  const loose = (text, m) => {
+    const before = text.slice(Math.max(0, m.index - 60), m.index), after = text.slice(m.index + m[0].length, m.index + m[0].length + 60);
+    if (/^[ \u00a0]+\p{Lu}/u.test(after)) return false;
+    const prev = /([\p{L}\p{N}'’-]+)\.?[ \u00a0]+$/u.exec(before);
+    if (prev && /^\p{Lu}/u.test(prev[1]) && !/[.][ \u00a0]+$/.test(before) && !TITLE.test(prev[1]) && !NEVER.has(low(prev[1]))) return false;
+    if (/[\p{L}\p{N},;][ \u00a0]+$/u.test(before) || (prev && TITLE.test(prev[1]))) return true;
+    return !new RegExp(`(?<![${letter}])${formRx(low(m[0]))}(?![${letter}])`, "u").test(text);
+  };
   const rx = new RegExp(`(?<![${letter}])(?:${forms.sort((a, b) => b.length - a.length).map(formRx).join("|")})(?![${letter}])`, "gu");
-  return text => [...text.matchAll(rx)].map(m => ({ from: m.index, to: m.index + m[0].length, page: owner.get(m[0].replace(/’/g, "'").replace(/\s+/g, " ")) })).filter(m => m.page);
+  return text => [...text.matchAll(rx)].map(m => ({ from: m.index, to: m.index + m[0].length, page: owner.get(m[0].replace(/’/g, "'").replace(/\s+/g, " ")), m })).filter(h => h.page && (!short.has(h.m[0].replace(/’/g, "'")) || loose(text, h.m))).map(({ from, to, page }) => ({ from, to, page }));
 }
 
 // ---------- names that have no page yet ----------
@@ -266,7 +290,7 @@ const isDateLine = l => /^\*\*[^*]+\*\*$/.test(l.trim());
 export function newNames(texts, book, b) {
   const small = new Set(), alone = new Map(), found = new Map(), mid = new Set(), full = new Map();
   for (const t of book) for (const m of t.matchAll(/(?<![\p{L}\p{N}'’])\p{Ll}[\p{L}'’]*/gu)) small.add(m[0].replace(/['’]s$/, ""));
-  const known = nameFinder(b.pages), skip = new Set(b.notNames.map(low));
+  const known = nameFinder(b.pages), parts = shortNames(b.pages), skip = new Set(b.notNames.map(low));
   const ordinary = w => COMMON.has(low(w)) || small.has(low(w));
   // Each run of capitalized words in a line. "of" holds one together only after a word like "Bank" or "Department".
   const runs = line => [...line.matchAll(RUN)].flatMap(m => {
@@ -290,7 +314,7 @@ export function newNames(texts, book, b) {
       for (const m of runs(line)) {
         if (taken.some(k => k.from < m.at + m.words.join(" ").length && k.to > m.at)) continue;
         // Inside a sentence: after a word or a comma, or a nickname in quotes right after a name: Rosa "Finch" Adair.
-        const before = line.slice(0, m.at), starts = !/(?:[\p{L}\p{N},;)’'—–-][ \u00a0]*|[\p{L}\p{N}][ \u00a0]+["“‘'])$/u.test(before);
+        const before = line.slice(0, m.at), starts = !/(?:[\p{L}\p{N},;)’'—–-][ \u00a0]*|[\p{L}\p{N}][ \u00a0]+["“‘']|(?<![\p{L}])(?:Dr|Mr|Mrs|Ms|Prof|Capt|Col|Gen|Lt|Sgt)\.[ \u00a0]+)$/u.test(before);
         const words = m.words.slice(), key = () => words.join(" ").replace(/’/g, "'");
         const drop = () => { do words.shift(); while (words.length && /^\p{Ll}/u.test(words[0])); };
         let sure = !starts;   // is its capital certainly there because it's a name?
@@ -300,6 +324,8 @@ export function newNames(texts, book, b) {
         while (words.length && NEVER.has(low(words[words.length - 1]))) { words.pop(); while (words.length && /^\p{Ll}/u.test(words[words.length - 1])) words.pop(); }
         if (!words.length || (words.length === 1 && (words[0].length < 2 || ordinary(words[0])))) continue;
         if (words.every(w => /^[\p{Lu}\p{N}'’-]+$/u.test(w)) && words.join("").length > 6 && words.length > 1) continue;   // a sign or a shout in capitals
+        // "Leo" when there's a page for Leo Sorokin, and "Doctor Sorokin".
+        if (parts.has(words[words.length - 1].replace(/’/g, "'")) && words.slice(0, -1).every(w => TITLE.test(w))) continue;
         const name = words.join(" "), k = key();
         if (first) { if (sure && words.length > 1) wholes.add(k); continue; }
         // A lone word that opens a quotation, after a comma, is offered: it's more often a name than not.

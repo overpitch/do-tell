@@ -151,5 +151,14 @@ ok("the page has the name as typed, and the fragment isn't offered again", rows(
 rows()[0].click(); await sleep(200);
 ok("with no stray other names", !document.querySelector("#bible-also .tag") && $("bible-kind").value === "group");
 await put("It was wet.\n");
+$("bible-back").click(); await sleep(200);
+await put("“Yes, Dr. Quombly?” he said. “Call me Tarn.”\n"); await sleep(700);
+const lone = news().join();
+[...document.querySelectorAll("#bible button")].find(x => x.textContent.startsWith("Add a Page")).click(); await sleep(150);
+await pop("Character"); await dialog("Tarn Quombly"); await sleep(300);
+ok("a page made by hand takes its first and last names out of the box", lone === "Quombly,Tarn" && !news().length, lone + " / " + news().join());
+if (shown($("bible-all"))) { rows().find(r => r.dataset.page === "Tarn Quombly").click(); await sleep(200); }
+ok("and says that they count", shown($("bible-short")) && $("bible-short").textContent === "“Tarn” and “Quombly” alone count too." && /Named in 1 of/.test($("bible-page").textContent), $("bible-short").textContent);
+await put("It was wet.\n");
 ok("the chapters hold what was typed in them, nothing more", (await api.read(B + ".md")).text.startsWith("**Quay, 1940**\n\nIt was wet.") && before.every(Boolean));
 return out.join("\n");
