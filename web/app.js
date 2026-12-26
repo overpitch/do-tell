@@ -1332,15 +1332,69 @@ const toggleOver = which => setOver(over === which ? null : which);
 tableEvents();
 listEvents();
 // Each tab's tip names its key (the app's View menu has the same ones, in the same order).
-document.querySelectorAll(".tabs [data-tab]").forEach((t, i) => { t.dataset.label = t.textContent; t.title = `${t.textContent} (${key("mod+alt+" + (i + 1))})`; });
+document.querySelectorAll(".tabs [data-tab]").forEach((t, i) => { t.title = `${t.textContent} (${key("mod+alt+" + (i + 1))})`; });
 document.querySelector(".tabs").addEventListener("click", e => { const t = e.target.closest("[data-tab]"); if (t) showTab(t.dataset.tab); });
 document.querySelector(".tabs").addEventListener("keydown", e => {
-  if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
-  const i = TABS.indexOf(e.target.dataset.tab), next = TABS[(i + (e.key === "ArrowRight" ? 1 : TABS.length - 1)) % TABS.length];
+  const on = e.key === "ArrowDown" || e.key === "ArrowRight";
+  if (e.metaKey || e.ctrlKey || e.altKey || !(on || e.key === "ArrowUp" || e.key === "ArrowLeft")) return;
+  const i = TABS.indexOf(e.target.dataset.tab), next = TABS[(i + (on ? 1 : TABS.length - 1)) % TABS.length];
   e.preventDefault();
   showTab(next);
   $("tab-" + next).focus();
 });
+// ---------- the border between the page and the tools ----------
+// Drag it, or focus it and use ← and →; a double-click goes back to the usual width. The tabs you write in (and the wiki), the
+// tabs you read, and Design each remember their own width. The style sheet has the usual widths and keeps both sides usable.
+const widthKind = () => { const t = shownTab(); return t === "design" ? "design" : ["themes", "prep", "breakdown", "bible"].includes(t) ? "write" : "read"; };
+const toolsWidth = () => Math.round($("tools").getBoundingClientRect().width);
+function setToolsWidth(kind, px) {   // no width: back to the usual one
+  const place = placing && placing.path === current ? placing : takePlace();
+  if (px) document.body.style.setProperty(`--${kind}-w`, px + "px"); else document.body.style.removeProperty(`--${kind}-w`);
+  if (view) view.requestMeasure();
+  putPlace(place);
+}
+function keepToolsWidth(kind) {   // what fits is what's remembered, not how far past the limit the mouse went
+  const px = toolsWidth();
+  document.body.style.setProperty(`--${kind}-w`, px + "px");
+  store.set("width-" + kind, String(px));
+}
+for (const kind of ["read", "write", "design"]) {
+  const px = parseInt(store.get("width-" + kind), 10);
+  if (px > 0) document.body.style.setProperty(`--${kind}-w`, px + "px");
+}
+{
+  const split = $("split");
+  let drag = null;
+  split.addEventListener("pointerdown", e => {
+    if (e.button !== 0) return;
+    e.preventDefault();   // the cursor stays where it was in the text
+    drag = { id: e.pointerId, x: e.clientX, from: toolsWidth(), kind: widthKind(), moved: false };
+    split.setPointerCapture(e.pointerId);
+    document.body.classList.add("sizing");
+  });
+  split.addEventListener("pointermove", e => {
+    if (!drag || e.pointerId !== drag.id) return;
+    const by = drag.x - e.clientX;
+    if (!drag.moved && Math.abs(by) < 3) return;
+    drag.moved = true;
+    setToolsWidth(drag.kind, Math.max(1, Math.round(drag.from + by)));
+  });
+  const end = e => {
+    if (!drag || e.pointerId !== drag.id) return;
+    if (drag.moved) keepToolsWidth(drag.kind);
+    drag = null;
+    document.body.classList.remove("sizing");
+  };
+  for (const type of ["pointerup", "pointercancel", "lostpointercapture"]) split.addEventListener(type, end);
+  split.addEventListener("dblclick", () => { const kind = widthKind(); store.set("width-" + kind, ""); setToolsWidth(kind); });
+  split.addEventListener("keydown", e => {
+    if ((e.key !== "ArrowLeft" && e.key !== "ArrowRight") || e.metaKey || e.ctrlKey || e.altKey) return;
+    e.preventDefault();
+    const kind = widthKind();
+    setToolsWidth(kind, toolsWidth() + (e.key === "ArrowLeft" ? 16 : -16));
+    keepToolsWidth(kind);
+  });
+}
 $("toggle-list").onclick = () => setList(ui.hideList);
 $("toggle-tools").onclick = () => setTools(!shownTab());
 $("open-search").onclick = openSearch;

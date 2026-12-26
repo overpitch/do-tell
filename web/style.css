@@ -8,7 +8,7 @@
   --times:"Times New Roman",Times,"Liberation Serif","Nimbus Roman",serif;
   --courier:"Courier New",Courier,"Liberation Mono","Nimbus Mono PS",monospace;
   --mono:Menlo,Consolas,"Liberation Mono","DejaVu Sans Mono",monospace;
-  --top-h:48px;--status-h:28px;--tabs-h:42px;--list-w:232px;--tools-w:522px}
+  --top-h:48px;--status-h:28px;--rail-w:76px;--list-w:232px;--read-w:388px;--write-w:clamp(522px,38vw,540px)}
 @media (prefers-color-scheme:dark){:root{--bg:#1c1c1e;--fg:#e8e6e1;--mut:#9a9aa0;--line:#3a3a3e;--link:#8ab4f8;--warn:#3b3420;--warn-line:#7a6a30;
   --sel:#323236;--btn:#2c2c2e;--btn-line:#48484a;--sw-off:#636366;--page:#232325;--ink:var(--fg);--defect:#f06292;--grammar:#7ab0ff;--ok:#66bb6a;--name:#263f63;--name-fg:#cfe0fb;--read-hard:#5c4d12;--read-very:#6e2b2b}}
 
@@ -18,9 +18,12 @@ html{background:var(--bg);color-scheme:light dark}
 body{background:var(--bg);color:var(--fg);font:18px/1.7 var(--serif)}
 [hidden]{display:none !important}
 a{color:var(--link)}
-/* The Breakdown, Prep and Themes tabs need room to write in, so the tools column widens; Design shares the work area in halves. */
-body.tab-breakdown,body.tab-prep,body.tab-themes{--tools-w:clamp(522px,38vw,540px)}
-body.tab-design{--tools-w:calc((100vw - var(--list-w)) / 2)}
+/* How wide the tools column is. The Breakdown, Prep and Themes tabs and the wiki need room to write in, so they have a wider column of their own;
+   Design shares the work area in halves. Dragging the border (#split, in app.js) sets --read-w, --write-w or --design-w on <body>.
+   Whatever they say, the tools keep at least 312px and the page at least 360px, so a small window can't squeeze either away. */
+body{--tools-want:var(--read-w);--tools-w:clamp(312px,var(--tools-want),max(312px,100vw - var(--list-w) - 360px))}
+body.tab-breakdown,body.tab-prep,body.tab-themes,body.tab-bible{--tools-want:var(--write-w)}
+body.tab-design{--tools-want:var(--design-w,calc((100vw - var(--list-w) + var(--rail-w)) / 2))}
 body.hide-list{--list-w:0px}
 body.hide-tools{--tools-w:0px}
 
@@ -32,7 +35,14 @@ body.hide-tools{--tools-w:0px}
 .spacer{flex:1}
 .col{position:fixed;top:var(--top-h);bottom:var(--status-h);box-sizing:border-box;z-index:4;display:flex;flex-direction:column;background:var(--bg);font:14px/1.4 var(--ui)}
 #chapters{left:0;width:var(--list-w);border-right:1px solid var(--line)}
-#tools{right:0;width:var(--tools-w);border-left:1px solid var(--line)}
+#tools{right:0;width:var(--tools-w);padding-right:var(--rail-w);border-left:1px solid var(--line)}
+/* The border between the page and the tools: drag it. It lies mostly on the tools' side, clear of the page's scrollbar. */
+#split{position:fixed;top:var(--top-h);bottom:var(--status-h);right:calc(var(--tools-w) - 8px);width:10px;z-index:5;cursor:col-resize;touch-action:none}
+#split::after{content:"";position:absolute;top:0;bottom:0;left:1px;width:3px;background:transparent;transition:background .15s}
+#split:hover::after,#split:focus-visible::after,body.sizing #split::after{background:var(--accent)}
+#split:focus-visible{outline:none}
+body.sizing,body.sizing *{cursor:col-resize !important;user-select:none !important;-webkit-user-select:none !important}
+body.hide-tools #split{display:none}
 body.hide-list #chapters,body.hide-tools #tools{display:none}
 /* The page scrolls inside its own column, so its scrollbar sits beside the text, not at the window's edge. */
 main{position:fixed;top:var(--top-h);bottom:var(--status-h);left:var(--list-w);right:var(--tools-w);box-sizing:border-box;overflow-y:auto;padding:0 16px 40vh}
@@ -87,13 +97,16 @@ body.tab-defects .ch .todo.some,body.tab-todo .ch .todo.some,body.tab-checklist 
 .out span{flex:1;min-width:0;overflow-wrap:anywhere}
 #chapters>footer{flex:none;border-top:1px solid var(--line);padding:10px 16px 12px;display:flex;flex-direction:column;align-items:flex-start;gap:8px;color:var(--mut);font-size:13px}
 
-/* ---------- the tools column (right): nine tabs ---------- */
-.tabs{flex:none;display:flex;justify-content:flex-end;gap:4px;height:var(--tabs-h);box-sizing:border-box;padding:0 8px;border-bottom:1px solid var(--line)}
-.tabs button{display:inline-flex;flex-direction:column;justify-content:center;white-space:nowrap;font:12.5px/1.2 var(--ui);background:none;border:0;border-bottom:2px solid transparent;border-top:2px solid transparent;color:var(--mut);padding:0 2px;margin-bottom:-1px;cursor:pointer}
+/* ---------- the tools column (right): nine tabs, down the window's right edge ---------- */
+.tabs{position:absolute;top:0;right:0;bottom:0;width:var(--rail-w);box-sizing:border-box;display:flex;flex-direction:column;gap:2px;padding:8px 5px;overflow-y:auto;scrollbar-width:none;border-left:1px solid var(--line);background:rgba(127,127,127,.06)}
+.tabs::-webkit-scrollbar{display:none}
+/* In a short window the tabs draw closer together before they have to scroll. */
+.tabs button{flex:0 1 50px;min-height:40px;box-sizing:border-box;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:0;border:1px solid transparent;border-radius:7px;background:none;color:var(--mut);font:11px/1.15 var(--ui);white-space:nowrap;cursor:pointer}
+.tabs button svg{flex:none;width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
 .tabs button:hover{color:var(--fg)}
-.tabs button[aria-selected="true"]{color:var(--fg);font-weight:600;border-bottom-color:var(--fg)}
-/* each tab keeps the width of its bold label, so the tabs don't shuffle as you switch */
-.tabs button::after{content:attr(data-label);font-weight:600;height:0;overflow:hidden;visibility:hidden}
+.tabs button[aria-selected="true"]{color:var(--fg);font-weight:600;background:var(--btn);border-color:var(--btn-line)}
+.pane .btns{flex-wrap:wrap}
+.tabs .gap{flex:none;width:40px;height:0;margin:6px auto;border-top:1px solid var(--line)}
 .pane{flex:1;min-height:0;box-sizing:border-box}
 #highlights,#analysis,.defects{padding:4px 16px 28px}
 .pane .panel-body{padding:0}
@@ -296,8 +309,7 @@ body #editor .an-now::selection,body #editor .an-now ::selection{background:#ffb
 .side{display:none}
 body.show-sheet #sheet,body.tab-prep #prep,body.tab-themes #themes{display:flex;flex-direction:column}
 body.show-questions #questions{display:flex;flex-direction:column;position:fixed;top:var(--top-h);bottom:var(--status-h);left:var(--list-w);right:var(--tools-w);
-  box-sizing:border-box;padding-top:var(--tabs-h);z-index:3;background:var(--bg)}
-body.show-questions #questions::before{content:"";position:absolute;top:calc(var(--tabs-h) - 1px);left:0;right:0;border-top:1px solid var(--line)}
+  box-sizing:border-box;z-index:3;background:var(--bg)}
 body.show-questions #tools{border-left:0}
 body.show-questions #sheet{border-left:1px solid var(--line)}
 body.show-questions main{display:none}

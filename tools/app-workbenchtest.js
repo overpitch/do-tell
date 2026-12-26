@@ -12,7 +12,9 @@ tell.showTab("highlights"); await sleep(300);
 let l = box($("chapters")), m = box(page), t = box($("tools"));
 ok("chapters, page and tools sit side by side", l.left === 0 && Math.abs(l.right - m.left) < 1 && Math.abs(m.right - t.left) < 1 && Math.abs(t.right - W) < 1, JSON.stringify([l.right, m.left, m.right, t.left, W]));
 ok("the manuscript page fits its column", box($("editor")).right <= m.right && box($("editor")).left >= m.left);
-ok("all the tabs fit in the tools column", document.querySelector(".tabs").scrollWidth <= document.querySelector(".tabs").clientWidth
+const strip = document.querySelector(".tabs"), tabEls = [...strip.querySelectorAll("[data-tab]")];
+ok("the tabs run down the window's right edge, one under the other", Math.abs(box(strip).right - W) < 1 && tabEls.every((b, i) => !i || box(b).top >= box(tabEls[i - 1]).bottom) && tabEls.every(b => b.querySelector("svg")));
+ok("all the tabs fit in their strip", strip.scrollHeight <= strip.clientHeight && tabEls.every(b => b.scrollWidth <= b.clientWidth)
   && [...document.querySelectorAll(".tabs [data-tab]")].map(b => b.textContent).join(" ") === "Themes Design Prep Breakdown Highlights Analysis Defects 1st Draft To Do");
 
 // The menu's keys follow the order of the tabs: ⌥⌘1 is the first tab, and so on, as each tab's tip says.

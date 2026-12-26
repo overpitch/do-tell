@@ -17,9 +17,9 @@ const chapters = tell.chapters().slice(), name = p => titleOf(p.split("/").pop()
 await tell.openChapter(chapters[1]); await sleep(200);
 tell.showTab("highlights"); tell.toggleChecklist(); await sleep(400);
 const bar = document.querySelector(".tabs");
-ok("the tab opens beside the chapter, and all eight tabs fit", tell.layout().tab === "checklist" && shown($("checklist")) && shown($("editor"))
+ok("the tab opens beside the chapter, and all the tabs fit", tell.layout().tab === "checklist" && shown($("checklist")) && shown($("editor"))
   && document.querySelector(".tabs button").getBoundingClientRect().left >= $("tools").getBoundingClientRect().left + 4 && bar.scrollWidth <= bar.clientWidth
-  && [...bar.children].every(b => { const g = document.createRange(); g.selectNodeContents(b.firstChild); return g.getClientRects().length === 1; }));
+  && [...bar.querySelectorAll("button")].every(b => { const g = document.createRange(); g.selectNodeContents(b.lastChild); return g.getClientRects().length === 1 && b.scrollWidth <= b.clientWidth; }));
 ok("the starting six steps, none ticked", rows().length === 6 && ticked() === "000000" && /^Chapter 2, .*: 0 of 6 done$/.test($("checklist-count").textContent));
 
 rows()[0].click(); await sleep(100);
