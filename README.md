@@ -105,7 +105,7 @@ Open the **To Do** tab (View ▸ To Do, ⌥⌘9) for a list of things to do. Gen
 
 The list is kept in "To Do.md" in the book's folder, as an ordinary checklist with a heading for each chapter that has any. Do Tell makes the file the first time you save a to-do, and it's saved with everything else (⌘S). Headings use the chapter's name without its number, so moving chapters doesn't affect them, and renaming a chapter in Do Tell renames its heading. If another app changes the file, the list reloads, and Do Tell never writes over a newer version without asking.
 
-## Story Bible (a page for each character, place and thing)
+## Story Bible (a page for each character, organization, place and thing)
 
 Click **Story Bible** in the top bar (View ▸ Story Bible, ⇧⌘B). Like Search, it borrows the tools column, and the tab that was there comes back when you close it.
 

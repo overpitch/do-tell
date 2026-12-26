@@ -1,4 +1,4 @@
-// The Story Bible: a page for each character, place and thing in the book, the chapters each one is named in,
+// The Story Bible: a page for each character, organization, place and thing in the book, the chapters each one is named in,
 // and a few checks of its facts against the chapters. Like Search, it borrows the tools column while it's open.
 // Everything is kept in one plain text file in the book's folder, "Story Bible.md" (see bible.js), saved with ⌘S
 // like everything else, and made the first time there's something to save in it. It never changes a chapter.
@@ -14,7 +14,7 @@ import { EditorView } from "./vendor/codemirror.js";
 
 const FILE = "Story Bible.md";
 const FEW = 5;         // new names listed before "more"
-const KIND = { character: "Character", place: "Place", thing: "Thing" };
+const KIND = { character: "Character", organization: "Organization", place: "Place", thing: "Thing" };
 let ctx = null;        // { view(), current(), chapters(), text(path), openChapter(path), changed(), marks(), status(text), saveAll(), open(), close() } from app.js
 let open = false;
 let text = "", saved = "", hash = null;   // the file's text now, as last saved, and the saved file's fingerprint (null: no file)

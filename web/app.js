@@ -1319,7 +1319,7 @@ $("toggle-list").onclick = () => setList(ui.hideList);
 $("toggle-tools").onclick = () => setTools(!shownTab());
 $("open-search").onclick = openSearch;
 $("open-bible").onclick = toggleBible;
-$("open-bible").title = `A page for each character, place and thing (${key("mod+shift+B")})`;
+$("open-bible").title = `A page for each character, organization, place and thing (${key("mod+shift+B")})`;
 $("open-search").title = `Search every chapter, or only this one (${key("mod+F")})`;
 $("search-next").title = `The next one (${key("mod+G")})`;
 $("search-prev").title = `The one before (${key("mod+shift+G")})`;

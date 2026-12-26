@@ -26,6 +26,9 @@ is("renamed to one of its other names", B.findPage(B.parseBible(B.renamePage(t, 
 is("not renamed to another page's name", B.renamePage(t, "Tobin", "Mara"), t);
 const k = B.parseBible(B.setKind(t, "Lantern", "place"));
 is("moved to another kind", k.pages.map(p => p.name + ":" + p.kind), ["Mara Voss:character", "Tobin:character", "Dunmore:place", "Lantern:place"]);
+const org = B.addPage(t, "organization", "Harbor Board");
+is("an organization goes between characters and places", org.split("\n").filter(l => l.startsWith("## ")), ["## Characters", "## Organizations", "## Places", "## Things"]);
+is("and a page can become one, keeping what's on it", [B.findPage(B.parseBible(B.setKind(t, "Tobin", "organization")), "Tobin")].map(p => [p.kind, p.about, p.born]), [["organization", tricky, "1900"]]);
 is("removed", B.parseBible(B.removePage(t, "Tobin")).pages.map(p => p.name), ["Mara Voss", "Dunmore", "Lantern"]);
 const own = "Notes of mine first.\n\n# Story Bible\n\nIntro.\n\n## Weather\n\n- It rains\n\n## Characters\n\nCast below.\n\n### Ann\nTall.\n";
 const o = B.setFacts(B.addPage(own, "place", "Hill"), "Ann", "Born", ["1950"]);

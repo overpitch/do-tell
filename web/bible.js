@@ -31,7 +31,7 @@
 import { titleOf } from "./chapters.js";
 import { headingFor, chapterOf } from "./todo.js";
 
-export const KINDS = [["character", "Characters"], ["place", "Places"], ["thing", "Things"]];
+export const KINDS = [["character", "Characters"], ["organization", "Organizations"], ["place", "Places"], ["thing", "Things"]];
 const YEARS = "Chapter years", NOT_NAMES = "Not names";
 const FACTS = ["Also called", "Born", "Died", "Moves through time", "Also in", "Not a problem"];
 const FACT = new RegExp(`^[-*+][ \\t]+(${FACTS.join("|")}):[ \\t]*(.*?)[ \\t]*$`, "i");
