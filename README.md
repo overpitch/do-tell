@@ -191,8 +191,10 @@ The Chapter table (⌥⌘T, or the button under the chapter list) and the Word l
 Beside the chapter, updating as you type:
 
 - **Sentence rhythm**: a bar for every sentence, in order. It gives the average length and the "variety", meaning how much the lengths differ. Blue bars are same-length runs: 4 or more sentences in a row within 3 words of each other, ignoring short lines. Amber bars are sentences of 30 words or more. Click a bar to go to that sentence.
-- **Most-used words**: names and short common words are left out. "×3" means three times as often as in the other chapters. Click a word to outline it everywhere in the chapter. Its switch underlines close repeats, meaning the same word again within 40 words.
-- **Sentence openings**: the words that most often start a sentence. Click one to mark those sentences. Its switch outlines back-to-back sentences that start with the same word.
+- **Most-used words**: names and short common words are left out. "×3" means three times as often as in the other chapters. Click a word to go to the next place it's used in the chapter. A switch underlines close repeats, meaning the same word again within 40 words; the words repeated most are listed under it.
+- **Sentence openings**: the words that most often start a sentence. Click one to go to the next sentence that starts with it. Its switch outlines back-to-back sentences that start with the same word.
+
+Everything it finds can be clicked. Click a word, an opening, or the number beside a switch (same-length runs, close repeats, repeated openings) to go to the next one, and again for the one after. Every place is outlined and the one you're at is orange. The bar at the bottom of the tab says which one it is, as in "2 of 6", and goes back and forward; ✕ or Esc takes the marks away.
 
 The marks show only while the Analysis tab is open. The chapter table also gains average sentence length and variety for each chapter.
 

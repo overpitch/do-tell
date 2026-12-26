@@ -123,6 +123,12 @@ body.tab-defects .ch .todo.some,body.tab-todo .ch .todo.some,body.tab-checklist 
 .chip-btn{font:13px var(--ui);border:1px solid var(--line);background:transparent;color:var(--fg);border-radius:999px;padding:.1rem .6rem;cursor:pointer}
 .chip-btn small{color:var(--mut)}
 .chip-btn.on{outline:2px solid #d4a000;background:#fff4c2;color:#1d1d1f}
+.analysis .go{font:13px var(--ui);border:1px solid var(--line);background:transparent;color:var(--fg);border-radius:999px;padding:.05rem .55rem;cursor:pointer;white-space:nowrap}
+.analysis .go:hover{border-color:var(--fg)}
+.analysis .go.on{outline:2px solid #d4a000;background:#fff4c2;color:#1d1d1f}
+.analysis .stepper{position:sticky;bottom:-28px;display:flex;align-items:center;gap:6px;margin:14px -16px -28px;padding:9px 16px;background:var(--bg);border-top:1px solid var(--line);font:13px var(--ui)}
+.analysis .stepper .what{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.analysis .stepper .n{color:var(--mut);margin-right:4px;white-space:nowrap}
 .chip-btn .plus{margin-left:.35rem;padding:0 .3rem;border-radius:999px;border:1px solid var(--line);color:var(--mut)}
 .chip-btn .plus:hover{color:var(--fg);border-color:var(--fg)}
 .key{padding:0 .2em;white-space:nowrap}
@@ -273,6 +279,9 @@ body.tab-checklist .ch .todo.some.first{background:var(--ok)}
 .an-echo{border-bottom:2px solid #e8833a}
 .an-open{outline:1.5px solid #b06ad0;border-radius:3px}
 .an-focus{outline:2px solid #d4a000;border-radius:3px}
+/* The place last gone to from the Analysis tab. */
+body #editor .an-now,body #editor .an-now span{background:#ffb454;color:#1d1d1f;opacity:1 !important}
+body #editor .an-now::selection,body #editor .an-now ::selection{background:#ffb454;color:#1d1d1f}
 
 /* Breakdown and Design tabs: the chapter's sheet and its Scene Design questions, plain text, flush left.
    On Design the chapter steps aside: the questions take the left half, the sheet the right. */
