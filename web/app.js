@@ -636,7 +636,8 @@ async function saveEverything() {
 // Saves one chapter if it has changed, never over a newer version on disk.
 async function saveChapter(d) {
   if (d.conflict) { if (d.path === current) showBanner(); return; }
-  if (!bodyDirty(d) && !notesDirty(d)) return;
+  // Also when only the [NOTES] line has to be put right (see splitChapter): that isn't shown as unsaved either.
+  if (!bodyDirty(d) && !notesDirty(d) && joinChapter(d.parts, d.savedBody, d.savedNotes) === d.raw) return;
   addBlanks(d);
   const body = bodyOf(d), notes = notesOf(d);
   const text = joinChapter(d.parts, body, notes);
@@ -644,8 +645,8 @@ async function saveChapter(d) {
   if (r.status === 200) {
     // Split again: a chapter that just got its first notes now has a [NOTES] heading.
     Object.assign(d, { raw: text, hash: r.hash, parts: splitChapter(text), savedBody: body, savedNotes: notes });
-    // A [NOTES] line put in the chapter's own text: from here on what follows it is the notes, in their own box.
-    if (/^\[NOTES\]/m.test(body)) takeDisk(d, text, r.hash);
+    // A [NOTES] marker put in the chapter's own text: from here on what follows it is the notes, in their own box.
+    if (splitChapter(body).notesHead) takeDisk(d, text, r.hash);
   } else if (r.status === 409) {
     if (isDirty(d)) await enterConflict(d);   // with nothing of yours in it, the newer version is simply loaded (see watch)
   } else {

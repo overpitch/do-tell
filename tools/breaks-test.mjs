@@ -33,4 +33,13 @@ is("typed: any two lines", needsBlank("One,", "two"), true);
 let p = splitChapter("One.\n\n[NOTES]\n\nn\n");
 is("trailing lines deleted", joinChapter(p, "One."), "One.\n\n[NOTES]\n\nn\n");
 is("an empty chapter", joinChapter(p, ""), "[NOTES]\n\nn\n");
+// A marker stuck to the end of a line is still the marker, and nothing is lost putting it right.
+for (const [what, t, notes, want] of [
+  ["stuck", "One.\n\n*Two.*[NOTES]\n\nx.\ny.", "x.\ny.", "One.\n\n*Two.*\n\n[NOTES]\n\nx.\ny."],
+  ["stuck, extra blank lines", "One.[NOTES] \n\n\n\nx.\n", "x.\n", "One.\n\n[NOTES] \n\n\n\nx.\n"],
+  ["stuck, and another further down", "One.[NOTES]\n\nx.\n\n[NOTES]\n\ny.\n", "x.\n\n[NOTES]\n\ny.\n", "One.\n\n[NOTES]\n\nx.\n\n[NOTES]\n\ny.\n"],
+  ["stuck, Windows", "One.[NOTES]\r\n\r\nx.\r\n", "x.\r\n", "One.\r\n\r\n[NOTES]\r\n\r\nx.\r\n"],
+  ["stuck, nothing after it", "One.[NOTES]", "", "One.\n\n[NOTES]"],
+]) { p = splitChapter(t); is(what + ": the notes", p.notes, notes); is(what + ": the file", joinChapter(p, p.body), want); }
+is("the word in the middle of a sentence isn't the marker", splitChapter("He wrote [NOTES] on it.\n").notesHead, "");
 process.exit(bad ? 1 : 0);

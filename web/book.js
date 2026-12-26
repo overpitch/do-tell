@@ -13,7 +13,9 @@ export function splitChapter(raw) {
   const fm = rest.match(/^---\r?\n[\s\S]*?\r?\n---(?:\r?\n|$)/);
   if (fm) { head = fm[0]; rest = rest.slice(head.length); }
   let notesHead = "", notes = "";
-  const nm = rest.match(/^\[NOTES\][ \t]*(?:(?:\r?\n[ \t]*(?=\r?\n))*\r?\n)?/m);
+  // The marker starts a line. One stuck to the end of the chapter's last line (an older Do Tell could leave it there)
+  // counts as well, and joinChapter puts it back on a line of its own.
+  const nm = rest.match(/(?:^|(?<=\S[ \t]*)(?=\[NOTES\][ \t]*\r?$))\[NOTES\][ \t]*(?:(?:\r?\n[ \t]*(?=\r?\n))*\r?\n)?/m);
   if (nm) { notesHead = nm[0]; notes = rest.slice(nm.index + nm[0].length); rest = rest.slice(0, nm.index); }
   const eol = /\r\n/.test(raw) ? "\r\n" : "\n";
   return { head: bom + head, body: rest, notesHead, notes, eol };

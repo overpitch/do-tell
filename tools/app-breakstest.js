@@ -71,10 +71,12 @@ ok("the notes never stick to the chapter's last line", (await read(A)).text === 
 f = await read(B);
 await api.write(B + ".md", "One. [NOTES]\n\nx.\ny.\n", f.hash); await sleep(3000);
 await tell.openChapter(B); await sleep(300);
-is("notes stuck to a line are left as they are", "One. [NOTES]\n\nx.\ny.\n");
-v.dispatch({ selection: { anchor: 5 } }); await press("Enter"); await tell.save(); await sleep(300);
-ok("a Return before them puts them in the notes box", tell.notesView().state.doc.toString() === "x.\ny.\n" && !text().includes("NOTES"), JSON.stringify(text()));
+const notes = () => tell.notesView().state.doc.toString();
+ok("notes stuck to the last line go back to their box on opening", text().trim() === "One." && notes() === "x.\ny.\n", JSON.stringify([text(), notes()]));
+ok("without showing as unsaved", !tell.hasUnsaved(), status());
 await tell.save(); await sleep(200);
 f = await read(B);
 ok("and the file has them once", f.text.split("[NOTES]").length === 2 && splitChapter(f.text).notes === "x.\ny.\n", JSON.stringify(f.text));
+v.dispatch({ changes: { from: 0, to: v.state.doc.length, insert: "One. [NOTES]\n\nz.\n\n" }, userEvent: "input" }); await tell.save(); await sleep(300);
+ok("one typed into the chapter moves what follows to the box, above the notes already there", text().trim() === "One." && notes().startsWith("z.") && notes().endsWith("x.\ny.\n"), JSON.stringify([text(), notes()]));
 return out.join("\n");
