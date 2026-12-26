@@ -3,6 +3,7 @@
 // The list is one plain text file in the book's folder, "To Do.md" (see todo.js). It's saved with ⌘S like
 // everything else, and is made the first time there's something to save in it.
 
+import { keepListMarks } from "./pastelist.js";
 import * as T from "./todo.js";
 import { api } from "./api.js";
 import { popMenu } from "./dialog.js";
@@ -31,6 +32,7 @@ export async function initTodo(c) {
   if (r.exists) { text = saved = r.text; hash = r.hash; }
   ready = true;
   const box = $("todo-text");
+  keepListMarks(box);
   $("todo-add").addEventListener("click", () => add(null));
   $("todo-add-here").addEventListener("click", () => add(here()));
   // Return adds to the general list; Shift-Return starts a new line.

@@ -49,38 +49,81 @@ export function removeDefects(text, which) {
   for (const i of which) if (items[i]) for (let k = 0; k < items[i].n; k++) drop.add(items[i].at + k);
   return text.split(/\r?\n/).filter((_, i) => !drop.has(i)).join(eolOf(text));
 }
-// The list's text with more defects at the end. list: [{ text, state }]. Ones already in the list are left out.
-// Returns { text, added, already }.
+// The list's text with more defects at the end. list: [{ text, state, run }]. Ones already in the list are left out.
+// One that an earlier version saved with the line after it stuck on the end (run, see parsePaste) counts as already
+// there, and loses the stuck-on part. Returns { text, added, already }.
 export function addDefects(text, list, eol) {
   text = text || "";
   eol = eol || eolOf(text);
   const key = s => s.replace(/\s+/g, " ").trim().toLowerCase();
-  const have = new Set(parseDefects(text).map(d => key(d.text)));
-  const fresh = [];
-  for (const d of list) { const k = key(d.text); if (!k || have.has(k)) continue; have.add(k); fresh.push(lineFor(d.state || "open", d.text.replace(/\s+/g, " ").trim())); }
+  const have = new Map(parseDefects(text).map(d => [key(d.text), d]));
+  const fresh = [], lines = text.split(/\r?\n/);
+  let trimmed = false;
+  for (const d of list) {
+    const k = key(d.text), stuck = d.run && have.get(key(d.run));
+    if (!k || have.has(k)) continue;
+    if (stuck && stuck.at !== undefined) {
+      const extra = d.run.slice(d.text.length).replace(/\s+/g, " "), at = lines[stuck.at].lastIndexOf(extra);
+      if (at > 0) { lines[stuck.at] = lines[stuck.at].slice(0, at) + lines[stuck.at].slice(at + extra.length); trimmed = true; }
+      have.set(k, stuck);
+      continue;
+    }
+    have.set(k, {});
+    fresh.push(lineFor(d.state || "open", d.text.replace(/\s+/g, " ").trim()));
+  }
+  if (trimmed) text = lines.join(eolOf(text));
   const body = text.replace(/\s+$/, "");
   return { text: fresh.length ? (body ? body + eol : "") + fresh.join(eol) + eol : text, added: fresh.length, already: list.length - fresh.length };
 }
 
-// A pasted list, in whatever shape it came: each bullet is one defect. With no bullets at all, each line is one.
-// Returns { items: [{ text, state }], skipped }: skipped counts the lines that were not part of any bullet.
-const BULLET = /^\s*(?:[-*+•·‣◦▪–—]|\d+[.)])\s+(?:\[([ xX])\]\s+)?(.*)$/;
+// A pasted list, in whatever shape it came: each bullet or number is one defect. With none at all, each line is one.
+// Returns { items: [{ text, state, run }], left, first }. left: the lines that belong to no bullet (headings, an
+// introduction, closing remarks), so they can be shown and none is lost without a word. first: the number the list
+// starts at, or 0 when it isn't numbered. run: the defect with the left-out lines straight after it stuck on the end,
+// which is how it was saved before those were told apart.
+const BULLET = /^\s*(?:[-*+•·‣◦▪–—]|(\d+)[.)])\s+(?:\[([ xX])\]\s+)?(.*)$/;
 export function parsePaste(text) {
-  const lines = (text || "").split(/\r?\n/), bulleted = lines.some(l => BULLET.test(l) && BULLET.exec(l)[2].trim());
-  const items = [];
-  let cur = null, skipped = 0;
-  for (const line of lines) {
-    const t = line.trim(), m = BULLET.exec(line);
-    if (!t) { cur = null; continue; }
-    if (m && m[2].trim()) {
-      const ticked = !!m[1] && m[1] !== " ", rest = m[2].trim();
-      cur = { text: rest.replace(KEPT, ""), state: !ticked ? "open" : KEPT.test(rest) ? "kept" : "fixed" };
-      items.push(cur);
-    } else if (!bulleted) items.push({ text: t, state: "open" });
-    else if (cur) cur.text += " " + t;
-    else skipped++;
-  }
-  return { items, skipped };
+  const lines = (text || "").split(/\r?\n/).map(raw => {
+    const m = BULLET.exec(raw);
+    return { raw, t: raw.trim(), m: m && m[3].trim() ? m : null };
+  });
+  const bulleted = lines.filter(l => l.m).length;
+  if (!bulleted) return { items: lines.filter(l => l.t).map(l => ({ text: l.t, state: "open" })), left: [], first: 0 };
+  const longest = Math.max(...lines.map(l => l.raw.trimEnd().length));
+  const bulletNext = i => { while (++i < lines.length) if (lines[i].t) return !!lines[i].m; return false; };
+  // Does line i carry on the line above it? Yes if it's set in, starts with a small letter, or was only broken
+  // because the text is wrapped at a fixed width and its first word didn't fit above. A short line with no full stop
+  // before the next bullet is a heading.
+  const carriesOn = i => {
+    const { raw, t } = lines[i], above = lines[i - 1].raw.trimEnd().length;
+    if (/^\s/.test(raw) || /^\p{Ll}/u.test(t)) return true;
+    if (t.length <= 60 && !/[.!?…]["”'’)]*$/.test(t) && bulletNext(i)) return false;
+    return longest >= 50 && longest <= 100 && above + 1 + t.split(/\s/)[0].length > longest;
+  };
+  // Some lists give most bullets a line of explanation under them; then those lines are part of the bullets.
+  const under = lines.filter((l, i) => i && l.t && !l.m && lines[i - 1].m && !carriesOn(i)).length;
+  const explained = under >= 2 && under * 2 >= bulleted;
+  const items = [], left = [];
+  let last = null, open = false, touching = false, first = 0;   // open: the next line may carry on the last bullet
+  lines.forEach(({ raw, t, m }, i) => {
+    if (!t) { open = touching = false; return; }
+    if (m) {
+      const ticked = !!m[2] && m[2] !== " ", rest = m[3].trim();
+      last = { text: rest.replace(KEPT, ""), state: !ticked ? "open" : KEPT.test(rest) ? "kept" : "fixed" };
+      if (!items.length) first = Number(m[1]) || 0;
+      items.push(last);
+      open = touching = true;
+    } else if (open ? explained || carriesOn(i) : last && !touching && /^(?:\t| {2,})/.test(raw)) {
+      last.text += " " + t;                 // the second kind is a paragraph set in under its bullet, after a blank line
+      open = touching = true;
+    } else {
+      left.push(t);
+      if (touching) last.run = (last.run || last.text) + " " + t;
+      else last = null;
+      open = false;
+    }
+  });
+  return { items, left, first };
 }
 
 // ---------- finding the quoted passage in the chapter ----------

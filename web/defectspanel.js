@@ -10,6 +10,7 @@ import { defectsText, setDefectsText, sheetUnsaved } from "./sheet.js";
 import { setMarks, marksChanged, showMark } from "./marks.js";
 import { EditorView } from "./vendor/codemirror.js";
 import { popMenu } from "./dialog.js";
+import { keepListMarks } from "./pastelist.js";
 
 let ctx = null;      // { el, view(), current(), label(path), store, changed() } from app.js
 let open = false;
@@ -17,6 +18,7 @@ let rows = [];       // what's listed now: [{ state, text, anchor, quotes: [{ fr
 let hay = null;      // the chapter as it was at the last refresh, ready for looking things up
 let guessed = -1;    // the defect whose last click went to a closest match (it shows a note saying so)
 let said = "";       // what the last "Add" did, shown under the box
+let left = [];       // the lines the last "Add" left out, each shown with a way to add it after all
 let pasting = false; // the box for pasting a list is open
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
@@ -46,7 +48,18 @@ export function initDefects(c) {
     const row = e.target.closest(".defect");
     if (row) { e.preventDefault(); menu(+row.dataset.i, { x: e.clientX, y: e.clientY }); }
   });
-  $("defects-open-paste").addEventListener("click", () => { pasting = true; said = ""; render(); $("defects-text").focus(); });
+  keepListMarks($("defects-text"));
+  $("defects-left").addEventListener("click", e => {
+    const b = e.target.closest("button");
+    if (!b) return;
+    if (b.dataset.act === "hide") { left = []; said = ""; return render(); }
+    const all = b.dataset.act === "all", i = +b.dataset.i, lines = all ? left : [left[i]];
+    left = all ? [] : left.filter((_, k) => k !== i);
+    const r = addDefects(defectsText(ctx.current()) || "", lines.map(text => ({ text })));
+    said = r.added ? `Added ${r.added}.` : "Already in the list.";
+    write(r.text);
+  });
+  $("defects-open-paste").addEventListener("click", () => { pasting = true; said = ""; left = []; render(); $("defects-text").focus(); });
   $("defects-cancel").addEventListener("click", () => { pasting = false; $("defects-text").value = ""; render(); });
   $("defects-add").addEventListener("click", add);
   $("defects-clear").addEventListener("click", clearHandled);
@@ -82,14 +95,14 @@ export function refreshDefectsMark() {
 }
 
 function render() {
-  const total = rows.length, left = rows.filter(d => d.state === "open").length;
-  const fixed = rows.filter(d => d.state === "fixed").length, kept = total - left - fixed;
+  const total = rows.length, todo = rows.filter(d => d.state === "open").length;
+  const fixed = rows.filter(d => d.state === "fixed").length, kept = total - todo - fixed;
   const hide = ctx.store.get("defects-hide-handled") === "1";
   refreshDefectsMark();
   $("defects-count").textContent = !total ? "No defects are listed for this chapter."
-    : left ? `${left} of ${total} open`
+    : todo ? `${todo} of ${total} open`
     : `All ${total} handled: ${fixed} fixed, ${kept} kept as is`;
-  $("defects-count").classList.toggle("done", total > 0 && !left);
+  $("defects-count").classList.toggle("done", total > 0 && !todo);
   $("defects-list").innerHTML = rows.map((d, i) => {
     if (hide && d.state !== "open") return "";
     let h = "", at = 0;
@@ -112,7 +125,7 @@ function render() {
         : d.state === "kept" ? `<span class="tag">Kept as is</span>` : "") + `</div>` +
       `<button class="more" aria-label="More for this defect" title="More">⋯</button></div>`;
   }).join("");
-  const handled = total - left;
+  const handled = total - todo;
   $("defects-handled-row").hidden = !handled;
   $("defects-show-handled").checked = !hide;
   $("defects-clear").hidden = !handled;
@@ -123,6 +136,10 @@ function render() {
   $("defects-cancel").hidden = !total;
   $("defects-said").textContent = said;
   $("defects-said").hidden = !said;
+  $("defects-left").hidden = !left.length;
+  $("defects-left").innerHTML = left.map((t, i) =>
+    `<div class="leftout"><p>${esc(t)}</p><button class="link" data-act="one" data-i="${i}">Add</button></div>`).join("") +
+    `<p>${left.length > 1 ? `<button class="link" data-act="all">Add All ${left.length}</button> · ` : ""}<button class="link" data-act="hide">Leave ${left.length === 1 ? "It" : "Them"} Out</button></p>`;
   ctx.changed();
 }
 
@@ -184,7 +201,9 @@ function add() {
   const r = addDefects(defectsText(ctx.current()) || "", p.items);
   said = (r.added ? `Added ${r.added}.` : "Nothing new to add.") +
     (r.already ? ` ${r.already === 1 ? "1 was" : r.already + " were"} already in the list.` : "") +
-    (p.skipped ? ` ${plural(p.skipped, "line")} that ${p.skipped === 1 ? "wasn't" : "weren't"} part of a bullet ${p.skipped === 1 ? "was" : "were"} left out.` : "");
+    (p.left.length ? ` ${p.left.length === 1 ? "This line has" : `These ${p.left.length} lines have`} no number or bullet, so ${p.left.length === 1 ? "it was" : "they were"} left out.` : "") +
+    (p.left.length && p.first > 1 ? ` The numbers start at ${p.first}, so earlier items may be among them.` : "");
+  left = p.left;
   box.value = "";
   pasting = false;
   write(r.text);
@@ -195,4 +214,4 @@ function clearHandled() {
   write(removeDefects(defectsText(ctx.current()) || "", which));
 }
 // When another chapter opens, start clean.
-export function resetDefects() { said = ""; pasting = false; guessed = -1; if ($("defects-text")) $("defects-text").value = ""; }
+export function resetDefects() { said = ""; left = []; pasting = false; guessed = -1; if ($("defects-text")) $("defects-text").value = ""; }

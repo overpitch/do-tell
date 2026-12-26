@@ -27,7 +27,9 @@ ok("an empty list says so and offers the box to paste into", $("defects-count").
 $("defects-text").value = `Notes on this chapter:\n\n* "The lantern swung twice" has no full stop.\n* Spelling: "lite", "recieve" and "seperate".\n* “Its lite was the colour" should be "Its light was the color".\n* The middle sags.\n`;
 $("defects-add").click(); await sleep(400);
 ok("each bullet becomes a defect", rows().length === 4 && $("defects-count").textContent === "4 of 4 open");
-ok("it says what it added and what it left out", $("defects-said").textContent === "Added 4. 1 line that wasn't part of a bullet was left out.");
+ok("it says what it added and what it left out", $("defects-said").textContent === "Added 4. This line has no number or bullet, so it was left out." && $("defects-left").querySelector(".leftout p").textContent === "Notes on this chapter:");
+$("defects-left").querySelector("[data-act=hide]").click(); await sleep(150);
+ok("the left-out line can be put away", !shown($("defects-left")));
 const marks = r => [...r.querySelectorAll(".q,.gone")].map(q => (q.classList.contains("q") ? "F" : "m")).join("");
 ok("wording in quotes is found in the chapter, or shown as not there", rows().map(marks).join(",") === "F,FFm,mm,");
 ok("open defects' passages are underlined in the chapter", [...document.querySelectorAll("#editor .an-defect")].map(e => e.textContent).join("|") === "The lantern swung twice|lite");
@@ -116,6 +118,27 @@ window.confirm = realConfirm;
 await tell.save(); await sleep(300);
 r = await api.read(sp);
 ok("with every defect removed the heading goes too", rows().length === 0 && !r.text.includes("# Defects") && r.text.startsWith(sheetBefore) && r.text.includes("# Scene Design"));
+
+// ---------- a list copied from a web page, whose numbers aren't in the plain text ----------
+{
+  const { listText } = await import("./pastelist.js");
+  const html = `<p>The opening works.<br>Start here</p><ol><li><p>The <b>bell</b> rings twice.</p></li><li><p>The cart is red, then blue.</p><p>Pick one.</p></li></ol><p>Words<br>3. "a loafs": "a loaf"<br>4. "the the": "the"<br>One for Dawn: three sons.</p>`;
+  ok("the numbers are put back", listText(html) === `The opening works.\nStart here\n1. The bell rings twice.\n2. The cart is red, then blue.\n   Pick one.\nWords\n3. "a loafs": "a loaf"\n4. "the the": "the"\nOne for Dawn: three sons.`);
+  ok("bullets, inner lists, starting numbers and tick boxes too", listText(`<ol start="5"><li>five<ul><li>under</li></ul></li><li>six</li></ol><ul><li><input type="checkbox" checked> done</li></ul>`) === "5. five\n   - under\n6. six\n- [x] done");
+  ok("text with no list in it is left to the ordinary paste", listText("<p>1. one</p>") === null && listText("") === null);
+  await tell.openChapter(tell.chapters()[3]); tell.showTab("defects"); await sleep(400);
+  const box = $("defects-text"), clip = new DataTransfer();
+  clip.setData("text/html", html); clip.setData("text/plain", "plain");
+  box.focus();
+  box.dispatchEvent(new ClipboardEvent("paste", { clipboardData: clip, bubbles: true, cancelable: true }));
+  ok("pasting into the box keeps the numbers", box.value === listText(html));
+  $("defects-add").click(); await sleep(300);
+  ok("every number is added, and the other lines are shown", $("defects-count").textContent === "4 of 4 open" && $("defects-left").querySelectorAll(".leftout").length === 4);
+  $("defects-left").querySelectorAll("[data-act=one]")[3].click(); await sleep(200);
+  ok("a left-out line can be added after all", $("defects-count").textContent === "5 of 5 open" && rows()[4].textContent.includes("One for Dawn") && $("defects-left").querySelectorAll(".leftout").length === 3);
+  await tell.save();
+  await tell.openChapter(p); await sleep(400);
+}
 
 // ---------- lists and indenting in the breakdown sheet ----------
 tell.showTab("breakdown"); await sleep(400);

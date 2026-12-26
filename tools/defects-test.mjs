@@ -18,11 +18,41 @@ const pasted = `Here is what I found in the chapter:
 A closing remark.`;
 const p = d.parsePaste(pasted);
 ok("each bullet is one defect, whatever the bullet", p.items.length === 5);
-ok("lines that aren't part of a bullet are counted, not added", p.skipped === 2);
+ok("lines that aren't part of a bullet are counted, not added", p.left.join("|") === "Here is what I found in the chapter:|A closing remark.");
 ok("a ticked bullet comes in as fixed", p.items[2].state === "fixed" && p.items[0].state === "open");
 ok("a bullet that runs on is one defect", p.items[2].text.endsWith("It carries on to a second line."));
 const lines = d.parsePaste("first thing\n\nsecond thing\n");
-ok("with no bullets, each line is one", lines.items.length === 2 && lines.skipped === 0);
+ok("with no bullets, each line is one", lines.items.length === 2 && lines.left.length === 0);
+
+// A numbered list in sections, with an introduction, headings and closing notes that have no numbers.
+const long = `The opening works now.
+Start with these
+
+1. "The cart" is red here and blue later. Pick one, because a reader who has just seen it will certainly notice the change.
+2. Mara leaves twice.
+
+Wrong words
+3. "the the bell": "the bell"
+4. "a loafs": "a loaf"
+Punctuation
+5. "Stop" needs a full stop.
+One for Dawn: the baker has three sons there.
+Shall I fix 3 to 5?`;
+const sec = d.parsePaste(long);
+ok("every number is one defect, and headings aren't stuck onto the one before", sec.items.length === 5 && ["the change.", "leaves twice.", '"the bell"', '"a loaf"', "full stop."].every((w, k) => sec.items[k].text.endsWith(w)));
+ok("every other line is handed back to be shown", sec.left.join("|") === "The opening works now.|Start with these|Wrong words|Punctuation|One for Dawn: the baker has three sons there.|Shall I fix 3 to 5?" && sec.first === 1);
+// The same list as a browser copies it: the first part's own numbers are gone.
+const bare = d.parsePaste(long.replace(/^[12]\. /gm, ""));
+ok("items that lost their numbers are handed back too, with where the numbers start", bare.items.length === 3 && bare.first === 3 && bare.left.includes("Mara leaves twice."));
+// What an earlier version made of it: headings and closing notes stuck onto the item before.
+let old = '- [ ] "the the bell": "the bell"\n- [x] "a loafs": "a loaf" Punctuation <!-- at: a loafs -->\n- [ ] "Stop" needs a full stop. One for Dawn: the baker has three sons there. Shall I fix 3 to 5?\n';
+const again = d.addDefects(old, sec.items), now = d.parseDefects(again.text);
+ok("pasting it again adds only what was missing", again.added === 2 && again.already === 3 && now.length === 5);
+ok("and takes off what was stuck on, keeping the tick and the place", now[1].text === '"a loafs": "a loaf"' && now[1].state === "fixed" && now[1].anchor === "a loafs" && now[2].text === '"Stop" needs a full stop.');
+const wrapped = d.parsePaste("- The bell rings before anybody has pulled the rope, and\n  Mara hears it.\n- The baker says he has counted every loaf on the table but\nMara saw him stop at nine.\n- Too long.");
+ok("text wrapped at a fixed width stays with its bullet", wrapped.items.length === 3 && wrapped.left.length === 0 && wrapped.items[1].text.endsWith("but Mara saw him stop at nine."));
+const expl = d.parsePaste("1. The bell\nIt rings too early.\n2. The cart\nIt changes color.\n");
+ok("a line of explanation under each number stays with it", expl.items.length === 2 && expl.items[1].text === "The cart It changes color." && !expl.left.length);
 
 // The list as text in the file.
 let text = d.addDefects("", p.items).text;
