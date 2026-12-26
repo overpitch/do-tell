@@ -98,4 +98,4 @@ export function closeMenu() {
   openMenu = null;
   document.removeEventListener("pointerdown", outside, true);
 }
-document.addEventListener("keydown", e => { if (e.key === "Escape") closeMenu(); });
+document.addEventListener("keydown", e => { if (e.key === "Escape" && openMenu) { e.preventDefault(); closeMenu(); } });

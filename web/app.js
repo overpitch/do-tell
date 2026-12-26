@@ -1388,6 +1388,24 @@ window.addEventListener("keydown", e => {
     chapterCommand(e.key === "ArrowUp" ? "up" : "down");
   }
 });
+// ← and → alone go to the previous and next chapter, but only while you aren't typing: in any text box, and in the
+// chapter's own text, they move the cursor as always. Esc takes the cursor out of the chapter's text (once it has
+// closed whatever else it closes), and a click puts it back. While typing, the Chapter menu's ⌃⌘← and ⌃⌘→ do the same.
+window.addEventListener("keydown", e => {
+  if (e.defaultPrevented || e.isComposing || e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) return;
+  if (!view || !current || over || document.querySelector(".modal-wrap, .pop")) return;
+  if (e.key === "Escape" && document.activeElement === view.contentDOM) {
+    e.preventDefault();
+    view.contentDOM.blur();
+    getSelection().removeAllRanges();   // or the next letter typed would still go into the text, and the cursor with it
+    return;
+  }
+  if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
+  const a = document.activeElement;
+  if (a && (a.isContentEditable || a.closest("input, textarea, select, [role=tab]"))) return;
+  e.preventDefault();
+  if (!e.repeat) step(e.key === "ArrowRight" ? 1 : -1);   // one chapter for each press, however long it's held
+});
 // Right-click in the text: tell the app which word or phrase was clicked, so its menu can offer "Flag … as a Word to Avoid".
 window.addEventListener("contextmenu", e => {
   let word = "";

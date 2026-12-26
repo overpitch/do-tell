@@ -463,6 +463,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
                                      charactersIgnoringModifiers: k, isARepeat: false, keyCode: UInt16(body["code"] as? Int ?? 0))
             return replyHandler(["status": 200, "handled": e.map { NSApp.mainMenu?.performKeyEquivalent(with: $0) ?? false } ?? false], nil)
         }
+        if name == "testPress", testing {
+            // Automated checks only: one press of a key that isn't a character (an arrow, Esc), given to the window as
+            // the keyboard would, so it goes to whatever has the keyboard.
+            for type in [NSEvent.EventType.keyDown, .keyUp] {
+                let c = body["chars"] as? String ?? ""
+                if let e = NSEvent.keyEvent(with: type, location: .zero, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+                                            windowNumber: window.windowNumber, context: nil, characters: c, charactersIgnoringModifiers: c,
+                                            isARepeat: false, keyCode: UInt16(body["code"] as? Int ?? 0)) { window.sendEvent(e) }
+            }
+            return replyHandler(["status": 200, "page": window.firstResponder === web], nil)
+        }
         if name == "testType", testing {
             // Automated checks only: real key presses, one for each character, sent as fast as they'll go
             // or b["gap"] milliseconds apart.
@@ -863,8 +874,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
             flagItem("One Space Between Sentences", "onespace"),
         ])
         _ = menu("View", [
-            item("Previous Chapter", #selector(prevChapter(_:)), "[", [.command, .option], target: self),
-            item("Next Chapter", #selector(nextChapter(_:)), "]", [.command, .option], target: self), sep(),
             // The two side columns. ⇧⌘L is Typora's key for its sidebar.
             item("Chapter List", #selector(toggleChapterList(_:)), "l", [.command, .shift], target: self),
             item("Tools", #selector(toggleTools(_:)), "0", [.command, .option], target: self), sep(),
@@ -899,7 +908,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
             item("Enter Full Screen", #selector(NSWindow.toggleFullScreen(_:)), "f", [.command, .control]),
         ])
         let up = String(Character(UnicodeScalar(NSUpArrowFunctionKey)!)), down = String(Character(UnicodeScalar(NSDownArrowFunctionKey)!))
+        let left = String(Character(UnicodeScalar(NSLeftArrowFunctionKey)!)), right = String(Character(UnicodeScalar(NSRightArrowFunctionKey)!))
         _ = menu("Chapter", [
+            // ⌃⌘ with an arrow, because ⌘ or ⌥ with one moves the cursor, and ⌥⌘↑ and ⌥⌘↓ move the chapter itself.
+            // While the cursor isn't in any text, the arrows alone do this too (app.js). The older keys still work.
+            item("Previous Chapter", #selector(prevChapter(_:)), left, [.command, .control], target: self),
+            item("Next Chapter", #selector(nextChapter(_:)), right, [.command, .control], target: self),
+            hiddenKey("Previous Chapter", #selector(prevChapter(_:)), "[", [.command, .option]),
+            hiddenKey("Next Chapter", #selector(nextChapter(_:)), "]", [.command, .option]), sep(),
             item("New Chapter…", #selector(newChapter(_:)), "n", [.command, .shift], target: self), sep(),
             item("Move Chapter Up", #selector(moveUp(_:)), up, [.command, .option], target: self),
             item("Move Chapter Down", #selector(moveDown(_:)), down, [.command, .option], target: self), sep(),
