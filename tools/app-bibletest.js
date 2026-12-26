@@ -1,0 +1,133 @@
+// Run like app-selftest.js, on a fresh copy only (three chapters or more). Checks the Story Bible: pages, names in the
+// text, the chapter strip, the checks, the card, its file, and other apps' changes to it. Made-up words only.
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+for (let i = 0; i < 50 && !(window.tell && tell.ready()); i++) await sleep(100);
+const out = [], ok = (what, yes, extra = "") => out.push((yes ? "ok   " : "FAIL ") + what + (yes ? "" : " " + extra));
+const { api } = await import("./api.js");
+const { isBookWord } = await import("./bookwords.js");
+const $ = id => document.getElementById(id), shown = el => el.getClientRects().length > 0, FILE = "Story Bible.md";
+if ((await api.read(FILE)).exists) return "FAIL this copy already has a Story Bible.md; use a fresh copy";
+const put = async t => { const v = tell.view(); v.dispatch({ changes: { from: 0, to: v.state.doc.length, insert: t } }); await sleep(100); };
+const picked = () => { const s = tell.view().state; return s.sliceDoc(s.selection.main.from, s.selection.main.to); };
+const badges = () => [...document.querySelectorAll("#chapter-list .ch .todo")].map(e => shown(e) ? e.textContent : "");
+const pop = async label => { [...document.querySelectorAll(".pop [data-i]")].find(d => d.textContent === label).click(); await sleep(150); };
+const dialog = async (value, press = ".primary") => { await sleep(100); const i = document.querySelector(".modal-input"); if (i && value !== null) i.value = value; document.querySelector(".modal-btns " + press).click(); await sleep(200); };
+const type = async (id, v) => { $(id).focus(); $(id).value = v; $(id).dispatchEvent(new Event("input", { bubbles: true })); await sleep(700); };
+const news = () => [...document.querySelectorAll(".newname strong")].map(e => e.textContent);
+const add = async (name, kind) => { [...document.querySelectorAll(".newname")].find(r => r.querySelector("strong").textContent === name).querySelector("[data-add]").click(); await pop(kind); };
+const rows = () => [...document.querySelectorAll(".bible-row")];
+const warns = () => [...document.querySelectorAll(".bible-warn")].map(e => e.firstChild.textContent);
+const marks = c => [...document.querySelectorAll("#editor .an-" + c)].map(e => e.textContent);
+const [A, B, C] = tell.chapters(), title = p => p.split("/").pop().replace(/^\d+[\s_.-]+/, "");
+const before = await Promise.all([A, B, C].map(async p => (await api.read(p + ".md")).text));
+
+await tell.openChapter(A); await put("**Quay, 1950**\n\nThen Zorbla Voss ran. “This is Quillix,” said Zorbla. Rain fell on Quillix. Zorbla was forty-five years old.\n");
+await tell.openChapter(C); await put("**3 May**\n\nOnly rain fell.\n");
+await tell.openChapter(B); await put("**Quay, 1940**\n\nIt was wet. Nobody had seen Zorbla’s hat, or Quillix.\n");
+await sleep(500);
+const drafts = tell.unsavedNames().length;
+
+const m = await webkit.messageHandlers.tell.postMessage({ name: "testMenu", body: { path: ["View", "Story Bible"] } });
+await sleep(400);
+ok("the View menu opens it, beside the chapter", m.found && shown($("bible")) && shown($("editor")) && tell.layout().tab === "bible");
+ok("nothing in it, and no file made by looking", !rows().length && !(await api.read(FILE)).exists && tell.unsavedNames().length === drafts);
+ok("this chapter's new names are offered", news().includes("Quillix"), news().join());
+await tell.openChapter(A); await sleep(400);
+ok("another chapter's when it opens, full names together", news().join() === "Zorbla Voss,Quillix", news().join());
+await add("Zorbla Voss", "Character");
+await add("Quillix", "Another Name for…"); await pop("Zorbla Voss");
+ok("a new name can be another name for a page there is", rows().length === 1 && !news().length, news().join());
+rows()[0].click(); await sleep(300);
+ok("its page, with all three names", $("bible-title").textContent === "Zorbla Voss" && [...document.querySelectorAll("#bible-also .tag")].map(t => t.firstChild.textContent).join() === "Zorbla,Quillix");
+document.querySelectorAll("#bible-also [data-drop]")[1].click(); await sleep(200);
+ok("a name taken off again", document.querySelectorAll("#bible-also .tag").length === 1);
+ok("named in two chapters, counted in the chapter list", $("bible-where").textContent.startsWith("Named in 2 of") && badges().slice(0, 3).join() === "3,1,", badges().join());
+ok("the name is colored in the chapter", marks("biblenow").length === 3, marks("biblenow").join());
+
+await type("bible-born", "1910");
+ok("an age that doesn't fit the year", warns().length === 1 && /as 45\. Born in 1910, Zorbla Voss would be 39 or 40 in 1950/.test(warns()[0]), warns().join("|"));
+ok("typing keeps the cursor where it was", document.activeElement === $("bible-born"));
+await type("bible-died", "1944");
+ok("in a chapter after dying", warns().length === 2 && warns()[0].includes("died in 1944, but is in 1 "), warns().join("|"));
+document.querySelector(".bible-warn:nth-of-type(2) [data-go], .bible-warn:last-child [data-go]").click(); await sleep(400);
+ok("goes to the passage", picked() === "forty-five years old", picked());
+document.querySelector(".bible-warn:last-child [data-fine]").click(); await sleep(200);
+ok("Not a Problem puts one away", warns().length === 1);
+$("bible-travels").click(); await sleep(200);
+ok("a time traveler isn't checked by chapter", !warns().length);
+$("bible-travels").click(); await sleep(200);
+await type("bible-died", "in the war");
+ok("a year it can't read is said so, and kept", shown($("bible-unread")) && !warns().length && $("bible-died").value === "in the war");
+await type("bible-died", "1944");
+
+$("bible-also-in").click(); await sleep(100); await pop(`3 ${title(C)}`);
+ok("a chapter added by hand, with no year", document.querySelectorAll(".bible-hit").length === 3 && warns()[0].includes("1 ") && !warns()[0].includes(" 3 "));
+document.querySelector(".bible-hit:last-child [data-year]").click(); await dialog("someday");
+ok("asks again for a year it can't read", document.querySelector(".modal p").textContent.includes("someday")); await dialog("1951");
+ok("then checks that chapter too", warns()[0].includes(`3 ${title(C)} (1951)`), warns()[0]);
+
+const v = tell.bibleView();
+v.focus(); v.dispatch({ changes: { from: 0, insert: "## Runs the ferry\n\nHates fog." } }); await sleep(700);
+document.querySelector(".bible-hit [data-to]").click(); await sleep(300);
+ok("a click on a mention goes to it", tell.current() === A && picked() === "Zorbla Voss", picked());
+$("bible-back").click(); await sleep(300);
+ok("the list says how many to check", rows()[0].querySelector(".tocheck").textContent === "1 to check" && rows()[0].textContent.includes("Runs the ferry"));
+ok("and the strip where the name is", rows()[0].querySelectorAll(".strip .on").length === 2 && rows()[0].querySelectorAll(".strip .added").length === 1);
+ok("every name is quietly underlined", marks("bible").length === 3 && !marks("biblenow").length, marks("bible").join());
+ok("the spell check accepts the names", isBookWord("Zorbla") && isBookWord("Voss’s") && !isBookWord("Quillix"));
+
+ok("it all counts as unsaved", tell.unsavedNames().includes("Story Bible") && $("bible-name").textContent === "Story Bible •");
+await tell.save(); await sleep(300);
+const f = (await api.read(FILE)).text;
+ok("saved in the book's folder, readable as it is", f.startsWith("# Story Bible\n\n## Characters\n\n### Zorbla Voss\n\n- Also called: Zorbla\n- Born: 1910\n- Died: 1944\n- Also in: ") && f.includes("\n\n\\## Runs the ferry\n\nHates fog.\n") && f.includes(`## Chapter years\n\n- ${title(C)}: 1951\n`), f);
+await sleep(1800);
+ok("the file isn't taken for a chapter", !tell.chapters().includes("Story Bible") && !$("chapter-list").textContent.includes("Story Bible") && !tell.hasUnsaved());
+
+const r1 = tell.renameChapter(C.split("/").pop()); await dialog("Renamed Zed"); await r1; await sleep(400);
+const g = (await api.read(FILE)).text;
+ok("a renamed chapter is followed", g.includes("- Also in: Renamed Zed\n") && g.includes("- Renamed Zed: 1951\n") && !tell.hasUnsaved(), g);
+await tell.undoChapter(); await sleep(400);
+ok("and back again", (await api.read(FILE)).text === f);
+
+tell.closeBible(); tell.toggleTools(); if (tell.layout().tools) tell.toggleTools(); await sleep(400);
+await tell.openChapter(A); await sleep(300);
+const v2 = tell.view(), at = v2.state.doc.toString().lastIndexOf("Zorbla") + 2;
+v2.dispatch({ selection: { anchor: 0 } });
+const right = p => { const c = v2.coordsAtPos(p), e = new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: c.left + 1, clientY: (c.top + c.bottom) / 2 }); (document.elementFromPoint(e.clientX, e.clientY) || v2.contentDOM).dispatchEvent(e); return e; };
+right(at); await sleep(150);
+const card = () => document.querySelector(".bible-card");
+ok("right-click a name shows its card, tools hidden", card() && card().textContent.includes("born 1910, died 1944") && card().textContent.includes("Hates fog.") && !shown($("tools")));
+document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true })); await sleep(50);
+ok("Esc closes it", !card());
+right(v2.state.doc.toString().indexOf("Rain") + 1); await sleep(100);
+ok("no card for other words", !card());
+document.querySelectorAll(".pop").forEach(p => p.remove());
+right(at); await sleep(150); card().querySelector(".btn").click(); await sleep(400);
+ok("Open This Page", !card() && shown($("bible-page")) && $("bible-title").textContent === "Zorbla Voss");
+tell.find(); await sleep(300);
+ok("Search takes its place", shown($("search")) && !shown($("bible")));
+tell.closeSearch(); await sleep(300);
+ok("and it comes back after", shown($("bible")) && !shown($("search")));
+$("open-bible").click(); await sleep(300);
+ok("its button puts it away, tools hidden again", !shown($("tools")));
+
+// Another app changes the file.
+$("open-bible").click(); await sleep(300);
+let d = await api.read(FILE);
+await api.write(FILE, d.text.replace("Hates fog.", "Loves fog."), d.hash); await sleep(2200);
+ok("a change made in another app shows up", tell.bibleView().state.doc.toString().includes("Loves fog.") && !tell.hasUnsaved());
+await type("bible-born", "1911");
+d = await api.read(FILE);
+await api.write(FILE, "Theirs\n", d.hash); await sleep(2200);
+ok("a clash keeps yours and says so", $("bible-born").value === "1911" && shown(document.querySelector("#bible-page .bible-clash")));
+const ask = window.confirm; let asked = 0;
+window.confirm = () => { asked++; return false; }; await tell.saveAll();
+ok("saving asks first, and Cancel writes nothing", asked === 1 && (await api.read(FILE)).text === "Theirs\n");
+window.confirm = () => true; await tell.saveAll(); window.confirm = ask;
+ok("on a yes yours is saved", (await api.read(FILE)).text.includes("- Born: 1911") && !tell.hasUnsaved());
+$("bible-kind").value = "place"; $("bible-kind").dispatchEvent(new Event("change")); await sleep(200);
+ok("a place has no birth or death", !shown($("bible-facts")) && !warns().length && $("bible-title").textContent === "Zorbla Voss");
+$("bible-remove").click(); await dialog(null, ".danger");
+ok("a page removed", shown($("bible-all")) && !rows().length);
+ok("the chapters hold what was typed in them, nothing more", (await api.read(B + ".md")).text.startsWith("**Quay, 1940**\n\nIt was wet.") && before.every(Boolean));
+return out.join("\n");

@@ -216,8 +216,9 @@ function newParagraph(view) {
 }
 
 // Builds a fresh editor state for one chapter's text.
+// onMenu(event, view) answers a right-click that spelling and grammar left alone, with true if it did.
 // onFind opens the book's search; onNext(1 or -1) goes to its next or previous match, and answers false when it isn't open.
-export function makeState(text, { eol = "\n", onSave, onChange, onFind, onNext }) {
+export function makeState(text, { eol = "\n", onSave, onChange, onFind, onNext, onMenu }) {
   return EditorState.create({
     doc: text,
     extensions: [
@@ -241,6 +242,7 @@ export function makeState(text, { eol = "\n", onSave, onChange, onFind, onNext }
       EditorView.contentAttributes.of({ spellcheck: nativeSpelling ? "false" : "true", autocorrect: "off", autocapitalize: "sentences" }),
       spelling,
       grammar,
+      EditorView.domEventHandlers({ contextmenu: (e, v) => onMenu(e, v) }),
       analysisMarks,
       EditorView.updateListener.of(u => { if (u.docChanged) onChange(u); }),
       highlighter,

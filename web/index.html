@@ -17,6 +17,7 @@
   </button>
   <div class="where"><strong id="book-title"></strong><span id="chapter-name"></span></div>
   <span class="spacer"></span>
+  <button id="open-bible" class="btn" aria-controls="bible"><svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true"><path d="M3 2.5h10v11H3zM6 2.5v11" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>Story Bible</button>
   <button id="open-search" class="btn"><svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true"><circle cx="6.5" cy="6.5" r="4.5" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M10 10l4 4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>Search</button>
   <button id="toggle-tools" class="icon" aria-controls="tools">
     <svg viewBox="0 0 18 18" width="18" height="18" aria-hidden="true"><rect x="1.5" y="2.5" width="15" height="13" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M11.5 2.5v13" stroke="currentColor" stroke-width="1.5"/></svg>
@@ -78,6 +79,38 @@
     <p class="hint">Spaces count: with a space typed after it, “medic” isn't found in “medical”.</p>
     <p class="hint">With “This chapter only”, clicking another chapter in the list on the left searches that one instead.</p>
     <p class="hint">This searches the chapters' own text, with any changes you haven't saved yet. Chapter notes and breakdown sheets aren't searched.</p>
+  </section>
+  <section id="bible" class="pane scroll" aria-label="Story Bible" hidden>
+    <div id="bible-all">
+      <header class="bible-top"><h3 id="bible-name">Story Bible</h3><button id="bible-add" class="btn">Add a Page…</button><button class="icon bible-close" aria-label="Close" title="Close the Story Bible (Esc)">✕</button></header>
+      <p class="hint said bible-clash" hidden>“Story Bible.md” was changed in another app while you had unsaved changes here. Your changes are kept. Saving asks which version to keep.</p>
+      <div id="bible-new"></div>
+      <div id="bible-list"></div>
+      <p class="hint">Click a name for its page. The strip beside it shows the chapters that name it. While this list is open, every name with a page is underlined in the chapter.</p>
+      <p class="hint">Right-click a name in the chapter for a short card about it, whether or not this is open. The spell check accepts every name that has a page.</p>
+      <p class="hint">Kept in “Story Bible.md” in the book's folder, and saved when you save.</p>
+    </div>
+    <div id="bible-page" hidden>
+      <header class="bible-top"><span class="grow"><button id="bible-back" class="link">‹ All pages</button></span><button class="icon bible-close" aria-label="Close" title="Close the Story Bible">✕</button></header>
+      <p class="hint said bible-clash" hidden>“Story Bible.md” was changed in another app while you had unsaved changes here. Your changes are kept. Saving asks which version to keep.</p>
+      <div class="bible-title"><h2 id="bible-title"></h2><select id="bible-kind" aria-label="What kind of page this is"><option value="character">Character</option><option value="place">Place</option><option value="thing">Thing</option></select><span class="grow"></span><button id="bible-rename" class="link">Rename…</button><button id="bible-remove" class="link">Remove…</button></div>
+      <h3>Also called</h3>
+      <div id="bible-also" class="bible-also"></div>
+      <div id="bible-warnings"></div>
+      <div id="bible-facts">
+        <h3>Facts</h3>
+        <div class="bible-facts"><label>Born <input id="bible-born" type="text" spellcheck="false" autocomplete="off" placeholder="Year"></label><label>Died <input id="bible-died" type="text" spellcheck="false" autocomplete="off" placeholder="Year"></label><label class="switch"><input id="bible-travels" type="checkbox"><i></i> Moves through time</label></div>
+        <p id="bible-unread" class="hint said" hidden></p>
+      </div>
+      <h3>About</h3>
+      <div id="bible-about" class="side-editor"></div>
+      <h3 id="bible-where"></h3>
+      <div id="bible-hits"></div>
+      <button id="bible-also-in" class="link">Add a chapter where the name isn't used…</button>
+      <p class="hint">Click a chapter to go to the first mention there. The chapter list on the left shows how often each chapter has the name.</p>
+      <p class="hint" id="bible-check-hint">Do Tell checks these facts against the chapters: someone in a chapter set after they died or before they were born, and an age that doesn't fit the year. A chapter's year comes from the date line at its top. A chapter with no year isn't checked until you set one. Turn on “Moves through time” for a time traveler, whose chapters can be in any year.</p>
+      <p class="hint">Kept in “Story Bible.md” in the book's folder, and saved when you save.</p>
+    </div>
   </section>
   <section id="highlights" class="pane scroll" role="tabpanel" aria-labelledby="tab-highlights">
     <div id="toggles"></div>

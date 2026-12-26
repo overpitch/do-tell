@@ -22,7 +22,8 @@ import { format } from "./format.js";
 import { initDefects, setDefectsOpen, refreshDefects, refreshDefectsMark, resetDefects } from "./defectspanel.js";
 import { initTodo, setTodoOpen, refreshTodo, refreshTodoMark, openTodos, saveTodo, watchTodo, todoUnsaved, todoRenamed } from "./todopanel.js";
 import { initChecklist, setChecklistOpen, refreshChecklist, refreshChecklistMark, checklistOf, saveChecklist, watchChecklist, checklistUnsaved, checklistRenamed } from "./checklistpanel.js";
-import { initBookWords, bookWords, addBookWord, readBookWords, saveBookWords, watchBookWords, baseOf, FILE as DICTIONARY } from "./bookwords.js";
+import { initBible, setBibleOpen, refreshBible, refreshBibleMark, namedIn, saveBible, watchBible, bibleUnsaved, chaptersRenamed as bibleRenamed, showCard, bibleView } from "./biblepanel.js";
+import { initBookWords, acceptedWords, addBookWord, readBookWords, saveBookWords, watchBookWords, baseOf, FILE as DICTIONARY } from "./bookwords.js";
 import { initPrep, savePrep, prepUnsaved, prepView } from "./prep.js";
 import { initThemes, saveThemes, watchThemes, themesUnsaved, themesView } from "./themes.js";
 import { openDefects, syncHeadings, sameApartFromHeading, templateText, initSheet, ensureSheet, showSheet, saveSheets, watchSheets, unsavedSheets, saveTemplates, unsavedTemplates, renamed as sheetsRenamed, editTemplate, closeTemplate, editingTemplate, sheetView, questionsView, newSheetText } from "./sheet.js";
@@ -197,6 +198,9 @@ async function start() {
     text: p => tidied(bodyOf(docs.get(p)).replace(/\r\n/g, "\n")),
     label: p => { const n = book.chapters.indexOf(p) + 1; return n ? `Chapter ${n}, ${titleOf(nameOf(p))}` : titleOf(nameOf(p)); },
     changed: () => refreshMarks(), close: closeSearch });
+  await initBible({ view: () => view, current: () => current, chapters: () => book.chapters.filter(p => docs.has(p)), openChapter: openForSearch,
+    text: p => tidied(bodyOf(docs.get(p)).replace(/\r\n/g, "\n")),
+    changed: () => showStatus(""), marks: () => refreshMarks(), status: t => showStatus(t), saveAll: () => save(), open: openBible, close: closeBible });
   await initGrammar({ status: t => showStatus(t), flagWord: w => addMyWord(w), redraw: redrawGrammar });
   await initBookWords(redrawSpelling);
   panelsReady = true;
@@ -339,6 +343,10 @@ function refreshMarks() {
       n = foundIn(r.dataset.open); t = n ? n.toLocaleString("en-US") : "";
       tip = n ? `Found ${t} ${n === 1 ? "time" : "times"} in this chapter` : "";
       todo.classList.remove("first");
+    } else if (shownTab() === "bible") {
+      n = namedIn(r.dataset.open); t = n ? n.toLocaleString("en-US") : "";
+      tip = n ? `Named ${t} ${n === 1 ? "time" : "times"} in this chapter` : "";
+      todo.classList.remove("first");
     } else {
       n = (tasks ? openTodos : openDefects)(r.dataset.open); t = n ? String(n) : "";
       tip = n ? `${n} ${tasks ? "to-do" : "open defect"}${n === 1 ? "" : "s"}` : "";
@@ -446,6 +454,7 @@ function renderTable() {
   renderChapterList();
   renderCounts();
   refreshSearch();
+  refreshBible();
   if (el.hidden || dragging) return;
   const u = undoStack[undoStack.length - 1];
   let h = `<div class="tools"><button data-act="new-chapter" title="Add a chapter after the one you're reading">+ New Chapter</button>` +
@@ -497,7 +506,7 @@ function finishStats() {
 }
 
 // ---------- status line ----------
-const hasUnsaved = () => [...docs.values()].some(isDirty) || unsavedSheets().length > 0 || prepUnsaved() || themesUnsaved() || todoUnsaved() || checklistUnsaved() || unsavedTemplates().length > 0;
+const hasUnsaved = () => [...docs.values()].some(isDirty) || unsavedSheets().length > 0 || prepUnsaved() || themesUnsaved() || todoUnsaved() || checklistUnsaved() || bibleUnsaved() || unsavedTemplates().length > 0;
 let statusExtra = "";
 function showStatus(extra) {
   if (extra !== undefined) statusExtra = extra;
@@ -514,6 +523,7 @@ function showStatus(extra) {
   refreshDefectsMark();
   refreshTodoMark();
   refreshChecklistMark();
+  refreshBibleMark();
 }
 
 // ---------- opening a chapter ----------
@@ -528,7 +538,7 @@ async function openChapter(path) {
     eol: d.parts.eol,
     onSave: () => save(),
     onChange: () => { scheduleStats(); showStatus(""); },
-    onFind: () => openSearch(), onNext: dir => stepSearch(dir),
+    onFind: () => openSearch(), onNext: dir => stepSearch(dir), onMenu: showCard,
   });
   if (!d.notesState) d.notesState = makePlainState(d.savedNotes, {
     eol: d.parts.eol,
@@ -569,10 +579,10 @@ async function saveCopy() {
   if (r.status === 200) showStatus("Copy saved");
   else if (r.status !== 204) alert("Do Tell couldn't save the copy: " + (r.error || "unknown problem"));
 }
-const unsavedNames = () => [...docs.values()].filter(isDirty).map(d => nameOf(d.path)).concat(unsavedSheets().map(s => nameOf(s.path).replace(/\.md$/, "")), prepUnsaved() ? ["Prep"] : [], themesUnsaved() ? ["Themes"] : [], todoUnsaved() ? ["To Do"] : [], checklistUnsaved() ? ["1st Draft"] : [], unsavedTemplates());
+const unsavedNames = () => [...docs.values()].filter(isDirty).map(d => nameOf(d.path)).concat(unsavedSheets().map(s => nameOf(s.path).replace(/\.md$/, "")), prepUnsaved() ? ["Prep"] : [], themesUnsaved() ? ["Themes"] : [], todoUnsaved() ? ["To Do"] : [], checklistUnsaved() ? ["1st Draft"] : [], bibleUnsaved() ? ["Story Bible"] : [], unsavedTemplates());
 
-// The Prep notes, the book's themes, the To Do list and the checklist's ticks. Resolves to true if any was saved.
-async function saveExtras() { const a = await savePrep(), b = await saveTodo(), c = await saveChecklist(), d = await saveThemes(); return a || b || c || d; }
+// The Prep notes, the book's themes, the To Do list, the checklist's ticks and the story bible. Resolves to true if any was saved.
+async function saveExtras() { const a = await savePrep(), b = await saveTodo(), c = await saveChecklist(), d = await saveThemes(), e = await saveBible(); return a || b || c || d || e; }
 
 // ⌘S saves everything with unsaved changes: every chapter and its notes, the breakdown sheets, and the lists above.
 // Saves run one at a time, so pressing ⌘S twice, or quitting straight after it, never trips over a save under way.
@@ -777,8 +787,8 @@ async function restoreIgnoredGrammar() {
 
 // The book's own dictionary (Book Dictionary.md): words the spell check accepts in this book only.
 function redrawSpelling() {
-  setGrammarWords(bookWords());
-  for (const v of [view, notesView, sheetView(), questionsView(), prepView(), themesView()]) if (v) v.dispatch({ effects: spellRefresh.of(null) });
+  setGrammarWords(acceptedWords());
+  for (const v of [view, notesView, sheetView(), questionsView(), prepView(), themesView(), bibleView()]) if (v) v.dispatch({ effects: spellRefresh.of(null) });
 }
 async function addToDictionary(word) {
   const r = await addBookWord(word);
@@ -853,6 +863,7 @@ async function watch() {
     if (!busy) await watchTodo();
     if (!busy) await watchChecklist();
     if (!busy) await watchThemes();
+    if (!busy) await watchBible();
     await watchBookWords();
   } catch (e) {
     showStatus("Can't reach the Do Tell helper. Is it still running?");
@@ -908,6 +919,7 @@ async function applyChapters(order, { label, renameTo = new Map(), numberedNow =
     }
     await todoRenamed(order, names);
     await checklistRenamed(order, names);
+    await bibleRenamed(order, names);
     // Open chapters follow their files to the new names.
     const moved = new Map(pairs.filter(([a]) => old.has(a) || order.includes(a)).map(([a, b]) => [dirPrefix() + a, dirPrefix() + b]));
     for (const [a, b] of moved) {
@@ -1120,7 +1132,7 @@ function tableEvents() {
 // In the order the work goes: getting ready to write, then revising, then the list for the whole book.
 const TABS = ["themes", "design", "prep", "breakdown", "highlights", "analysis", "defects", "checklist", "todo"];
 const pageEl = document.querySelector("main");
-const ui = { tab: "highlights", back: "highlights", backHidden: false, hideList: false, hideTools: false, search: false };
+const ui = { tab: "highlights", back: "highlights", backHidden: false, hideList: false, hideTools: false, search: false, bible: false };
 let over = null;        // the big panel open over the work area: "table", "lists" or none
 let panelsReady = false;   // a menu key pressed while the book is still loading is remembered and shown once it has
 let pagePlace = 0;      // how far down the page you were when Design moved it aside
@@ -1134,8 +1146,8 @@ let designPlace = null; // and the line that was at the top then
   ui.hideList = store.get("hide-list") === "1";
   ui.hideTools = store.get("hide-tools") === "1";
 }
-// Search (⌘F) borrows the tools column: "search" while it's open, and the tab that was there comes back after.
-const shownTab = () => (ui.search ? "search" : ui.hideTools ? null : ui.tab);
+// Search (⌘F) and the Story Bible borrow the tools column: "search" or "bible" while one is open, and what was there comes back after.
+const shownTab = () => (ui.search ? "search" : ui.bible ? "bible" : ui.hideTools ? null : ui.tab);
 // The layout is all body classes, so the style sheet does the arranging.
 function layoutClasses() {
   const tab = shownTab(), b = document.body;
@@ -1143,6 +1155,8 @@ function layoutClasses() {
   b.classList.toggle("hide-tools", !tab);
   b.classList.toggle("tab-search", tab === "search");
   $("search").hidden = tab !== "search";
+  b.classList.toggle("tab-bible", tab === "bible");
+  $("bible").hidden = tab !== "bible";
   for (const t of TABS) b.classList.toggle("tab-" + t, tab === t);
   b.classList.toggle("show-sheet", tab === "breakdown" || tab === "design");
   b.classList.toggle("show-questions", tab === "design");
@@ -1205,6 +1219,8 @@ function applyLayout() {
   setTodoOpen(tab === "todo");
   setChecklistOpen(tab === "checklist");
   setSearchOpen(tab === "search");
+  setBibleOpen(tab === "bible");
+  $("open-bible").setAttribute("aria-pressed", tab === "bible" ? "true" : "false");
   refreshMarks();
   if (wasDesign && tab !== "design") pageEl.scrollTop = pagePlace;
   if (tab !== "design") putPlace(place);
@@ -1229,7 +1245,7 @@ function showTab(tab) {
   if (!TABS.includes(tab)) return;
   // Design moves the chapter aside; remember what to go back to.
   if (tab === "design" && shownTab() !== "design") { if (ui.tab !== "design") ui.back = ui.tab; ui.backHidden = ui.hideTools; }
-  ui.tab = tab; ui.hideTools = false; ui.search = false;
+  ui.tab = tab; ui.hideTools = false; ui.search = ui.bible = false;
   saveLayout(); applyLayout();
 }
 // For the menus and their keys: the same command shows a tab, and used again puts it away.
@@ -1239,7 +1255,7 @@ function toggleTab(tab) {
   else ui.hideTools = true;
   saveLayout(); applyLayout();
 }
-function setTools(on) { ui.search = false; ui.hideTools = !on; saveLayout(); applyLayout(); }
+function setTools(on) { ui.search = ui.bible = false; ui.hideTools = !on; saveLayout(); applyLayout(); }
 function setList(on) { ui.hideList = !on; saveLayout(); applyLayout(); }
 function openSearch() {
   if (!view || !current || !panelsReady) return;
@@ -1253,6 +1269,18 @@ function closeSearch() {
   applyLayout();
   if (view && !questionsOpen()) view.focus();
 }
+function openBible() {
+  if (!view || !current || !panelsReady) return;
+  if (over) setOver(null);
+  if (shownTab() !== "bible") { ui.search = false; ui.bible = true; applyLayout(); }
+}
+function closeBible() {
+  if (!ui.bible) return;
+  ui.bible = false;
+  applyLayout();
+  if (view && !questionsOpen()) view.focus();
+}
+const toggleBible = () => (shownTab() === "bible" ? closeBible() : openBible());
 // Opens a chapter for a search result, and waits until its page has settled where it was left, so going to the words comes last.
 async function openForSearch(path) {
   await openChapter(path);
@@ -1290,6 +1318,8 @@ document.querySelector(".tabs").addEventListener("keydown", e => {
 $("toggle-list").onclick = () => setList(ui.hideList);
 $("toggle-tools").onclick = () => setTools(!shownTab());
 $("open-search").onclick = openSearch;
+$("open-bible").onclick = toggleBible;
+$("open-bible").title = `A page for each character, place and thing (${key("mod+shift+B")})`;
 $("open-search").title = `Search every chapter, or only this one (${key("mod+F")})`;
 $("search-next").title = `The next one (${key("mod+G")})`;
 $("search-prev").title = `The one before (${key("mod+shift+G")})`;
@@ -1308,7 +1338,8 @@ function findReplace() {
   if (questionsOpen()) toggleTab("design");
   openSearchPanel(view);
 }
-const focusedView = () => [notesView, sheetView(), questionsView(), prepView(), themesView()].find(v => v && v.hasFocus) || view;
+const inBox = () => { const a = document.activeElement; return !!a && (a.tagName === "TEXTAREA" || (a.tagName === "INPUT" && a.type === "text")); };
+const focusedView = () => [notesView, sheetView(), questionsView(), prepView(), themesView(), bibleView()].find(v => v && v.hasFocus) || view;
 
 $("table").addEventListener("click", e => {
   const a = e.target.closest("a[data-open]");
@@ -1323,6 +1354,7 @@ window.addEventListener("keydown", e => {
   // ⌘F searches the chapters. In a breakdown sheet, Themes or another text box, that box's own find bar has already taken the key.
   if (modKey(e) && !e.defaultPrevented && !e.shiftKey && !(isMac && e.ctrlKey) && e.code === "KeyF") { e.preventDefault(); e.altKey ? findReplace() : openSearch(); }
   if (modKey(e) && !e.defaultPrevented && !e.altKey && e.key.toLowerCase() === "g" && stepSearch(e.shiftKey ? -1 : 1)) e.preventDefault();
+  if (modKey(e) && !e.defaultPrevented && e.shiftKey && !e.altKey && e.code === "KeyB") { e.preventDefault(); toggleBible(); }
   if ((e.metaKey || e.ctrlKey) && e.shiftKey && e.key.toLowerCase() === "m") { e.preventDefault(); addMyWord(); }
   // ⌥⌘↑ / ⌥⌘↓ (Ctrl+Alt+↑ / ↓ off the Mac): move the chapter you're reading.
   if (modKey(e) && e.altKey && (e.key === "ArrowUp" || e.key === "ArrowDown")) {
@@ -1415,8 +1447,9 @@ const step = n => { const i = book.chapters.indexOf(current) + n; if (i >= 0 && 
 window.tell = { about: (version, zoom) => showAbout({ name: "Do Tell", version, zoom, icon: "icon.png" }),
   save, saveAll: save, settled, openChapter, hasUnsaved,
   chapters: () => book.chapters, current: () => current, docs, book,
-  undo: () => view && undo(focusedView()), redo: () => view && redo(focusedView()),
-  find: openSearch, findReplace, closeSearch,
+  // In a one-line box or a list being typed, undo what was typed there, never the chapter's text.
+  undo: () => inBox() ? document.execCommand("undo") : view && undo(focusedView()), redo: () => inBox() ? document.execCommand("redo") : view && redo(focusedView()),
+  find: openSearch, findReplace, closeSearch, toggleBible, openBible, closeBible, bibleView,
   next: () => step(1), prev: () => step(-1),
   toggleDialogOnly: () => toggleBox("only-dialog"),
   toggleTable: () => toggleOver("table"), toggleLists: () => toggleOver("lists"),

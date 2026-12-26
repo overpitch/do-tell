@@ -105,6 +105,25 @@ Open the **To Do** tab (View ▸ To Do, ⌥⌘9) for a list of things to do. Gen
 
 The list is kept in "To Do.md" in the book's folder, as an ordinary checklist with a heading for each chapter that has any. Do Tell makes the file the first time you save a to-do, and it's saved with everything else (⌘S). Headings use the chapter's name without its number, so moving chapters doesn't affect them, and renaming a chapter in Do Tell renames its heading. If another app changes the file, the list reloads, and Do Tell never writes over a newer version without asking.
 
+## Story Bible (a page for each character, place and thing)
+
+Click **Story Bible** in the top bar (View ▸ Story Bible, ⇧⌘B). Like Search, it borrows the tools column, and the tab that was there comes back when you close it.
+
+- **New names in this chapter** lists likely names that don't have a page yet. **Add** makes a page, or files the name as another name for a page you have. **Not a Name** stops it being offered. "Look in every chapter" covers the whole book at once. Nothing pops up while you write.
+- The list shows every page with a strip of the chapters that name it. While it's open, those names are quietly underlined in the chapter.
+- A page has the name, other names for the same one, whatever you want to write about it, and the first mention in each chapter. Click a mention to go to it. You can also add a chapter where someone appears without being named.
+- Right-click a name in the chapter for a short card about it, even with the tools hidden. Select more than the name first to get the usual menu.
+- The spell check accepts every name that has a page.
+- Capitals count when names are looked up, so a man called Will isn't found in "he will".
+
+**Checks.** A character's page has Born and Died. Do Tell compares them with the year each chapter is set in, and with ages the chapters give ("forty-five years old"), and shows what doesn't add up in yellow. "Not a Problem" puts a warning away until one of its facts changes. It's all done on your computer, with plain rules and no AI, so it only catches these few things.
+
+- A chapter's year comes from the bold date line at its top. If that has no year, click **Set its year…**; it's kept in the story bible, not in the chapter. A chapter with no year isn't checked.
+- Turn on **Moves through time** for a time traveler, whose chapters can be in any year.
+- An age counts only when it's clear whose it is, and not when the sentence is about another time ("when he was ten years old").
+
+Everything is kept in "Story Bible.md" in the book's folder, as ordinary headings, lists and text. It's made the first time you save something in it, and is saved with everything else (⌘S). Chapters go by their name without its number, so moving them doesn't affect it, and renaming one in Do Tell updates it. If another app changes the file, it reloads, and Do Tell never writes over a newer version without asking.
+
 ## The book's dictionary (words the spell check should accept)
 
 Right-click an underlined name or term, such as "optio", and choose **Add “optio” to This Book's Dictionary**. It's accepted everywhere in this book from then on, and in no other book. Capitals don't matter, and a possessive ("optio's") is covered too, but a plural is a word of its own. To see the whole list, take a word out or type in several at once, choose Edit ▸ Spelling ▸ **This Book's Dictionary…**.
@@ -191,8 +210,8 @@ Point it at any folder of .md chapters.
 - **Chapter order** comes from a Longform `Index.md` (its `scenes:` list) if the folder has one. Otherwise it uses file names, so "2 Deal" comes before "10 Wake".
   It skips files starting `00_`, files ending ` - cbs`, Index.md and any Review Patterns.md.
 - **Word lists**: Tell's own (see above). To copy them the first time, it looks for `Review Patterns.md` in the book folder, then in a `QA` folder inside it, then in the folder above, then in a `QA` folder next to the book.
-- Inside the book folder, Tell writes the chapter files, their breakdown sheets and Index.md, plus four files of its own once you use them: Themes.md, To Do.md, First Draft Checklist.md and Book Dictionary.md. Its settings are kept elsewhere. It renames and trashes files only when you ask, in the chapter list, the Chapter table or the Chapter menu.
-- **Saving** (⌘S) saves everything with unsaved changes: every chapter and its notes, breakdown sheets, Prep, Themes, To Do and the 1st Draft ticks. It writes only the text you see. If something can't be saved because another app changed it, the status bar names it.
+- Inside the book folder, Tell writes the chapter files, their breakdown sheets and Index.md, plus five files of its own once you use them: Story Bible.md, Themes.md, To Do.md, First Draft Checklist.md and Book Dictionary.md. Its settings are kept elsewhere. It renames and trashes files only when you ask, in the chapter list, the Chapter table or the Chapter menu.
+- **Saving** (⌘S) saves everything with unsaved changes: every chapter and its notes, breakdown sheets, Prep, Themes, the Story Bible, To Do and the 1st Draft ticks. It writes only the text you see. If something can't be saved because another app changed it, the status bar names it.
   Frontmatter at the top of a chapter isn't shown, and is put back exactly as it was. The file is written in one step, so it is never left half saved.
 - **Changes from Typora or Obsidian**: Tell checks every second and a half.
   If you have no unsaved edits in that chapter, it quietly loads the new version. If you do, it saves nothing over the newer file and asks which version you want.
@@ -217,5 +236,6 @@ MIT. See the `LICENSE` file. The editor library kept in `web/vendor/codemirror.j
 - `tools/checklist-test.mjs` and `tools/notes-test.mjs`: checks for the 1st Draft checklist and the chapter notes, with made-up text.
 - `tools/bookwords-test.mjs`: checks for the book's dictionary rules, with made-up text (`node tools/bookwords-test.mjs`).
 - `tools/defects-test.mjs`: checks for the Defects list rules, with made-up text (`node tools/defects-test.mjs`).
+- `tools/bible-test.mjs`: checks for the Story Bible's rules, with made-up text (`node tools/bible-test.mjs`). `tools/app-bibletest.js` checks it in the app.
 - `tools/search-test.mjs`: checks for the search rules, with made-up text (`node tools/search-test.mjs`).
 - `tools/chapters-test.mjs` and `tools/lists-test.mjs`: checks for the Index.md editing, renaming and word lists rules (`node tools/chapters-test.mjs`). The lists check confirms that Tell's copy of the lists colors every chapter exactly as Review Patterns.md did.

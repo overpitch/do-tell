@@ -39,7 +39,14 @@ export function fromList(typed) {
 // ---------- this book's list ----------
 let keys = new Set(), text = "", hash = null, changed = () => {};
 
-export const isBookWord = w => keys.size > 0 && (keys.has(keyOf(w)) || keys.has(bare(w).toLowerCase()));
+// Names that have a page in the Story Bible are accepted too, without being added to the file.
+let names = [], nameKeys = new Set();
+export function setNameWords(list) {
+  if (list.join("\n") === names.join("\n")) return;
+  names = list; nameKeys = new Set(list.map(keyOf)); changed();
+}
+export const acceptedWords = () => [...bookWords(), ...names];
+export const isBookWord = w => nameKeys.has(keyOf(w)) || (keys.size > 0 && (keys.has(keyOf(w)) || keys.has(bare(w).toLowerCase())));
 export const bookWords = () => parseWords(text);
 
 function use(t, h) { text = t; hash = h; keys = new Set(parseWords(t).flatMap(w => [keyOf(w), w.toLowerCase()])); changed(); }
