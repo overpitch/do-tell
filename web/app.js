@@ -7,6 +7,7 @@ import { api } from "./api.js";
 import { parsePatterns, chapterStats } from "./analysis.js";
 import { splitChapter, joinChapter, parseIndex, chapterList } from "./book.js";
 import { extraSpaces, oneSpaced } from "./spaces.js";
+import { missingBlanks, withBlanks } from "./breaks.js";
 import { makeState, makePlainState, makeView, setGroups, setSmartQuotes, setOneSpace, refresh, undo, redo, openSearchPanel } from "./editor.js";
 import { setSpelling, spellRefresh } from "./spelling.js";
 import { initGrammar, setGrammar, setGrammarWords, grammarRefresh, hiddenGrammar, restoreGrammar } from "./grammar.js";
@@ -74,13 +75,25 @@ function notesStateOf(d) { return d.path === current && notesView ? notesView.st
 function notesOf(d) { const s = notesStateOf(d); return s ? s.doc.toString() : d.savedNotes; }
 const bodyDirty = d => { const s = stateOf(d); return s ? s.doc.toString() !== d.savedBody : false; };
 const notesDirty = d => { const s = notesStateOf(d); return s ? s.doc.toString() !== d.savedNotes : false; };
-function isDirty(d) { return bodyDirty(d) || notesDirty(d); }
+// Blank lines missing between paragraphs are put in when a chapter opens (breaks.js). It looks the same and says nothing about
+// the writing, so it's never shown or asked about as an unsaved change: it's simply written along with the next ⌘S.
+const onlyBlanks = d => d.savedBody !== null && bodyOf(d) === withBlanks(d.savedBody);
+function isDirty(d) { return (bodyDirty(d) && !onlyBlanks(d)) || notesDirty(d); }
 // One space between sentences: the open chapter is shown with the extra ones taken out. That leaves it
 // unsaved, like any edit, until ⌘S. It isn't your own edit, though, so it never causes a clash with another app.
-const tidied = body => flag("onespace") ? oneSpaced(body) : body;
-const bodyEdited = d => bodyDirty(d) && !(d.savedBody !== null && bodyOf(d) === oneSpaced(d.savedBody));
-function tidySpaces() {
-  if (!view || !docs.get(current) || !flag("onespace")) return;
+const tidied = body => withBlanks(flag("onespace") ? oneSpaced(body) : body);
+const bodyEdited = d => bodyDirty(d) && !onlyBlanks(d) && !(d.savedBody !== null && bodyOf(d) === withBlanks(oneSpaced(d.savedBody)));
+function addBlanks(d) {
+  const st = stateOf(d);
+  if (!st) return;
+  const changes = missingBlanks(st.doc.toString()).map(from => ({ from, insert: st.lineBreak }));
+  if (!changes.length) return;
+  if (d.path === current && view) view.dispatch({ changes, userEvent: "tidy" }); else d.state = st.update({ changes, userEvent: "tidy" }).state;
+}
+function tidyChapter() {
+  if (!view || !docs.get(current)) return;
+  addBlanks(docs.get(current));
+  if (!flag("onespace")) return;
   const changes = extraSpaces(view.state.doc.toString());
   if (changes.length) view.dispatch({ changes, userEvent: "tidy" });   // its own step for Undo, never joined to your typing
 }
@@ -548,7 +561,7 @@ async function openChapter(path) {
   current = path;
   view.setState(d.state);
   notesView.setState(d.notesState);
-  tidySpaces();   // a chapter opened before, and changed since by another app or with the switch off
+  tidyChapter();   // a chapter opened before, and changed since by another app or with the switch off
   store.set("last:" + book.folder, path);
   setTitle(path);
   showNotes(d);
@@ -623,15 +636,18 @@ async function saveEverything() {
 // Saves one chapter if it has changed, never over a newer version on disk.
 async function saveChapter(d) {
   if (d.conflict) { if (d.path === current) showBanner(); return; }
-  if (!isDirty(d)) return;
+  if (!bodyDirty(d) && !notesDirty(d)) return;
+  addBlanks(d);
   const body = bodyOf(d), notes = notesOf(d);
   const text = joinChapter(d.parts, body, notes);
   const r = await api.write(file(d.path), text, d.hash);
   if (r.status === 200) {
     // Split again: a chapter that just got its first notes now has a [NOTES] heading.
     Object.assign(d, { raw: text, hash: r.hash, parts: splitChapter(text), savedBody: body, savedNotes: notes });
+    // A [NOTES] line put in the chapter's own text: from here on what follows it is the notes, in their own box.
+    if (/^\[NOTES\]/m.test(body)) takeDisk(d, text, r.hash);
   } else if (r.status === 409) {
-    await enterConflict(d);
+    if (isDirty(d)) await enterConflict(d);   // with nothing of yours in it, the newer version is simply loaded (see watch)
   } else {
     alert("Do Tell couldn't save “" + nameOf(d.path) + "”: " + (r.error || "unknown problem") + "\nYour text is still here, unsaved.");
   }
@@ -1499,7 +1515,7 @@ function toggleFlag(name) {
   if (!(name in FLAGS)) return;
   store.set("flag-" + name, flag(name) ? "0" : "1");
   applyFlags();
-  if (name === "onespace") tidySpaces();
+  if (name === "onespace") tidyChapter();
 }
 applyFlags();
 

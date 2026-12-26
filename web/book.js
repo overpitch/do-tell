@@ -29,7 +29,9 @@ export function joinChapter(parts, body, notes = parts.notes) {
     return parts.head + body + gap + "[NOTES]" + eol + eol + notes;
   }
   if (!notesHead) return parts.head + body;
-  return parts.head + body + notesHead + notes;
+  // The marker has to start a line of its own, or the notes would be taken for part of the chapter next time.
+  const own = body === "" || body.endsWith("\n") ? "" : parts.eol + parts.eol;
+  return parts.head + body + own + notesHead + notes;
 }
 
 // ---------- Longform Index.md ----------

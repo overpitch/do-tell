@@ -14,6 +14,7 @@ import { analysisMarks } from "./marks.js";
 import { readability } from "./readability.js";
 import { spaceTyped, oneSpaced } from "./spaces.js";
 import { curlRange } from "./quotes.js";
+import { needsBlank, missingBlanks } from "./breaks.js";
 import { KEYS, format, formatStyles } from "./format.js";
 export { undo, redo, openSearchPanel };
 
@@ -46,6 +47,61 @@ function sentenceSpace(view, from, to, text) {
   return true;
 }
 const pastedSpaces = EditorView.clipboardInputFilter.of(text => oneSpace ? oneSpaced(text) : text);
+
+// Paragraphs always keep the blank line markdown needs between them, however the text gets there: typed on the thin line
+// between two paragraphs or on the last line of the chapter, pasted, dropped, moved, or left behind by a deletion.
+// On the page a paragraph break looks like one thing, so Backspace and Delete take it out in one go, never half of it.
+const paragraphBreaks = EditorState.transactionFilter.of(tr => {
+  if (!tr.docChanged || tr.isUserEvent("input.format") || tr.isUserEvent("input.type.compose") ||
+      !["input", "delete", "move"].some(e => tr.isUserEvent(e))) return tr;
+  const old = tr.startState.doc, doc = tr.newDoc;
+  const whole = wholeBreak(tr, old);
+  if (whole) return { changes: whole, selection: { anchor: whole.from + (whole.insert || "").length }, userEvent: tr.isUserEvent("delete.forward") ? "delete.forward" : "delete.backward", scrollIntoView: true };
+  const spots = new Set(), back = tr.changes.invertedDesc;
+  // Was this break already there, with text on both sides? Then it was meant, or isn't this edit's doing.
+  const wasThere = p => {
+    const q = back.mapPos(p, 1), a = old.lineAt(q);
+    return q === a.to && a.number < old.lines && !!a.text.trim() && !!old.line(a.number + 1).text.trim();
+  };
+  tr.changes.iterChanges((fromA, toA, from, to, text) => {
+    const first = doc.lineAt(from), last = doc.lineAt(to), pasted = !!text.toString().trim();
+    for (let n = Math.max(1, first.number - 1); n <= last.number && n < doc.lines; n++) {
+      const a = doc.line(n), inside = a.to >= from && a.to < to;
+      if (inside ? !pasted && needsBlank(a.text, doc.line(n + 1).text) : needsBlank(a.text, doc.line(n + 1).text) && !wasThere(a.to)) spots.add(a.to);
+    }
+    if (pasted && text.lines > 1)
+      for (const p of missingBlanks(doc.sliceString(first.from, last.to), { wide: true })) if (first.from + p >= from && first.from + p < to) spots.add(first.from + p);
+  });
+  if (!spots.size) return tr;
+  return [tr, { changes: [...spots].sort((a, b) => a - b).map(from => ({ from, insert: tr.startState.lineBreak })), sequential: true }];
+});
+// A Backspace or Delete that takes out one line break: what should go instead, or null if just that is right.
+function wholeBreak(tr, old) {
+  if (!tr.isUserEvent("delete.backward") && !tr.isUserEvent("delete.forward")) return null;
+  const sel = tr.startState.selection;
+  if (sel.ranges.length > 1 || !sel.main.empty) return null;
+  let at = -1, n = 0;
+  tr.changes.iterChanges((fromA, toA, from, to) => { n++; at = toA - fromA === 1 && from === to && old.lineAt(fromA).to === fromA ? fromA : -1; });
+  if (n !== 1 || at < 0) return null;
+  const a = old.lineAt(at), b = old.line(a.number + 1), full = l => !!l && !!l.text.trim();
+  const prev = a.number > 1 ? old.line(a.number - 1) : null, next = b.number < old.lines ? old.line(b.number + 1) : null;
+  if (!full(a) && full(b) && full(prev) && needsBlank(prev.text, b.text)) return { from: prev.to, to: b.from };
+  if (full(a) && !full(b) && full(next) && needsBlank(a.text, next.text)) return { from: a.to, to: next.from };
+  // Straight after Return: back to the end of the paragraph.
+  if (!full(a) && !full(b) && full(prev) && !full(next) && tr.isUserEvent("delete.backward") && sel.main.head === b.from) return { from: prev.to, to: b.to };
+  // After ⇧Return: the two spaces that make it a line break go too.
+  const pad = / {2,}$/.exec(a.text);
+  if (pad && full(a)) return { from: a.to - pad[0].length, to: b.from, insert: full(b) && !/^\s/.test(b.text) ? " " : "" };
+  return null;
+}
+// ⇧Return: a line break inside a paragraph, written the way markdown marks one made on purpose (two spaces before it).
+function lineBreak(view) {
+  const { state } = view, { from } = state.selection.main;
+  const before = state.sliceDoc(state.doc.lineAt(from).from, from);
+  const pad = before.trim() ? "  ".slice(/ *$/.exec(before)[0].length) : "";
+  view.dispatch(state.replaceSelection(state.toText(pad + state.lineBreak)), { scrollIntoView: true, userEvent: "input" });
+  return true;
+}
 
 const BOLD = /\*\*([^*\n]+?)\*\*/g;
 const hidden = Decoration.replace({});
@@ -185,7 +241,7 @@ const highlighter = ViewPlugin.fromClass(class {
 
 // Paragraphs, the way Typora treats them. In markdown a blank line separates paragraphs;
 // on screen it's drawn thin, so the arrow keys step over it instead of stopping there,
-// and Return starts a new paragraph (adding the blank line itself). ⇧Return adds a plain line break.
+// and Return starts a new paragraph (adding the blank line itself). ⇧Return adds a line break inside the paragraph.
 // The arrow keys: do the usual move, and if it lands on a thin separator line, move again.
 const ARROWS = new Set(["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"]);
 const onBlank = st => st.selection.ranges.length === 1 && st.selection.main.empty && isSeparator(st.doc, st.doc.lineAt(st.selection.main.head));
@@ -229,7 +285,7 @@ export function makeState(text, { eol = "\n", onSave, onChange, onFind, onNext, 
         { key: "Mod-g", run: () => onNext(1), shift: () => onNext(-1) },
         { key: "Enter", run: newParagraph },
         ...skipBlankKeys,
-        { key: "Shift-Enter", run: v => { v.dispatch(v.state.replaceSelection("\n"), { scrollIntoView: true, userEvent: "input" }); return true; } },
+        { key: "Shift-Enter", run: lineBreak },
         // The Format menu's shortcuts, as in Typora.
         ...KEYS.map(k => ({ key: k.key, preventDefault: true, run: v => format(v, k.run) })),
         ...searchKeymap, ...historyKeymap, ...defaultKeymap,
@@ -246,6 +302,7 @@ export function makeState(text, { eol = "\n", onSave, onChange, onFind, onNext, 
       readability,
       formatStyles,
       smartQuotes,
+      paragraphBreaks,
       EditorView.inputHandler.of(sentenceSpace),
       pastedSpaces,
     ],
