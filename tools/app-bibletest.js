@@ -1,12 +1,12 @@
-// Run like app-selftest.js, on a fresh copy only (three chapters or more). Checks the Story Bible: pages, names in the
+// Run like app-selftest.js, on a fresh copy only (three chapters or more). Checks the wiki: pages, names in the
 // text, the chapter strip, the checks, the card, its file, and other apps' changes to it. Made-up words only.
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 for (let i = 0; i < 50 && !(window.tell && tell.ready()); i++) await sleep(100);
 const out = [], ok = (what, yes, extra = "") => out.push((yes ? "ok   " : "FAIL ") + what + (yes ? "" : " " + extra));
 const { api } = await import("./api.js");
 const { isBookWord } = await import("./bookwords.js");
-const $ = id => document.getElementById(id), shown = el => el.getClientRects().length > 0, FILE = "Story Bible.md";
-if ((await api.read(FILE)).exists) return "FAIL this copy already has a Story Bible.md; use a fresh copy";
+const $ = id => document.getElementById(id), shown = el => el.getClientRects().length > 0, FILE = "Wiki.md";
+if ((await api.read(FILE)).exists) return "FAIL this copy already has a Wiki.md; use a fresh copy";
 const put = async t => { const v = tell.view(); v.dispatch({ changes: { from: 0, to: v.state.doc.length, insert: t } }); await sleep(100); };
 const picked = () => { const s = tell.view().state; return s.sliceDoc(s.selection.main.from, s.selection.main.to); };
 const badges = () => [...document.querySelectorAll("#chapter-list .ch .todo")].map(e => shown(e) ? e.textContent : "");
@@ -27,7 +27,7 @@ await tell.openChapter(B); await put("**Quay, 1940**\n\nIt was wet. Nobody had s
 await sleep(500);
 const drafts = tell.unsavedNames().length;
 
-const m = await webkit.messageHandlers.tell.postMessage({ name: "testMenu", body: { path: ["View", "Story Bible"] } });
+const m = await webkit.messageHandlers.tell.postMessage({ name: "testMenu", body: { path: ["View", "Wiki"] } });
 await sleep(400);
 ok("the View menu opens it, beside the chapter", m.found && shown($("bible")) && shown($("editor")) && tell.layout().tab === "bible");
 ok("nothing in it, and no file made by looking", !rows().length && !(await api.read(FILE)).exists && tell.unsavedNames().length === drafts);
@@ -76,12 +76,12 @@ ok("and the strip where the name is", rows()[0].querySelectorAll(".strip .on").l
 ok("every name is quietly underlined", marks("bible").length === 3 && !marks("biblenow").length, marks("bible").join());
 ok("the spell check accepts the names", isBookWord("Zorbla") && isBookWord("Voss’s") && !isBookWord("Quillix"));
 
-ok("it all counts as unsaved", tell.unsavedNames().includes("Story Bible") && $("bible-name").textContent === "Story Bible •");
+ok("it all counts as unsaved", tell.unsavedNames().includes("Wiki") && $("bible-name").textContent === "Wiki •");
 await tell.save(); await sleep(300);
 const f = (await api.read(FILE)).text;
-ok("saved in the book's folder, readable as it is", f.startsWith("# Story Bible\n\n## Characters\n\n### Zorbla Voss\n\n- Also called: Zorbla\n- Born: 1910\n- Died: 1944\n- Also in: ") && f.includes("\n\n\\## Runs the ferry\n\nHates fog.\n") && f.includes(`## Chapter years\n\n- ${title(C)}: 1951\n`), f);
+ok("saved in the book's folder, readable as it is", f.startsWith("# Wiki\n\n## Characters\n\n### Zorbla Voss\n\n- Also called: Zorbla\n- Born: 1910\n- Died: 1944\n- Also in: ") && f.includes("\n\n\\## Runs the ferry\n\nHates fog.\n") && f.includes(`## Chapter years\n\n- ${title(C)}: 1951\n`), f);
 await sleep(1800);
-ok("the file isn't taken for a chapter", !tell.chapters().includes("Story Bible") && !$("chapter-list").textContent.includes("Story Bible") && !tell.hasUnsaved());
+ok("the file isn't taken for a chapter", !tell.chapters().includes("Wiki") && !$("chapter-list").textContent.includes("Wiki") && !tell.hasUnsaved());
 
 const r1 = tell.renameChapter(C.split("/").pop()); await dialog("Renamed Zed"); await r1; await sleep(400);
 const g = (await api.read(FILE)).text;
@@ -125,10 +125,10 @@ window.confirm = () => { asked++; return false; }; await tell.saveAll();
 ok("saving asks first, and Cancel writes nothing", asked === 1 && (await api.read(FILE)).text === "Theirs\n");
 window.confirm = () => true; await tell.saveAll(); window.confirm = ask;
 ok("on a yes yours is saved", (await api.read(FILE)).text.includes("- Born: 1911") && !tell.hasUnsaved());
-$("bible-kind").value = "organization"; $("bible-kind").dispatchEvent(new Event("change")); await sleep(200);
-ok("a page can be an organization, with no birth or death", $("bible-kind").value === "organization" && !shown($("bible-facts")) && !warns().length);
+$("bible-kind").value = "group"; $("bible-kind").dispatchEvent(new Event("change")); await sleep(200);
+ok("a page can be a group, with no birth or death", $("bible-kind").value === "group" && !shown($("bible-facts")) && !warns().length);
 $("bible-back").click(); await sleep(200);
-ok("listed under Organizations", $("bible-list").querySelector("h3").textContent === "Organizations" && rows().length === 1);
+ok("listed under Groups", $("bible-list").querySelector("h3").textContent === "Groups" && rows().length === 1);
 rows()[0].click(); await sleep(200);
 $("bible-kind").value = "place"; $("bible-kind").dispatchEvent(new Event("change")); await sleep(200);
 ok("a place has no birth or death", !shown($("bible-facts")) && !warns().length && $("bible-title").textContent === "Zorbla Voss");

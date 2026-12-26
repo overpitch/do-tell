@@ -1,13 +1,13 @@
-// node tools/bible-test.mjs : the Story Bible's rules: its file, finding names, years and the checks. Made-up text only.
+// node tools/bible-test.mjs : the wiki's rules: its file, finding names, years and the checks. Made-up text only.
 import * as B from "../web/bible.js";
 let bad = 0;
 const is = (what, got, want) => { const g = JSON.stringify(got), y = g === JSON.stringify(want); if (!y) bad++; console.log((y ? "ok   " : "FAIL ") + what + (y ? "" : `\n  got  ${g}\n  want ${JSON.stringify(want)}`)); };
 
 // ---------- the file ----------
 let t = B.addPage("", "character", "Mara Voss", ["Mara"]);
-is("the first page makes the file", t, "# Story Bible\n\n## Characters\n\n### Mara Voss\n\n- Also called: Mara\n");
+is("the first page makes the file", t, "# Wiki\n\n## Characters\n\n### Mara Voss\n\n- Also called: Mara\n");
 t = B.addPage(t, "thing", "Lantern"); t = B.addPage(t, "place", "Dunmore"); t = B.addPage(t, "character", "Tobin");
-is("parts keep their order", t.split("\n").filter(l => l.startsWith("#")), ["# Story Bible", "## Characters", "### Mara Voss", "### Tobin", "## Places", "### Dunmore", "## Things", "### Lantern"]);
+is("parts keep their order", t.split("\n").filter(l => l.startsWith("#")), ["# Wiki", "## Characters", "### Mara Voss", "### Tobin", "## Places", "### Dunmore", "## Things", "### Lantern"]);
 is("a name already on a page isn't added twice", B.addPage(t, "place", "mara"), t);
 t = B.setFacts(t, "Mara Voss", "Died", ["1944"]); t = B.setFacts(t, "Mara Voss", "Born", ["1910"]);
 t = B.setAbout(t, "Mara Voss", "Runs the ferry.\n\nHates fog.\n");
@@ -26,14 +26,14 @@ is("renamed to one of its other names", B.findPage(B.parseBible(B.renamePage(t, 
 is("not renamed to another page's name", B.renamePage(t, "Tobin", "Mara"), t);
 const k = B.parseBible(B.setKind(t, "Lantern", "place"));
 is("moved to another kind", k.pages.map(p => p.name + ":" + p.kind), ["Mara Voss:character", "Tobin:character", "Dunmore:place", "Lantern:place"]);
-const org = B.addPage(t, "organization", "Harbor Board");
-is("an organization goes between characters and places", org.split("\n").filter(l => l.startsWith("## ")), ["## Characters", "## Organizations", "## Places", "## Things"]);
-is("and a page can become one, keeping what's on it", [B.findPage(B.parseBible(B.setKind(t, "Tobin", "organization")), "Tobin")].map(p => [p.kind, p.about, p.born]), [["organization", tricky, "1900"]]);
+const org = B.addPage(t, "group", "Harbor Board");
+is("a group goes between characters and places", org.split("\n").filter(l => l.startsWith("## ")), ["## Characters", "## Groups", "## Places", "## Things"]);
+is("and a page can become one, keeping what's on it", [B.findPage(B.parseBible(B.setKind(t, "Tobin", "group")), "Tobin")].map(p => [p.kind, p.about, p.born]), [["group", tricky, "1900"]]);
 is("removed", B.parseBible(B.removePage(t, "Tobin")).pages.map(p => p.name), ["Mara Voss", "Dunmore", "Lantern"]);
-const own = "Notes of mine first.\n\n# Story Bible\n\nIntro.\n\n## Weather\n\n- It rains\n\n## Characters\n\nCast below.\n\n### Ann\nTall.\n";
+const own = "Notes of mine first.\n\n# Wiki\n\nIntro.\n\n## Weather\n\n- It rains\n\n## Characters\n\nCast below.\n\n### Ann\nTall.\n";
 const o = B.setFacts(B.addPage(own, "place", "Hill"), "Ann", "Born", ["1950"]);
 is("anything else in the file stays", ["Notes of mine first.", "Intro.", "## Weather\n\n- It rains", "Cast below.", "Tall."].every(s => o.includes(s)) && B.parseBible(o).pages.length === 2, true);
-const w = B.setFacts("# Story Bible\r\n\r\n## Characters\r\n\r\n### Ann\r\n\r\nTall.\r\n", "Ann", "Born", ["1950"]);
+const w = B.setFacts("# Wiki\r\n\r\n## Characters\r\n\r\n### Ann\r\n\r\nTall.\r\n", "Ann", "Born", ["1950"]);
 is("Windows line ends are kept", w.replace(/\r\n/g, "").includes("\n"), false);
 
 // ---------- chapters ----------
@@ -84,4 +84,12 @@ is("died before being born", seen(P({ born: "1910", died: "1900", travels: true 
 const said = B.checks(P({ died: "1944" }), ch)[0].keys;
 is("not a problem, until the facts change", [seen(P({ died: "1944", fine: said })), seen(P({ died: "1943", fine: said })).length], [[], 1]);
 is("a year that can't be read is left alone", seen(P({ died: "in the war" })), []);
+
+// Files from when the wiki was the Story Bible and groups were Organizations.
+const early = "# Story Bible\n\n## Characters\n\n### Ann\n\n\\# Story Bible\n\n## Organizations\n\n### Harbor Board\n\nMeets on Mondays.\n";
+is("an early file still reads", B.parseBible(early).pages.map(p => [p.name, p.kind]), [["Ann", "character"], ["Harbor Board", "group"]]);
+is("a new group joins the old part", B.addPage(early, "group", "Rope Guild").split("\n").filter(l => /^##/.test(l)), ["## Characters", "### Ann", "## Organizations", "### Harbor Board", "### Rope Guild"]);
+is("brought up to date, only the two headings change", B.upgrade(early), early.replace("# Story Bible", "# Wiki").replace("## Organizations", "## Groups"));
+is("line endings are kept", B.upgrade("# Story Bible\r\n\r\n## Organizations\r\n"), "# Wiki\r\n\r\n## Groups\r\n");
+is("and a current file is left alone", B.upgrade(t), t);
 process.exit(bad ? 1 : 0);

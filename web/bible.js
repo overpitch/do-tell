@@ -1,8 +1,8 @@
-// The pure part of the Story Bible: no editor, page or files here, so it can be tested alone.
+// The pure part of the wiki: no editor, page or files here, so it can be tested alone.
 //
-// The whole story bible is one plain text file, "Story Bible.md", in the book's folder, which reads as
+// The whole wiki is one plain text file, "Wiki.md", in the book's folder, which reads as
 // ordinary notes in Typora: a part for each kind of page, and a heading for each page.
-//   # Story Bible
+//   # Wiki
 //
 //   ## Characters
 //
@@ -31,7 +31,7 @@
 import { titleOf } from "./chapters.js";
 import { headingFor, chapterOf } from "./todo.js";
 
-export const KINDS = [["character", "Characters"], ["organization", "Organizations"], ["place", "Places"], ["thing", "Things"]];
+export const KINDS = [["character", "Characters"], ["group", "Groups"], ["place", "Places"], ["thing", "Things"]];
 const YEARS = "Chapter years", NOT_NAMES = "Not names";
 const FACTS = ["Also called", "Born", "Died", "Moves through time", "Also in", "Not a problem"];
 const FACT = new RegExp(`^[-*+][ \\t]+(${FACTS.join("|")}):[ \\t]*(.*?)[ \\t]*$`, "i");
@@ -41,7 +41,8 @@ const low = s => s.toLowerCase();
 const eolOf = t => (t.includes("\r\n") ? "\r\n" : "\n");
 const linesOf = t => (t || "").split(/\r?\n/);
 const tidy = s => String(s).replace(/\s+/g, " ").trim();
-const kindOf = part => { const k = KINDS.find(k => low(k[1]) === low(part)); return k ? k[0] : null; };
+// Groups were called Organizations at first, and the wiki the Story Bible: files from then still read right.
+const kindOf = part => { const k = KINDS.find(k => low(k[1]) === low(part) || (k[0] === "group" && low(part) === "organizations")); return k ? k[0] : null; };
 
 // What's written about someone can hold anything, so a line that would read as a heading or a fact gets a \ in
 // front of it in the file, which is how markdown says "just text". It's taken off again on the way back.
@@ -86,6 +87,17 @@ export function parseBible(text) {
   }
   return { pages, years, notNames, parts, lines };
 }
+// A file from before those names changed, with today's headings. Nothing else in it is touched.
+export function upgrade(text) {
+  let part = false;   // only the title above the first part is the wiki's own
+  return text.split("\n").map(line => {
+    const h = HEAD.exec(line.replace(/\r$/, "")), cr = line.endsWith("\r") ? "\r" : "";
+    if (!h) return line;
+    if (h[1] === "##") { part = true; if (low(h[2]) === "organizations") return "## Groups" + cr; }
+    if (h[1] === "#" && !part && h[2] === "Story Bible") return "# Wiki" + cr;
+    return line;
+  }).join("\n");
+}
 export const findPage = (b, name) => b.pages.find(p => low(p.name) === low(name));
 // The page that has this name, as its title or as another name for it.
 export const pageNamed = (b, name) => b.pages.find(p => [p.name, ...p.also].some(n => low(n) === low(tidy(name))));
@@ -95,8 +107,8 @@ const finish = (lines, eol) => lines.join(eol).replace(/\s+$/, "") + eol;
 // Adds lines at the end of a part ("## …"), making the part if it's new. Parts are kept in their usual order.
 function addToPart(text, name, add, list) {
   const eol = eolOf(text || "");
-  if (!(text || "").trim()) text = "# Story Bible" + eol;
-  const lines = linesOf(text.replace(/\s+$/, "")), b = parseBible(lines.join("\n")), part = b.parts.find(p => low(p.name) === low(name));
+  if (!(text || "").trim()) text = "# Wiki" + eol;
+  const lines = linesOf(text.replace(/\s+$/, "")), b = parseBible(lines.join("\n")), part = b.parts.find(p => low(p.name) === low(name) || (p.kind && p.kind === kindOf(name)));
   if (part) {
     let k = part.end;
     while (k > part.at + 1 && !lines[k - 1].trim()) k--;

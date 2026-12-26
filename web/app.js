@@ -579,9 +579,9 @@ async function saveCopy() {
   if (r.status === 200) showStatus("Copy saved");
   else if (r.status !== 204) alert("Do Tell couldn't save the copy: " + (r.error || "unknown problem"));
 }
-const unsavedNames = () => [...docs.values()].filter(isDirty).map(d => nameOf(d.path)).concat(unsavedSheets().map(s => nameOf(s.path).replace(/\.md$/, "")), prepUnsaved() ? ["Prep"] : [], themesUnsaved() ? ["Themes"] : [], todoUnsaved() ? ["To Do"] : [], checklistUnsaved() ? ["1st Draft"] : [], bibleUnsaved() ? ["Story Bible"] : [], unsavedTemplates());
+const unsavedNames = () => [...docs.values()].filter(isDirty).map(d => nameOf(d.path)).concat(unsavedSheets().map(s => nameOf(s.path).replace(/\.md$/, "")), prepUnsaved() ? ["Prep"] : [], themesUnsaved() ? ["Themes"] : [], todoUnsaved() ? ["To Do"] : [], checklistUnsaved() ? ["1st Draft"] : [], bibleUnsaved() ? ["Wiki"] : [], unsavedTemplates());
 
-// The Prep notes, the book's themes, the To Do list, the checklist's ticks and the story bible. Resolves to true if any was saved.
+// The Prep notes, the book's themes, the To Do list, the checklist's ticks and the wiki. Resolves to true if any was saved.
 async function saveExtras() { const a = await savePrep(), b = await saveTodo(), c = await saveChecklist(), d = await saveThemes(), e = await saveBible(); return a || b || c || d || e; }
 
 // ⌘S saves everything with unsaved changes: every chapter and its notes, the breakdown sheets, and the lists above.
@@ -1146,7 +1146,7 @@ let designPlace = null; // and the line that was at the top then
   ui.hideList = store.get("hide-list") === "1";
   ui.hideTools = store.get("hide-tools") === "1";
 }
-// Search (⌘F) and the Story Bible borrow the tools column: "search" or "bible" while one is open, and what was there comes back after.
+// Search (⌘F) and the wiki borrow the tools column: "search" or "bible" while one is open, and what was there comes back after.
 const shownTab = () => (ui.search ? "search" : ui.bible ? "bible" : ui.hideTools ? null : ui.tab);
 // The layout is all body classes, so the style sheet does the arranging.
 function layoutClasses() {
@@ -1319,7 +1319,7 @@ $("toggle-list").onclick = () => setList(ui.hideList);
 $("toggle-tools").onclick = () => setTools(!shownTab());
 $("open-search").onclick = openSearch;
 $("open-bible").onclick = toggleBible;
-$("open-bible").title = `A page for each character, organization, place and thing (${key("mod+shift+B")})`;
+$("open-bible").title = `A page for each character, group, place and thing (${key("mod+shift+B")})`;
 $("open-search").title = `Search every chapter, or only this one (${key("mod+F")})`;
 $("search-next").title = `The next one (${key("mod+G")})`;
 $("search-prev").title = `The one before (${key("mod+shift+G")})`;

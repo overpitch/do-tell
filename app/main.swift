@@ -846,7 +846,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
             item("1st Draft", #selector(toggleChecklist(_:)), "8", [.command, .option], target: self),
             item("To Do", #selector(toggleTodo(_:)), "9", [.command, .option], target: self),
             // Not a tab: like Search, it borrows the tools column.
-            item("Story Bible", #selector(toggleBible(_:)), "b", [.command, .shift], target: self),
+            item("Wiki", #selector(toggleBible(_:)), "b", [.command, .shift], target: self),
             // The keys these had before the tabs still work.
             hiddenKey("Analysis", #selector(toggleAnalysis(_:)), "a", [.command, .option]),
             hiddenKey("Breakdown", #selector(toggleSheet(_:)), "b", [.command, .option]),

@@ -39,7 +39,7 @@ export function fromList(typed) {
 // ---------- this book's list ----------
 let keys = new Set(), text = "", hash = null, changed = () => {};
 
-// Names that have a page in the Story Bible are accepted too, without being added to the file.
+// Names that have a page in the wiki are accepted too, without being added to the file.
 let names = [], nameKeys = new Set();
 export function setNameWords(list) {
   if (list.join("\n") === names.join("\n")) return;

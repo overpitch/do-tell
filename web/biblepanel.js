@@ -1,6 +1,6 @@
-// The Story Bible: a page for each character, organization, place and thing in the book, the chapters each one is named in,
+// The wiki: a page for each character, group, place and thing in the book, the chapters each one is named in,
 // and a few checks of its facts against the chapters. Like Search, it borrows the tools column while it's open.
-// Everything is kept in one plain text file in the book's folder, "Story Bible.md" (see bible.js), saved with ⌘S
+// Everything is kept in one plain text file in the book's folder, "Wiki.md" (see bible.js), saved with ⌘S
 // like everything else, and made the first time there's something to save in it. It never changes a chapter.
 
 import * as B from "./bible.js";
@@ -12,9 +12,10 @@ import { makePlainState, makeView } from "./editor.js";
 import { setNameWords } from "./bookwords.js";
 import { EditorView } from "./vendor/codemirror.js";
 
-const FILE = "Story Bible.md";
+const FILE = "Wiki.md";
+const OLD_FILE = "Story Bible.md";   // what the file was called at first
 const FEW = 5;         // new names listed before "more"
-const KIND = { character: "Character", organization: "Organization", place: "Place", thing: "Thing" };
+const KIND = { character: "Character", group: "Group", place: "Place", thing: "Thing" };
 let ctx = null;        // { view(), current(), chapters(), text(path), openChapter(path), changed(), marks(), status(text), saveAll(), open(), close() } from app.js
 let open = false;
 let text = "", saved = "", hash = null;   // the file's text now, as last saved, and the saved file's fingerprint (null: no file)
@@ -73,7 +74,19 @@ export async function initBible(c) {
   ctx = c;
   about = makeView($("bible-about"));
   events();
-  const r = await api.read(FILE);
+  let r = await api.read(FILE);
+  if (r.status === 404 || (r.status === 200 && !r.exists)) {
+    // A book from before the wiki had this name: its file is renamed, with everything in it.
+    const old = await api.read(OLD_FILE);
+    if (old.status === 200 && old.exists) {
+      const m = await api.rename([[OLD_FILE, FILE]]);
+      r = m.status === 200 ? await api.read(FILE) : { status: m.status, error: `“${OLD_FILE}” couldn't be renamed to it. ${m.error || ""}` };
+    }
+  }
+  if (r.status === 200 && r.exists) {
+    const t = B.upgrade(r.text), w = t !== r.text && await api.write(FILE, t, r.hash);
+    if (w && w.status === 200) r = { ...r, text: t, hash: w.hash };
+  }
   if (r.status !== 200 && r.status !== 404) { $("bible-new").innerHTML = `<p class="hint said">Do Tell couldn't read “${FILE}”: ${esc(r.error || "unknown problem")}</p>`; return; }
   ready = true;
   load(r);
@@ -94,7 +107,7 @@ export async function saveBible() {
   if (conflict && !confirm(`“${FILE}” was changed in another app after you started changing it here.\n\nSave your version over it? (Cancel keeps both: your changes stay here, unsaved.)`)) return false;
   const t = text, w = await api.write(FILE, t, conflict ? conflict.hash : hash);
   if (w.status === 200) { saved = t; hash = w.hash; conflict = null; }
-  else if (w.status === 409) { conflict = { hash: w.hash ?? null }; ctx.status("Story Bible not saved: it was changed in another app"); }
+  else if (w.status === 409) { conflict = { hash: w.hash ?? null }; ctx.status("Wiki not saved: it was changed in another app"); }
   else alert(`Do Tell couldn't save “${FILE}”: ${w.error || "unknown problem"}\nYour text is still here, unsaved.`);
   refreshBibleMark();
   return w.status === 200;
@@ -141,7 +154,7 @@ export function setBibleOpen(on) {
 }
 export function refreshBibleMark() {
   if (!open) return;
-  $("bible-name").textContent = "Story Bible" + (conflict ? "  ⚠" : bibleUnsaved() ? " •" : "");
+  $("bible-name").textContent = "Wiki" + (conflict ? "  ⚠" : bibleUnsaved() ? " •" : "");
   $("bible-back").textContent = "‹ All pages" + (conflict ? "  ⚠" : bibleUnsaved() ? " •" : "");
   for (const el of document.querySelectorAll(".bible-clash")) el.hidden = !conflict;
 }
@@ -344,7 +357,7 @@ async function rename() {
 async function askYear(c) {
   for (let value = c.byHand ? c.year : "", again = false; ;) {
     const r = await showDialog({ title: `What year is “${B.titleOf(c.name)}” set in?`, input: { value, placeholder: "Year" }, buttons: [{ label: "Set", value: "ok", kind: "primary" }],
-      text: (again ? `Do Tell can't read “${value}” as a year. ` : "") + "Such as 30 BC, 9 AD or 1910. It's kept in the Story Bible, not in the chapter, and counts for every page." + (c.byHand ? " Leave it empty to take it off." : "") });
+      text: (again ? `Do Tell can't read “${value}” as a year. ` : "") + "Such as 30 BC, 9 AD or 1910. It's kept in the wiki, not in the chapter, and counts for every page." + (c.byHand ? " Leave it empty to take it off." : "") });
     if (!r.button) return;
     value = r.input; again = true;
     if (!value || B.yearOf(value) !== null) return change(B.setYear(text, c.name, names(), value));

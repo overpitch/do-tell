@@ -167,7 +167,7 @@ body #editor .an-findnow{outline:2px solid #c25a00}
 body #editor .an-findnow::selection,body #editor .an-findnow ::selection{background:#ff9d2e;color:#1d1d1f}
 /* a match in text that's faded on the Highlights tab is still easy to see */
 body #editor .an-find span,body #editor .an-findnow span{opacity:1 !important}
-/* Story Bible: the list of pages, one page, and the card a right-click on a name shows */
+/* Wiki: the list of pages, one page, and the card a right-click on a name shows */
 #open-bible{display:inline-flex;align-items:center;gap:6px}
 #open-bible[aria-pressed="true"]{background:var(--sel);border-color:var(--mut);font-weight:600}
 #bible{padding:0 16px 28px;font:13px/1.45 var(--ui)}
