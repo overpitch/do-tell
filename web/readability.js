@@ -1,30 +1,32 @@
-// Hard-to-read sentences, marked yellow and red the way Hemingway Editor marks them.
+// Hard-to-read sentences, marked yellow and red by Hemingway Editor's rule, with looser cutoffs for fiction.
 //
 // The rule, as published in write-ups of Hemingway's web page and checked against the live page on
 // 2026-12-25: a sentence of 14 words or more gets a school grade, the Automated Readability Index, from how
-// long its words are and how many it has. Grade 10 to 13 is hard to read, 14 and up is very hard.
-// Shorter sentences are never marked. Hemingway may change its rule; nothing here follows it if so.
+// long its words are and how many it has. Shorter sentences are never marked. Hemingway's yellow starts at
+// grade 10 and its red at 14. The grade was made for whole passages and is harsh on single sentences, so
+// Do Tell starts yellow at 14 and red at 18, which picks out the unusually long ones. Hemingway may change
+// its rule; nothing here follows it if so.
 
 import { ViewPlugin, Decoration } from "./vendor/codemirror.js";
 import { sentences } from "./analytics.js";
 
-const MIN_WORDS = 14, HARD = 10, VERY_HARD = 14;
+const MIN_WORDS = 14, CUTOFFS = [14, 18];   // the first yellow grade and the first red one
 
 // "hard", "very" or "" for one sentence. As on Hemingway's page: a hyphenated word is one word, a dash
 // separates words, digits count as letters, and apostrophes and other punctuation don't. Not checked there:
 // an ellipsis with no spaces around it separates words too, so "one...two" isn't one long word.
-export function difficulty(sentence) {
+export function difficulty(sentence, [hard, very] = CUTOFFS) {
   const shown = sentence.replace(/<\/?[a-z]+>/gi, "").replace(/\[\[(?:[^\]|]*\|)?([^\]]*)\]\]/g, "$1");
   const words = shown.split(/(?:[\s–—…]|\.{2,})+/).filter(w => /[\p{L}\p{N}]/u.test(w)).length;
   if (words < MIN_WORDS) return "";
   const letters = shown.match(/[\p{L}\p{N}]/gu).length;
   const grade = Math.round(4.71 * letters / words + 0.5 * words - 21.43);
-  return grade >= VERY_HARD ? "very" : grade >= HARD ? "hard" : "";
+  return grade >= very ? "very" : grade >= hard ? "hard" : "";
 }
 
 // Every marked sentence in a text: [{from, to, level}].
-export function hardSentences(text) {
-  return sentences(text).map(s => ({ from: s.from, to: s.to, level: difficulty(text.slice(s.from, s.to)) })).filter(s => s.level);
+export function hardSentences(text, cutoffs = CUTOFFS) {
+  return sentences(text).map(s => ({ from: s.from, to: s.to, level: difficulty(text.slice(s.from, s.to), cutoffs) })).filter(s => s.level);
 }
 
 export function hardCounts(text) {

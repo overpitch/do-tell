@@ -242,7 +242,7 @@ function buildToggles() {
     [["hard", "Hard to read"], ["very", "Very hard to read"]].map(([k, name]) =>
       `<label class="row switch"><span class="dot" style="background:var(--read-${k})"></span><span class="name">${name}</span>` +
       `<span class="n" data-read="${k}" title="How many sentences this chapter has"></span><input type="checkbox" data-c="read-${k}" data-default="1"><i></i></label>`).join("") +
-    `<p class="hint">Marked the way Hemingway Editor does it: by how long a sentence is and how long its words are. Sentences under 14 words are never marked.</p>` +
+    `<p class="hint">Marks unusually long sentences, by how long the sentence is and how long its words are. Sentences under 14 words are never marked.</p>` +
     `<h3 class="sect">Word lists<span class="links"><button class="link" data-all="1" title="Color every list">All</button><button class="link" data-all="0" title="Color none of the lists">None</button></span></h3>`;
   let css = "";
   groups.forEach((g, i) => {
