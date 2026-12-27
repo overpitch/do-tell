@@ -159,6 +159,10 @@ function cut(text, from, to) {
   return finish(lines, eol);
 }
 
+// Pages from A to Z by the name shown, for every list of them. José goes with Jose, and "Dock 9" before "Dock 10".
+// The file keeps the order it has.
+const AZ = new Intl.Collator("en", { numeric: true });
+export const byName = pages => [...pages].sort((x, y) => AZ.compare(x.name, y.name));
 export function addPage(text, kind, name, also = []) {
   name = tidy(name);
   if (!name || pageNamed(parseBible(text), name)) return text;

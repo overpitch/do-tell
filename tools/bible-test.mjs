@@ -167,4 +167,9 @@ is("merging keeps both pages' facts and quotes", [two.known.map(k => k.label + "
 const odd = "- Found: a coin\n- Known: nothing";
 is("writing that only looks like a fact stays writing", [on(B.setAbout(w2, "Mara Voss", odd)).about, B.parseBible("## Characters\n\n### Ann\n\n- Found: a coin\n").pages[0].about], [odd, "- Found: a coin"]);
 }
+{
+  const file = ["zed", "José Quill", "Dock 10", "Jose Abel", "Ámbar", "Dock 9", "Bram", "Joseph"].reduce((t, n) => B.addPage(t, "character", n), ""), pages = B.parseBible(file).pages;
+  is("pages from A to Z, whatever the accents and capitals", B.byName(pages).map(p => p.name).join(), "Ámbar,Bram,Dock 9,Dock 10,Jose Abel,José Quill,Joseph,zed");
+  is("and the file's own order is left alone", pages[0].name, "zed");
+}
 process.exit(bad ? 1 : 0);

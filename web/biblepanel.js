@@ -219,7 +219,7 @@ function renderList() {
   freshNames = shown;
   let h = "";
   for (const [kind, title] of B.KINDS) {
-    const pages = b.pages.filter(p => p.kind === kind);
+    const pages = B.byName(b.pages.filter(p => p.kind === kind));
     if (!pages.length) continue;
     h += `<h3>${title}</h3>` + pages.map(p => {
       const cs = chaptersFor(p), wrong = B.checks(p, cs).length;
@@ -371,7 +371,7 @@ function events() {
     change(before);
   });
   on("bible-merge", "click", e => {
-    const p = thisPage(), others = bible().pages.filter(q => q !== p);
+    const p = thisPage(), others = B.byName(bible().pages.filter(q => q !== p));
     if (!others.length) return ctx.status("There's no other page to merge with yet");
     others.sort((x, y) => (y.kind === p.kind) - (x.kind === p.kind));
     popMenu(e.target, others.map(q => ({ label: q.name, run: () => askMerge($("bible-merge"), p.name, q.name) })));
@@ -470,7 +470,7 @@ async function fixName(n) {
 }
 // What kind of page, or, for a name found in the text, whose other name it is.
 function addMenu(anchor, run, name, fix) {
-  const pages = bible().pages;
+  const pages = B.byName(bible().pages);
   popMenu(anchor, [...Object.entries(KIND).map(([k, label]) => ({ label, run: () => run(k) })),
     ...(fix || (name && pages.length) ? ["-"] : []), ...(fix ? [{ label: "Change the Name First…", run: fix }] : []),
     ...(name && pages.length ? [{ label: "Another Name for…", run: () => popMenu(anchor.isConnected ? anchor : $("bible-new"), pages.map(p => ({ label: p.name, run: () => addName(p.name, name) }))) }] : [])]);
@@ -543,7 +543,7 @@ export const wikiStep = {
   },
   // Every character, the ones named in the chapter first: [[names], [names]].
   people(path) {
-    const { hits } = look(path), who = bible().pages.filter(p => p.kind === "character").map(p => p.name);
+    const { hits } = look(path), who = B.byName(bible().pages.filter(p => p.kind === "character")).map(p => p.name);
     return [who.filter(n => hits.has(n)), who.filter(n => !hits.has(n))];
   },
   noPage: path => B.newNames([ctx.text(path)], ctx.chapters().map(p => ctx.text(p)), bible()).length,

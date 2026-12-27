@@ -220,4 +220,21 @@ $("bible-merge").click(); await sleep(150); await pop("Tárn Quombly"); await po
 ok("a page can be merged with any other from the page itself", $("bible-title").textContent === "Tarn Quombly" && [...document.querySelectorAll("#bible-also .tag")].map(t => t.firstChild.textContent).join() === "Tárn Quombly" && top().startsWith("Merged"));
 await put("It was wet.\n");
 ok("the chapters hold what was typed in them, nothing more", (await api.read(B + ".md")).text.startsWith("**Quay, 1940**\n\nIt was wet.") && before.every(Boolean));
+
+// A to Z, whatever order the file has.
+await tell.saveAll();
+if (!shown($("bible-all"))) { $("bible-back").click(); await sleep(150); }
+const old = await api.read(FILE), mixed = "# Wiki\n\n## Characters\n\n### Zorbla\n\n### Tárn Quombly\n\n### Tarn Abbot\n\n### Brisk\n\n## Places\n\n### Quillix\n\n### Fenwater\n";
+await api.write(FILE, mixed, old.hash); await sleep(3500);
+const listed = () => rows().map(r => r.dataset.page).join();
+ok("pages are listed from A to Z within each kind", listed() === "Brisk,Tarn Abbot,Tárn Quombly,Zorbla,Fenwater,Quillix", listed());
+await put("Then Mordwin came. We saw Mordwin and heard Mordwin.\n"); await sleep(700);
+newRow("Mordwin").querySelector("[data-add]").click(); await pop("Character"); await sleep(200);
+if (!shown($("bible-all"))) { $("bible-back").click(); await sleep(150); }
+ok("a new page lands in its place", listed() === "Brisk,Mordwin,Tarn Abbot,Tárn Quombly,Zorbla,Fenwater,Quillix", listed());
+rows()[1].click(); await sleep(150); $("bible-merge").click(); await sleep(150);
+ok("and the menus go the same way", [...document.querySelectorAll(".pop [data-i]")].map(d => d.textContent).join() === "Brisk,Tarn Abbot,Tárn Quombly,Zorbla,Fenwater,Quillix");
+document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })); await sleep(100);
+await tell.saveAll();
+ok("the file's own order is left alone", (await api.read(FILE)).text.startsWith(mixed.slice(0, mixed.indexOf("### Brisk"))));
 return out.join("\n");
