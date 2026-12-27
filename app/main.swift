@@ -295,6 +295,188 @@ final class Speller: NSObject {
     @objc func pick(_ item: NSMenuItem) { chosen = item.representedObject as? String }
 }
 
+// MARK: - Printing the manuscript
+// The page (manuscript.js) says what each paragraph is; this breaks them into lines and pages, in William Shunn's
+// manuscript format as the export writes it: 12 point, double-spaced, one-inch margins, a running header half an inch
+// from the top, each chapter three inches down a new page, and never a paragraph's first or last line alone on a page.
+
+final class ManuscriptView: NSView {
+    struct Line { let line: CTLine; let x: CGFloat; let baseline: CGFloat }
+    let parts: [[String: Any]], header: String, base: NSFont
+    let inch: CGFloat = 72
+    let single: CGFloat, pitch: CGFloat      // one line's height, and double-spaced
+    var paper = NSSize(width: 612, height: 792)
+    var rightHand = false { didSet { if rightHand != oldValue { layOut() } } }   // for double-sided: blank pages, so each part starts on a right-hand page
+    private(set) var pages: [[Line]] = []
+    override var isFlipped: Bool { true }
+
+    init(parts: [[String: Any]], header: String, font: String) {
+        self.parts = parts
+        self.header = header
+        base = NSFont(name: font, size: 12) ?? NSFont(name: "Times", size: 12) ?? .systemFont(ofSize: 12)
+        single = base.ascender - base.descender + base.leading
+        pitch = single * 2
+        super.init(frame: .zero)
+        layOut()
+    }
+    required init?(coder: NSCoder) { fatalError() }
+
+    func styled(_ text: String, _ style: String = "") -> NSAttributedString {
+        var f = base
+        if style.contains("c") { f = NSFont(name: "Courier New", size: 12) ?? f }
+        if style.contains("b") { f = NSFontManager.shared.convert(f, toHaveTrait: .boldFontMask) }
+        if style.contains("i") { f = NSFontManager.shared.convert(f, toHaveTrait: .italicFontMask) }
+        // Plain letter spacing, as in the export, so lines break in the same places.
+        var a: [NSAttributedString.Key: Any] = [.font: f, .foregroundColor: NSColor.black, .kern: 0, .ligature: 0]
+        if style.contains("u") { a[.underlineStyle] = NSUnderlineStyle.single.rawValue }
+        if style.contains("s") { a[.strikethroughStyle] = NSUnderlineStyle.single.rawValue }
+        return NSAttributedString(string: text, attributes: a)
+    }
+    /// Where a line starts: at the left, centered or at the right, not counting the space it may end with.
+    func start(_ l: CTLine, _ align: String, _ left: CGFloat, _ width: CGFloat) -> CGFloat {
+        let w = CGFloat(CTLineGetTypographicBounds(l, nil, nil, nil) - CTLineGetTrailingWhitespaceWidth(l))
+        return align == "center" ? left + (width - w) / 2 : align == "right" ? left + width - w : left
+    }
+    func plain(_ t: String, _ align: String, baseline: CGFloat) -> Line {
+        let l = CTLineCreateWithAttributedString(styled(t))
+        return Line(line: l, x: start(l, align, inch, paper.width - 2 * inch), baseline: baseline)
+    }
+    /// One paragraph as lines (their places down the page come later).
+    func lines(_ b: [String: Any]) -> [(CTLine, CGFloat)] {
+        let all = NSMutableAttributedString()
+        for r in b["runs"] as? [[String]] ?? [] where r.count == 2 { all.append(styled(r[0], r[1])) }
+        let inset = CGFloat(b["inset"] as? Double ?? 0) * inch, left = inch + inset, width = paper.width - 2 * left
+        let align = b["align"] as? String ?? "left"
+        var indent = CGFloat(b["indent"] as? Double ?? 0) * inch
+        var out: [(CTLine, CGFloat)] = []
+        let ns = all.string as NSString
+        var from = 0
+        while from <= ns.length {   // one stretch for each line break made on purpose
+            let nl = ns.range(of: "\n", range: NSRange(location: from, length: ns.length - from))
+            let end = nl.location == NSNotFound ? ns.length : nl.location
+            let piece = all.attributedSubstring(from: NSRange(location: from, length: end - from))
+            let setter = CTTypesetterCreateWithAttributedString(piece)
+            var at = 0
+            repeat {
+                let n = piece.length == 0 ? 0 : max(1, CTTypesetterSuggestLineBreak(setter, at, Double(width - indent)))
+                let l = CTTypesetterCreateLine(setter, CFRange(location: at, length: n))
+                // A length of 0 would mean "the rest", so an empty line is made as one.
+                out.append((l, start(l, align, left + indent, width - indent)))
+                at += n; indent = 0
+            } while at < piece.length
+            if nl.location == NSNotFound { break }
+            from = end + 1
+        }
+        return out
+    }
+
+    func layOut() {
+        pages = []
+        let top = inch, bottom = paper.height - inch
+        var number = 0
+        for part in parts {
+            let kind = part["kind"] as? String ?? ""
+            if rightHand, pages.count % 2 == 1 { pages.append([]) }   // a blank back, which doesn't count in the page numbers
+            if kind == "title" {
+                var page: [Line] = []
+                var y = top
+                for c in part["contact"] as? [String] ?? [] { page.append(plain(c, "left", baseline: y + base.ascender)); y += single }
+                y = max(y + pitch, top + 5 * single + 230)
+                for t in part["titles"] as? [String] ?? [] { page.append(plain(t, "center", baseline: y + base.ascender)); y += pitch }
+                if let f = part["foot"] as? String { page.append(plain(f, "center", baseline: bottom + base.descender)) }
+                pages.append(page)
+                continue
+            }
+            let numbered = kind == "chapter"
+            var page: [Line] = [], y = top
+            func open() {
+                page = []; y = top
+                guard numbered else { return }
+                number += 1
+                page.append(plain(header.isEmpty ? "\(number)" : "\(header) / \(number)", "right", baseline: inch / 2 + base.ascender))
+            }
+            // The last line on a page needs only its own height, not the space under it.
+            func room() -> Int { max(0, Int(((bottom - y - single) / pitch + 0.001).rounded(.down)) + 1) }
+            open()
+            y += numbered ? 3 * inch : pitch
+            for b in part["blocks"] as? [[String: Any]] ?? [] {
+                var rest = lines(b)[...]
+                while !rest.isEmpty {
+                    var n = min(room(), rest.count)
+                    if n < rest.count {
+                        if rest.count - n < 2 { n = rest.count - 2 }                     // its last line isn't left alone
+                        if n < 2, rest.count > 1, y > top { n = 0 }                      // nor its first
+                        if n <= 0 { if y > top { pages.append(page); open(); continue }; n = 1 }
+                    }
+                    for (l, x) in rest.prefix(n) { page.append(Line(line: l, x: x, baseline: y + base.ascender)); y += pitch }
+                    rest = rest.dropFirst(n)
+                    if !rest.isEmpty { pages.append(page); open() }
+                }
+            }
+            pages.append(page)
+        }
+        setFrameSize(NSSize(width: paper.width, height: paper.height * CGFloat(max(1, pages.count))))
+    }
+
+    // Asked again whenever the print window's paper changes, so the pages always fit the paper.
+    override func knowsPageRange(_ range: NSRangePointer) -> Bool {
+        if let p = NSPrintOperation.current?.printInfo.paperSize, p != paper, p.width > 3 * inch, p.height > 5 * inch { paper = p; layOut() }
+        range.pointee = NSRange(location: 1, length: max(1, pages.count))
+        return true
+    }
+    // The top left corner of the sheet itself. Left alone, the Mac starts at the edge of what the printer can reach.
+    override func locationOfPrintRect(_ rect: NSRect) -> NSPoint { .zero }
+    override func rectForPage(_ page: Int) -> NSRect {
+        NSRect(x: 0, y: CGFloat(page - 1) * paper.height, width: paper.width, height: paper.height)
+    }
+    override func draw(_ dirty: NSRect) {
+        guard let g = NSGraphicsContext.current?.cgContext else { return }
+        g.textMatrix = CGAffineTransform(scaleX: 1, y: -1)
+        for (n, page) in pages.enumerated() where rectForPage(n + 1).insetBy(dx: 0, dy: 1).intersects(dirty) {
+            for l in page {
+                let y = CGFloat(n) * paper.height + l.baseline
+                g.textPosition = CGPoint(x: l.x, y: y)
+                CTLineDraw(l.line, g)
+                for run in CTLineGetGlyphRuns(l.line) as? [CTRun] ?? [] {   // CoreText draws underlines but not strikes
+                    let r = CTRunGetStringRange(run)
+                    guard (CTRunGetAttributes(run) as NSDictionary)[NSAttributedString.Key.strikethroughStyle] != nil else { continue }
+                    let x = l.x + CTLineGetOffsetForStringIndex(l.line, r.location, nil)
+                    let w = CTRunGetTypographicBounds(run, CFRange(location: 0, length: 0), nil, nil, nil)
+                    g.setFillColor(.black)
+                    g.fill(CGRect(x: x, y: y - base.xHeight / 2, width: CGFloat(w), height: 0.6))
+                }
+            }
+        }
+    }
+}
+
+/// The one choice Tell adds to the Mac's print window. Remembered for the next time.
+final class PrintChoices: NSViewController, NSPrintPanelAccessorizing {
+    let pages: ManuscriptView
+    let remember: (Bool) -> Void
+    @objc dynamic var rightHand: Bool { didSet { pages.rightHand = rightHand; remember(rightHand) } }
+    init(_ pages: ManuscriptView, on: Bool, remember: @escaping (Bool) -> Void) {
+        self.pages = pages; self.remember = remember; rightHand = on
+        super.init(nibName: nil, bundle: nil)
+        title = "Manuscript"
+    }
+    required init?(coder: NSCoder) { fatalError() }
+    override func loadView() {
+        let b = NSButton(checkboxWithTitle: "Start each chapter on a right-hand page (for double-sided)", target: self, action: #selector(flip(_:)))
+        b.state = rightHand ? .on : .off
+        b.sizeToFit()
+        let v = NSView(frame: NSRect(x: 0, y: 0, width: b.frame.width + 40, height: b.frame.height + 20))
+        b.setFrameOrigin(NSPoint(x: 20, y: 10))
+        v.addSubview(b)
+        view = v
+    }
+    @objc func flip(_ b: NSButton) { rightHand = b.state == .on }
+    func localizedSummaryItems() -> [[NSPrintPanel.AccessorySummaryKey: String]] {
+        [[.itemName: "Chapters start on a right-hand page", .itemDescription: rightHand ? "Yes" : "No"]]
+    }
+    func keyPathsForValuesAffectingPreview() -> Set<String> { ["rightHand"] }   // the preview redraws when it's ticked
+}
+
 // MARK: - The web view, with "Flag … as a Word to Avoid" in its right-click menu
 
 func flagTitle(_ word: String) -> String { "Flag “\(word)” as a Word to Avoid" }
@@ -516,6 +698,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
             }
             return
         }
+        if name == "print" { return printManuscript(body, replyHandler) }
         if name == "importText" {
             // Import…: the person picks the file. Tell only reads it.
             let panel = NSOpenPanel()
@@ -582,6 +765,71 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
         reply(["status": 200], nil)
     }
 
+    // MARK: printing
+    private var printReply: ((Any?, String?) -> Void)?
+    func printManuscript(_ b: [String: Any], _ reply: @escaping (Any?, String?) -> Void) {
+        guard printReply == nil, window.attachedSheet == nil else { return reply(["status": 204], nil) }
+        let view = ManuscriptView(parts: b["parts"] as? [[String: Any]] ?? [], header: b["header"] as? String ?? "",
+                                  font: b["font"] as? String ?? "Times New Roman")
+        let info = NSPrintInfo.shared.copy() as! NSPrintInfo
+        // The view draws the whole sheet, margins included.
+        info.orientation = .portrait
+        info.topMargin = 0; info.bottomMargin = 0; info.leftMargin = 0; info.rightMargin = 0
+        info.isHorizontallyCentered = false; info.isVerticallyCentered = false
+        info.scalingFactor = 1
+        let whole = b["whole"] as? Bool ?? false
+        let right = whole && (testing ? b["rightHand"] as? Bool ?? false : UserDefaults.standard.bool(forKey: "printRightHand"))
+        view.rightHand = right
+        let panelTest = testing && b["panel"] as? Bool ?? false
+        if testing, !panelTest {
+            // Automated checks print to a PDF file, with no print window. They never reach a printer.
+            guard let to = b["saveTo"] as? String else { return reply(["status": 400, "error": "no saveTo"], nil) }
+            info.jobDisposition = .save
+            info.dictionary()[NSPrintInfo.AttributeKey.jobSavingURL] = URL(fileURLWithPath: to)
+            if b["paper"] as? String == "A4" { info.paperSize = NSSize(width: 595, height: 842) }
+        }
+        let op = NSPrintOperation(view: view, printInfo: info)
+        op.jobTitle = b["title"] as? String ?? "Manuscript"   // also the name offered by Save as PDF
+        if testing, !panelTest {
+            op.showsPrintPanel = false; op.showsProgressPanel = false
+            let ok = op.run()
+            return reply(["status": ok ? 200 : 500, "pages": view.pages.count], nil)
+        }
+        op.printPanel.options = [.showsCopies, .showsPageRange, .showsPaperSize, .showsPreview]
+        let choices = PrintChoices(view, on: right) { [testing] in if !testing { UserDefaults.standard.set($0, forKey: "printRightHand") } }
+        if whole { op.printPanel.addAccessoryController(choices) }
+        if panelTest { return testPanel(op, view, choices, b["picture"] as? String, reply) }
+        printReply = reply
+        op.runModal(for: window, delegate: self, didRun: #selector(printed(_:success:context:)), contextInfo: nil)
+    }
+    /// Automated checks only: the real print window, kept see-through and always cancelled. Replies with what it was
+    /// set to, and the number of pages before and after ticking the box. b["picture"]: where to put a picture of it.
+    func testPanel(_ op: NSPrintOperation, _ view: ManuscriptView, _ choices: PrintChoices, _ picture: String?, _ reply: @escaping (Any?, String?) -> Void) {
+        var seen: [String: Any] = ["status": 204, "before": view.pages.count]
+        printReply = { _, _ in reply(seen, nil) }
+        let hide = Timer(timeInterval: 0.01, repeats: true) { _ in for w in NSApp.windows where w.alphaValue > 0.01 { w.alphaValue = 0.01; w.ignoresMouseEvents = true } }
+        RunLoop.main.add(hide, forMode: .common)
+        op.runModal(for: window, delegate: self, didRun: #selector(printed(_:success:context:)), contextInfo: nil)
+        let look = Timer(timeInterval: 3, repeats: false) { [self] _ in
+            let sheet = window.attachedSheet
+            seen["shown"] = sheet != nil
+            seen["inWindow"] = choices.isViewLoaded && choices.view.window != nil
+            choices.rightHand.toggle()
+            seen["after"] = view.pages.count
+            if let v = sheet?.contentView, let to = picture, let rep = v.bitmapImageRepForCachingDisplay(in: v.bounds) {
+                v.cacheDisplay(in: v.bounds, to: rep)
+                try? rep.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: to))
+            }
+            if let s = sheet { window.endSheet(s, returnCode: .cancel) }
+            hide.invalidate()
+        }
+        RunLoop.main.add(look, forMode: .common)
+    }
+    @objc func printed(_ op: NSPrintOperation, success: Bool, context: UnsafeMutableRawPointer?) {
+        printReply?(["status": success ? 200 : 204], nil)   // not printed: cancelled, or the Mac has already said why
+        printReply = nil
+    }
+
     func js(_ code: String) { web.evaluateJavaScript("window.tell && (" + code + ")") }
 
     // About Do Tell: the page draws it, at a readable size and the same on every computer.
@@ -626,6 +874,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
     @objc func editDictionary(_ s: Any?) { js("tell.editDictionary()") }
     @objc func restoreGrammar(_ s: Any?) { js("tell.restoreGrammar()") }
     @objc func addMyWord(_ s: Any?) { js("tell.addMyWord()") }
+    @objc func printBook(_ s: Any?) { js("(tell.print('book'), true)") }
+    @objc func printChapter(_ s: Any?) { js("(tell.print('chapter'), true)") }
+    @objc func editTitlePage(_ s: Any?) { js("(tell.editTitlePage(), true)") }
     @objc func saveCopy(_ s: Any?) { js("tell.saveCopy()") }
     @objc func toggleSheet(_ s: Any?) { js("tell.toggleSheet()") }
     @objc func editTemplate(_ s: Any?) { js("tell.editTemplate()") }
@@ -804,6 +1055,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
             item("Open Book Folder…", #selector(openFolder(_:)), "o", target: self), sep(),
             item("Save", #selector(save(_:)), "s", target: self),
             item("Save a Copy As…", #selector(saveCopy(_:)), "s", [.command, .shift], target: self), sep(),
+            item("Print Manuscript…", #selector(printBook(_:)), "p", target: self),
+            item("Print This Chapter…", #selector(printChapter(_:)), "p", [.command, .shift], target: self),
+            item("Title Page and Header…", #selector(editTitlePage(_:)), target: self), sep(),
             item("Close Window", #selector(NSWindow.performClose(_:)), "w"),
         ])
         let spelling = NSMenu(title: "Spelling")

@@ -53,6 +53,8 @@ export const api = {
   prefWrite: (name, text) => call("prefWrite", { name, text }),
   // Mac app only: asks where to save a copy of some text (Export…).
   exportText: (name, text) => call("exportText", { name, text }),
+  // Mac app only: shows the Mac's print window for a manuscript (manuscript.js). {parts, header, font, title}
+  print: job => call("print", job),
   // Asks which file to read in (Import…): resolves to {status: 200, text, name}, or status 204 if cancelled.
   importText: () => native ? call("importText", {}) : pickFile(),
   // Tells the Mac app about unsaved edits (it shows a dot in the window's close button). Ignored in a browser.

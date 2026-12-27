@@ -61,6 +61,16 @@ Format ▸ Smart Quotes (on by default) makes every straight " or ' you put in c
 
 Quotes already in the file are left as they are. Format ▸ Make Straight Quotes Curly turns all of them curly in the chapter that's open, or in the notes or breakdown sheet if you're typing there. Undo takes it back in one step, and the file changes only when you save.
 
+## Printing
+
+File ▸ Print Manuscript… (⌘P) prints the whole book, and Print This Chapter… (⇧⌘P) the open one, straight to the Mac's print window, where you can also choose pages, or save a PDF. Changes you haven't saved yet are included.
+
+The book is laid out as the manuscript export does it: a title page with the word count, the opening quote (the "00_" files in Index.md), then each chapter three inches down a new page, in Index.md's order, with a running header and page numbers. It prints in Times New Roman, or in Courier New if View ▸ Courier New is on. Notes, breakdown sheets, highlights and spelling marks never print. One chapter by itself has no title page, and its pages start at 1.
+
+- **The title page and the header.** Do Tell asks what they should say the first time you print, and remembers it on this Mac, outside the book's folder. File ▸ Title Page and Header… changes it.
+- **Double-sided.** In the print window, tick "Start each chapter on a right-hand page (for double-sided)" to add blank pages where they're needed. Do Tell remembers the tick. The Double-sided switch above it is the Mac's own, and starts out as your printer is set, so check it before printing single-sided. The blank pages don't change the page numbers.
+- **Only some pages.** The print window counts sheets from the title page, so the page numbered 1 is usually its page 3. The preview shows which is which.
+
 ## Paragraphs
 
 Return starts a new paragraph, and pressing it twice makes a scene break. Backspace at the start of a paragraph, or Delete at the end of one, joins it to its neighbor in one press. **Shift-Return** adds a line break inside a paragraph.

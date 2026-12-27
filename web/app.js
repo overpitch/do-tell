@@ -29,6 +29,7 @@ import { initPrep, savePrep, prepUnsaved, prepView } from "./prep.js";
 import { initThemes, saveThemes, watchThemes, themesUnsaved, themesView } from "./themes.js";
 import { openDefects, syncHeadings, sameApartFromHeading, templateText, initSheet, ensureSheet, showSheet, saveSheets, watchSheets, unsavedSheets, saveTemplates, unsavedTemplates, renamed as sheetsRenamed, editTemplate, closeTemplate, editingTemplate, sheetView, questionsView, newSheetText } from "./sheet.js";
 import { steadyMouse } from "./steady.js";
+import { wholeBook, oneChapter } from "./manuscript.js";
 import { initSearch, setSearchOpen, focusSearch, refreshSearch, step as stepSearch, foundIn } from "./searchpanel.js";
 
 const $ = id => document.getElementById(id);
@@ -593,6 +594,52 @@ async function saveCopy() {
   const r = await api.exportText(nameOf(current) + ".md", joinChapter(d.parts, bodyOf(d), notesOf(d)));
   if (r.status === 200) showStatus("Copy saved");
   else if (r.status !== 204) alert("Do Tell couldn't save the copy: " + (r.error || "unknown problem"));
+}
+
+// ---------- printing (Mac app) ----------
+// File ▸ Print Manuscript… and Print This Chapter…: in manuscript format, with the edits you haven't saved yet.
+// What the title page and the top of each page say is asked once, then remembered on this computer (never in the book's folder):
+// your name and address for every book, the title and the header for this one.
+async function printDetails(ask) {
+  const r = await api.prefRead("print");
+  let kept = {};
+  try { kept = JSON.parse(r.text) || {}; } catch {}
+  const mine = (kept.books || {})[book.folder];
+  if (mine && !ask) return { contact: kept.contact || "", ...mine };
+  const a = await showDialog({ title: "Title Page and Header", text: "For printing. Do Tell keeps these on this Mac, not in the book’s folder.",
+    fields: [
+      { name: "contact", label: "Your name and address", hint: "Top left of the title page, one line for each", rows: 5, value: kept.contact },
+      { name: "titles", label: "Title", hint: "Under it, a line such as “A Novel by” and your name", rows: 2, value: mine ? mine.titles : book.title },
+      { name: "header", label: "Top of every page", hint: "Usually Surname / Short Title. The page number is added after it.", value: mine ? mine.header : "" },
+    ], buttons: [{ label: ask ? "Save" : "Continue", value: "ok", kind: "primary" }] });
+  if (a.button !== "ok") return null;
+  const { contact, titles, header } = a.fields, own = { titles, header: header.trim().replace(/\s*\/$/, "") };
+  const w = await api.prefWrite("print", JSON.stringify({ ...kept, contact, books: { ...kept.books, [book.folder]: own } }, null, 1));
+  if (w.status !== 200) alert("Do Tell couldn't keep the title page: " + (w.error || "unknown problem"));
+  return { contact, ...own };
+}
+let printing = false;
+async function printOut(what, extra = {}) {   // what: "book", or "chapter" for the one that's open
+  if (printing || !current || document.querySelector(".modal-wrap")) return;
+  printing = true;
+  try {
+    const page = await printDetails(false);
+    if (!page) return;
+    const chapters = book.chapters.filter(p => docs.has(p));
+    let parts;
+    if (what === "chapter") parts = oneChapter(bodyOf(docs.get(current)), book.chapters.indexOf(current) + 1);
+    else {
+      // The opening quote: the "00_" files, in Index.md's order (or by name).
+      const idx = book.indexPath ? await api.read(book.indexPath) : null;
+      const names = (idx && idx.exists ? parseIndex(idx.text).scenes : (await api.list(book.sceneDir)).files.sort()).filter(n => n.startsWith("00_"));
+      const front = (await Promise.all(names.map(n => api.read(file((book.sceneDir ? book.sceneDir + "/" : "") + n))))).filter(r => r.exists).map(r => r.text);
+      parts = wholeBook({ front, chapters: chapters.map(p => bodyOf(docs.get(p))), page });
+    }
+    const r = await api.print({ parts, header: page.header, font: flag("courier") ? "Courier New" : "Times New Roman",
+      whole: what !== "chapter", title: what === "chapter" ? titleOf(nameOf(current)) : book.title, ...extra });
+    if (r.status !== 200 && r.status !== 204) alert("Do Tell couldn't print: " + (r.error || "unknown problem"));
+    return r;
+  } finally { printing = false; }
 }
 const unsavedNames = () => [...docs.values()].filter(isDirty).map(d => nameOf(d.path)).concat(unsavedSheets().map(s => nameOf(s.path).replace(/\.md$/, "")), prepUnsaved() ? ["Prep"] : [], themesUnsaved() ? ["Themes"] : [], todoUnsaved() ? ["To Do"] : [], checklistUnsaved() ? ["1st Draft"] : [], bibleUnsaved() ? ["Wiki"] : [], unsavedTemplates());
 
@@ -1581,6 +1628,7 @@ window.tell = { about: (version, zoom) => showAbout({ name: "Do Tell", version, 
   addBookWord: word => addToDictionary(word), editDictionary,
   restoreGrammar: restoreIgnoredGrammar,
   format: name => format(focusedView(), name), toggleFlag, flag, showZoom, saveCopy, unsavedNames,
+  print: printOut, editTitlePage: () => { if (!document.querySelector(".modal-wrap")) printDetails(true); },
   toggleSheet: () => toggleTab("breakdown"), sheetView,
   editTemplate: () => editTemplateOn("sheet"),
   toggleQuestions: () => toggleTab("design"), questionsView,
