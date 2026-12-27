@@ -96,6 +96,11 @@ body.tab-defects .ch .todo.some,body.tab-todo .ch .todo.some,body.tab-checklist 
 .ch.lift{opacity:.55}
 .ch.drop-before{box-shadow:inset 0 2px 0 var(--accent)}
 .ch.drop-after{box-shadow:inset 0 -2px 0 var(--accent)}
+/* Only while the list is being measured (namesFit in app.js): each row as wide as it could need to be. */
+#chapter-list.fitting .ch{width:max-content;font-weight:600}
+#chapter-list.fitting .name{flex:none;overflow:visible}
+#chapter-list.fitting .mark{display:block;min-width:9px}
+#chapter-list.fitting .todo:not(:empty){display:inline-block !important;flex:none;min-width:8px;padding:0 5px;font:600 11px/17px var(--ui);font-variant-numeric:tabular-nums}
 #chapter-list .hint{color:var(--mut);font-size:12.5px;margin:10px 10px 0}
 #chapter-list .sect{margin:18px 10px 4px}
 #chapter-list .undo{display:block;margin:10px 10px 0;font-size:12.5px}

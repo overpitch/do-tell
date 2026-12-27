@@ -103,8 +103,46 @@ await dragList(900);
 ok("the list stops before the page or the tools get too narrow", L() <= 380 && L() > 312 && box(page).width >= 359 && wide() >= 312 && first(), L() + " " + box(page).width + " " + wide());
 await dragList(-900);
 ok("and never gets too narrow itself", L() === 180 && !inside().length && first(), L() + " " + inside().slice(0, 3));
-$("split-list").dispatchEvent(new MouseEvent("dblclick", { bubbles: true })); await sleep(500);
-ok("a double-click goes back to its usual width", L() === 232 && !localStorage.getItem("tell-width-names"), L());
+const twice = async () => { $("split-list").dispatchEvent(new MouseEvent("dblclick", { bubbles: true })); await sleep(500); };
+const names = () => [...document.querySelectorAll("#chapter-list .name")], cut = () => names().filter(n => n.scrollWidth > n.clientWidth).map(n => n.textContent);
+// A long name in place of the first one, and one count beside it.
+const long = "The Night the Harbor Lights Went Out"; names()[1].textContent = long;
+await twice();
+const fit = L();
+ok("a double-click fits the chapter names", fit > 232 && fit < 380 && !cut().length && first(), fit + " " + cut());
+ok("and remembers that width", localStorage.getItem("tell-width-names") === fit + " fit", localStorage.getItem("tell-width-names"));
+const row = names()[1].closest(".ch"); row.classList.add("current"); row.querySelector(".mark").textContent = "•"; await sleep(100);
+ok("the name still fits in bold with the unsaved dot", !cut().length, cut());
+row.classList.remove("current"); row.querySelector(".mark").textContent = "";
+$("chapters").style.width = fit - 60 + "px"; await sleep(100);
+ok("and there's little room to spare", cut().length > 0, names()[1].clientWidth);
+$("chapters").style.width = "";
+await twice();
+ok("a second double-click goes back to its usual width", L() === 232 && !localStorage.getItem("tell-width-names"), L());
+names()[1].textContent = long;
+await twice();
+ok("a third fits the names again", L() === fit, L());
+await dragList(-60); await twice();
+ok("after dragging, a double-click fits the names", L() === fit, L());
+await twice();
+ok("and the next goes back to the usual width", L() === 232, L());
+// A list long enough to scroll at one width and not at the other must still go back and forth between the same two.
+const spacer = document.createElement("div"); $("chapter-list").append(spacer);
+spacer.style.height = $("chapter-list").clientHeight - spacer.offsetTop + $("chapter-list").offsetTop - 20 + "px";
+const seen = [];
+for (let i = 0; i < 6; i++) { await twice(); seen.push(L()); }
+ok("double-clicks always switch between two widths", new Set(seen).size === 2 && seen[1] === 232 && seen[5] === 232, seen);
+spacer.remove();
+names().forEach(n => { n.textContent = "Dusk"; }); await twice();
+ok("short names make a narrower list", L() < 232 && L() >= 180 && !cut().length, L());
+await twice();
+ok("and back to the usual width", L() === 232, L());
+for (const t of ["defects", "checklist", "todo"]) {
+  await show(t); await twice();
+  ok(`no name is cut short on ${t}`, !cut().length, L() + " " + cut());
+  await twice();
+}
+await show("highlights");
 $("split-list").focus();
 $("split-list").dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true, cancelable: true })); await sleep(200);
 ok("→ on it widens the list, and doesn't change chapters", L() === 248 && tell.current() === here, L());

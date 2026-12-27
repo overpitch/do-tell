@@ -1461,7 +1461,8 @@ document.querySelector(".tabs").addEventListener("keydown", e => {
   $("tab-" + next).focus();
 });
 // ---------- the borders on either side of the page ----------
-// Drag one, or focus it and use ← and →; a double-click goes back to the usual width. The chapter list has one width. The tabs you
+// Drag one, or focus it and use ← and →; a double-click goes back to the usual width (on the chapter list's border it goes back and forth
+// between that and just wide enough for every name). The chapter list has one width. The tabs you
 // write in (and the wiki), the tabs you read, and Design each remember their own. The style sheet has the usual widths and the limits.
 const widthKind = () => { const t = shownTab(); return t === "design" ? "design" : ["themes", "prep", "breakdown", "bible"].includes(t) ? "write" : "read"; };
 function setWidth(kind, px) {   // no width: back to the usual one
@@ -1474,13 +1475,35 @@ for (const kind of ["names", "read", "write", "design"]) {
   const px = parseInt(store.get("width-" + kind), 10);
   if (px > 0) document.body.style.setProperty(`--${kind}-w`, px + "px");
 }
-// split: the border; column: what it makes wider; way: 1 if moving right widens it, -1 if moving left does; kindOf: which width it sets
-function dragBorder(split, column, way, kindOf) {
+// The narrowest the chapter list can be with every name in full: with the open chapter's name in bold, the dot for unsaved changes,
+// and the widest count that Defects, 1st Draft or To Do would show beside each one, so that no tab or edit cuts a name short.
+function namesFit() {
+  const el = $("chapter-list"), rows = [...el.querySelectorAll(".ch[data-open]")], were = [];
+  if (!rows.length) return 0;
+  for (const r of rows) {
+    const p = r.dataset.open, c = checklistOf(p), todo = r.querySelector(".todo");
+    were.push(todo.textContent);
+    todo.textContent = [openDefects(p) - fixedDefects(p), openTodos(p), c ? (c.done === c.of ? "✓" : `${c.done}/${c.of}`) : ""]
+      .map(n => n ? String(n) : "").reduce((a, b) => b.length > a.length ? b : a);
+  }
+  el.classList.add("fitting");
+  const widest = Math.max(...rows.map(r => r.getBoundingClientRect().width));
+  el.classList.remove("fitting");
+  rows.forEach((r, i) => { r.querySelector(".todo").textContent = were[i]; });
+  const s = getComputedStyle(el), col = $("chapters"), px = Math.ceil(widest + parseFloat(s.paddingLeft) + parseFloat(s.paddingRight) + col.offsetWidth - col.clientWidth);
+  col.style.width = px + "px";   // at that width, does the list need a scrollbar? (Not at the width it has now: a narrower one wraps more.)
+  const bar = el.offsetWidth - el.clientWidth;
+  col.style.width = "";
+  return px + bar;
+}
+// split: the border; column: what it makes wider; way: 1 if moving right widens it, -1 if moving left does; kindOf: which width it sets;
+// fit: a second width, which a double-click goes to unless the last one did
+function dragBorder(split, column, way, kindOf, fit) {
   const width = () => Math.round(column.getBoundingClientRect().width);
-  const keep = kind => {   // what fits is what's remembered, not how far past the limit the mouse went
+  const keep = (kind, how = "") => {   // what fits is what's remembered, not how far past the limit the mouse went
     const px = width();
     document.body.style.setProperty(`--${kind}-w`, px + "px");
-    store.set("width-" + kind, String(px));
+    store.set("width-" + kind, px + how);
   };
   let drag = null;
   split.addEventListener("pointerdown", e => {
@@ -1491,13 +1514,15 @@ function dragBorder(split, column, way, kindOf) {
     split.classList.add("held");
     document.body.classList.add("sizing");
   });
-  split.addEventListener("pointermove", e => {
+  const follow = e => {
     if (!drag || e.pointerId !== drag.id) return;
     const by = way * (e.clientX - drag.x);
     if (!drag.moved && Math.abs(by) < 3) return;
     drag.moved = true;
     setWidth(drag.kind, Math.max(1, Math.round(drag.from + by)));
-  });
+  };
+  split.addEventListener("pointermove", follow);
+  split.addEventListener("pointerup", follow);   // where it was let go, even if the last move never arrived
   const end = e => {
     if (!drag || e.pointerId !== drag.id) return;
     if (drag.moved) keep(drag.kind);
@@ -1506,7 +1531,12 @@ function dragBorder(split, column, way, kindOf) {
     document.body.classList.remove("sizing");
   };
   for (const type of ["pointerup", "pointercancel", "lostpointercapture"]) split.addEventListener(type, end);
-  split.addEventListener("dblclick", () => { const kind = kindOf(); store.set("width-" + kind, ""); setWidth(kind); });
+  split.addEventListener("dblclick", () => {
+    const kind = kindOf(), snug = fit && !/fit$/.test(store.get("width-" + kind) || "") ? fit() : 0;
+    if (snug) { setWidth(kind, snug); keep(kind, " fit"); return; }
+    store.set("width-" + kind, "");
+    setWidth(kind);
+  });
   split.addEventListener("keydown", e => {
     if ((e.key !== "ArrowLeft" && e.key !== "ArrowRight") || e.metaKey || e.ctrlKey || e.altKey) return;
     e.preventDefault();
@@ -1516,7 +1546,7 @@ function dragBorder(split, column, way, kindOf) {
   });
 }
 dragBorder($("split"), $("tools"), -1, widthKind);
-dragBorder($("split-list"), $("chapters"), 1, () => "names");
+dragBorder($("split-list"), $("chapters"), 1, () => "names", namesFit);
 $("toggle-list").onclick = () => setList(ui.hideList);
 $("toggle-tools").onclick = () => setTools(!shownTab());
 $("open-search").onclick = openSearch;
