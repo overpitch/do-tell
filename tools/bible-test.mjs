@@ -140,13 +140,13 @@ is("and a current file is left alone", B.upgrade(t), t);
 const texts = [{ title: "Harbor", text: "She shook out her black\nhair. “*Red*, once,” said Mara’s aunt. She wore a red cap." }, { title: "Fog", text: "Mara tied her red braid. A loose hair fell." }];
 const on = (x, n = "Mara Voss") => B.findPage(B.parseBible(x), n);
 let v = B.addPage("", "character", "Mara Voss", ["Mara"]);
-v = B.setKnown(B.setKnown(B.setKnown(v, "Mara Voss", "Limp", ""), "Mara Voss", "hair", "red: going  gray"), "Mara Voss", "Age", "34");
-is("facts are lines in the file, the usual ones first", v.split("\n").filter(l => l.startsWith("- Known")), ["- Known: Age: 34", "- Known: hair: red: going gray", "- Known: Limp:"]);
-is("and read back", on(v).known, [{ label: "Age", value: "34" }, { label: "hair", value: "red: going gray" }, { label: "Limp", value: "" }]);
+v = B.setKnown(B.setKnown(B.setKnown(v, "Mara Voss", "Limp", ""), "Mara Voss", "looks", "red: going  gray"), "Mara Voss", "Age", "34");
+is("facts are lines in the file, the usual ones first", v.split("\n").filter(l => l.startsWith("- Known")), ["- Known: Age: 34", "- Known: looks: red: going gray", "- Known: Limp:"]);
+is("and read back", on(v).known, [{ label: "Age", value: "34" }, { label: "looks", value: "red: going gray" }, { label: "Limp", value: "" }]);
 is("a usual one goes when emptied, one you named stays until it's taken off", [on(B.setKnown(v, "Mara Voss", "Age", " ")).known.length, on(B.setKnown(v, "Mara Voss", "Limp", "")).known.length, on(B.dropKnown(v, "Mara Voss", "limp")).known.length], [2, 3, 2]);
 const say = "“her red braid” in Fog, but “her black hair” in Harbor";
-const items = [{ page: "Mara", label: "hair", quote: "her red braid", chapter: "Fog" }, { page: "Mara", label: "Hair", quote: "her black hair", chapter: "harbor" }, { page: "Mara", label: "Hair", quote: "\"Red, once,\" said Mara's aunt", chapter: "Harbor" },
-  { page: "Mara", label: "Hair", quote: "her blue hair", chapter: "Fog" }, { page: "Nobody", label: "Hair", quote: "her red braid", chapter: "Fog" }, { page: "Mara", label: "Hair", quote: "her red braid", chapter: "Nowhere" }, { page: "Mara", check: say }, { page: "Mara", check: "“her blue hair” in Fog" }];
+const items = [{ page: "Mara", label: "looks", quote: "her red braid", chapter: "Fog" }, { page: "Mara", label: "Looks", quote: "her black hair", chapter: "harbor" }, { page: "Mara", label: "Looks", quote: "\"Red, once,\" said Mara's aunt", chapter: "Harbor" },
+  { page: "Mara", label: "Looks", quote: "her blue hair", chapter: "Fog" }, { page: "Nobody", label: "Looks", quote: "her red braid", chapter: "Fog" }, { page: "Mara", label: "Looks", quote: "her red braid", chapter: "Nowhere" }, { page: "Mara", check: say }, { page: "Mara", check: "“her blue hair” in Fog" }];
 const r = B.addFound(v, items, texts), w2 = r.text;
 is("only quotes that are in their chapter are added", [r.added.length, r.left.map(l => l.why)], [4, ["not in the chapter word for word", "no page has this name", "no chapter has this name", "a passage it quotes isn't in the chapters"]]);
 is("and what you wrote stays as it was", on(w2).known, on(v).known);
@@ -162,8 +162,8 @@ is("and not once it's not a problem", [said(B.setFacts(w2, "Mara Voss", "Not a p
 const moved = on(B.renameChapters(w2, ["01 Fog", "02 Harbor"], ["01 Harbor", "02 Quay"]));
 is("renamed chapters are followed, even ones that trade names", [moved.found.map(f => f.chapter), moved.toCheck], [["Harbor", "Quay", "Quay"], ["“her red braid” in Harbor, but “her black hair” in Quay"]]);
 let two = B.setKnown(B.setKnown(B.addPage(w2, "character", "Maria Vos"), "Maria Vos", "Age", "36"), "Maria Vos", "Eyes", "green");
-two = on(B.mergePages(B.addFound(two, [{ page: "Maria Vos", label: "Hair", quote: "A loose hair", chapter: "Fog" }], texts).text, "Mara Voss", "Maria Vos"));
-is("merging keeps both pages' facts and quotes", [two.known.map(k => k.label + "=" + k.value), two.found.length, two.about], [["Age=34", "hair=red: going gray", "Eyes=green", "Limp="], 4, "Age: 36 (from the page for Maria Vos)"]);
+two = on(B.mergePages(B.addFound(two, [{ page: "Maria Vos", label: "Looks", quote: "A loose hair", chapter: "Fog" }], texts).text, "Mara Voss", "Maria Vos"));
+is("merging keeps both pages' facts and quotes", [two.known.map(k => k.label + "=" + k.value), two.found.length, two.about], [["Age=34", "looks=red: going gray", "Eyes=green", "Limp="], 4, "Age: 36 (from the page for Maria Vos)"]);
 const odd = "- Found: a coin\n- Known: nothing";
 is("writing that only looks like a fact stays writing", [on(B.setAbout(w2, "Mara Voss", odd)).about, B.parseBible("## Characters\n\n### Ann\n\n- Found: a coin\n").pages[0].about], [odd, "- Found: a coin"]);
 }

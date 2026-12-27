@@ -43,7 +43,7 @@ export const KINDS = [["character", "Characters"], ["group", "Groups"], ["place"
 const YEARS = "Chapter years", NOT_NAMES = "Not names", NOT_SAME = "Not the same";
 const FACTS = ["Also called", "When", "Born", "Died", "Moves through time", "Known", "Found", "Also in", "To check", "Not a problem", "Not needed"];
 // The facts every character's page has a place for. Any other can be added by name.
-export const USUAL = ["Age", "Build", "Hair", "Eyes", "Other looks", "Work", "Family"];
+export const USUAL = ["Age", "Build", "Looks", "Eyes", "Work", "Family"];
 const FOUND = /^([^:“”]+): “(.+)”, in (.+)$/;
 const foundLine = f => `${f.label}: “${f.quote}”, in ${f.chapter}`;
 const FACT = new RegExp(`^[-*+][ \\t]+(${FACTS.join("|")}):[ \\t]*(.*?)[ \\t]*$`, "i");
