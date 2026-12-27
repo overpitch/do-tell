@@ -399,8 +399,17 @@ final class ManuscriptView: NSView {
             func room() -> Int { max(0, Int(((bottom - y - single) / pitch + 0.001).rounded(.down)) + 1) }
             open()
             y += numbered ? 3 * inch : pitch
-            for b in part["blocks"] as? [[String: Any]] ?? [] {
+            let blocks = part["blocks"] as? [[String: Any]] ?? []
+            func keeps(_ i: Int) -> Bool { blocks.indices.contains(i) && blocks[i]["keep"] as? Bool == true }
+            for (i, b) in blocks.enumerated() {
                 var rest = lines(b)[...]
+                // A header partway through goes whole to the next page if it and two lines of what follows don't fit here.
+                if keeps(i), !keeps(i - 1), i > 1, y > top {
+                    var need = 0, k = i
+                    while keeps(k) { need += lines(blocks[k]).count; k += 1 }
+                    if k < blocks.count { need += min(2, lines(blocks[k]).count) }
+                    if need > room() { pages.append(page); open() }
+                }
                 while !rest.isEmpty {
                     var n = min(room(), rest.count)
                     if n < rest.count {

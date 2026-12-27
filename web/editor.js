@@ -15,6 +15,7 @@ import { readability } from "./readability.js";
 import { spaceTyped, oneSpaced } from "./spaces.js";
 import { curlRange } from "./quotes.js";
 import { needsBlank, missingBlanks } from "./breaks.js";
+import { RULE } from "./manuscript.js";
 import { KEYS, format, formatStyles } from "./format.js";
 export { undo, redo, openSearchPanel };
 
@@ -118,21 +119,23 @@ const blankLine = Decoration.line({ class: "blank" });
 // Blank lines, read the way your manuscript export (Smooth/export/build.py) reads them:
 // - the one blank line markdown needs between paragraphs: drawn thin (no gap on a manuscript page);
 // - two or more in a row: a scene break, which manuscript format shows as a centered "#";
-// - right after the bold dateline lines at the top: one empty line, ending the heading;
+// - right after a header (below): one empty line, ending it, and never a "#";
+// - one between two lines of a header: drawn thin;
 // - at the very start or end of the chapter: nothing.
 // Outside manuscript format, every blank line past the first shows at full height.
 const DATELINE = /^\*\*[^*]+\*\*$/;
 const blank = (doc, n) => !doc.line(n).text.trim();
-// Is line n one of the bold dateline lines at the top of the chapter?
-function topDateline(doc, n) {
-  if (!DATELINE.test(doc.line(n).text.trim())) return false;
-  let seen = false;
-  for (let k = 1; k < n; k++) {
-    if (blank(doc, k)) { if (seen) return false; continue; }
-    if (!DATELINE.test(doc.line(k).text.trim())) return false;
-    seen = true;
+// Is line n part of a header? That's lines bold from end to end, at the top of the chapter or right after a scene break
+// (two or more blank lines, or a line with only "#" or "***"), one under another or with one blank line between.
+// A bold line anywhere else is ordinary text. manuscript.js reads them the same way for printing.
+function inHeader(doc, n) {
+  while (DATELINE.test(doc.line(n).text.trim())) {
+    let k = n - 1;
+    while (k > 0 && blank(doc, k)) k--;
+    if (!k || n - k > 2 || RULE.test(doc.line(k).text.trim())) return true;
+    n = k;
   }
-  return true;
+  return false;
 }
 // What a blank line is: "sep", "extra" (full height), "break" (the "#" line), "gap" (after the heading), "edge".
 function blankKind(doc, n) {
@@ -140,14 +143,14 @@ function blankKind(doc, n) {
   while (s > 1 && blank(doc, s - 1)) s--;
   while (e < doc.lines && blank(doc, e + 1)) e++;
   if (s === 1 || e === doc.lines) return "edge";
-  if (topDateline(doc, s - 1)) return n === s ? "gap" : "edge";
+  if (inHeader(doc, s - 1) && !(s === e && DATELINE.test(doc.line(e + 1).text.trim()))) return n === s ? "gap" : "edge";
   if (n === s) return "sep";
   return n === s + 1 ? (e > s ? "break" : "sep") : "extra";
 }
 // The first paragraph of the chapter, or after the heading or a scene break, isn't indented.
 function firstParagraph(doc, n) {
   if (n === 1) return true;
-  if (!blank(doc, n - 1)) return topDateline(doc, n - 1);
+  if (!blank(doc, n - 1)) return inHeader(doc, n - 1);
   const k = blankKind(doc, n - 1);
   return k === "edge" || k === "gap" || k === "break" || k === "extra";
 }
@@ -196,7 +199,7 @@ function decorateLine(line, showMarks, b, doc) {
   }
 
   if (a.dateline) b.add(line.from, line.from, datelineLine);
-  if (a.dateline && topDateline(doc, line.number)) b.add(line.from, line.from, topLine);
+  if (a.dateline && inHeader(doc, line.number)) b.add(line.from, line.from, topLine);
   let j = 0;
   while (j < raw.length) {
     let k = j + 1;

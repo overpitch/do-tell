@@ -56,7 +56,7 @@ The yellow and red use the rule published for the Hemingway Editor's web page, w
 
 View ▸ Manuscript Format (on by default) shows the chapter the way William Shunn's modern manuscript format sets a page: Times New Roman 12 point (View ▸ Courier New switches the font), double-spaced, each paragraph's first line indented half an inch, ragged right, on a letter-size page with one-inch margins. It changes only how the text looks, never the file.
 
-In manuscript format the chapter is also laid out the way the manuscript export (Smooth/export/build.py) lays it out: "Chapter N" at the top of the page (only the export drops it about three inches down, for paper submissions), the bold dateline lines at the top centered and plain, then one empty line; two or more blank lines in a row show as a centered "#" scene break; the first paragraph of a chapter and after a scene break isn't indented. The one blank line markdown needs between paragraphs takes no space, and the arrow keys step over it.
+In manuscript format the chapter is also laid out the way the manuscript export (Smooth/export/build.py) lays it out: "Chapter N" at the top of the page (only the export drops it about three inches down, for paper submissions), the header centered and plain, then one empty line; two or more blank lines in a row show as a centered "#" scene break; the first paragraph of a chapter and after a scene break isn't indented. The one blank line markdown needs between paragraphs takes no space, and the arrow keys step over it.
 
 Format ▸ Smart Quotes (on by default) makes every straight " or ' you put in curly: typed, pasted, or put in by a spelling or grammar correction. After a dash, a quote closes the dialog that's open ("But I—") or starts a new one. Clipped words such as 'em and '90s are recognized in pasted text. Quotes inside tags, `code` and link addresses stay straight.
 
@@ -74,6 +74,8 @@ The book is laid out as the manuscript export does it: a title page with the wor
 - **Only some pages.** The print window counts sheets from the title page, so the page numbered 1 is usually its page 3. The preview shows which is which.
 
 ## Paragraphs
+
+**Headers.** Lines that are bold from end to end, at the top of a chapter or right after a scene break, are a header: the place, the time and the date, say, each on its own line. They're centered, on screen and in print. Press Return or Shift-Return between them. A bold line anywhere else is ordinary text.
 
 Return starts a new paragraph, and pressing it twice makes a scene break. Backspace at the start of a paragraph, or Delete at the end of one, joins it to its neighbor in one press. **Shift-Return** adds a line break inside a paragraph.
 

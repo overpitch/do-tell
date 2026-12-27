@@ -60,7 +60,7 @@ export function runs(text) {
 // ---------- a chapter ----------
 const block = (text, more = {}) => ({ runs: typeof text === "string" ? runs(text) : text, align: "left", indent: 0, inset: 0, ...more });
 const SCENE = () => block([["#", ""]], { align: "center" });
-const RULE = /^(?:\\?#|(?:-[ \t]*){3,}|(?:\*[ \t]*){3,}|(?:_[ \t]*){3,})$/;   // a line of its own that means a scene break
+export const RULE = /^(?:\\?#|(?:-[ \t]*){3,}|(?:\*[ \t]*){3,}|(?:_[ \t]*){3,})$/;   // a line of its own that means a scene break
 const LIST = /^[ \t]*(?:[-*+•]|\d{1,3}[.)])[ \t]+\S/;
 
 // The chapter's own text: no frontmatter, notes or comments, and one space wherever there are several. A line break made
@@ -74,29 +74,38 @@ export function clean(raw) {
 const joined = lines => lines.map(l => l.trim()).join("\n").replace(/\\\n|\n/g, m => (m === "\n" ? " " : "\n")).replace(/\\$/, "");
 
 export function chapterBlocks(raw, heading) {
-  let text = clean(raw);
+  const text = clean(raw);
   const out = heading ? [block([[heading, ""]], { align: "center" })] : [];
-  // The bold date lines at the top belong to the heading: centered and plain, then one empty line.
-  const top = text.match(TOP);
-  if (top) {
-    for (const m of top[0].matchAll(/\*\*([^*\n]+)\*\*/g)) out.push(block(m[1].trim(), { align: "center" }));
-    text = text.slice(top[0].length).trim();
-  }
-  if (out.length) out.push(block([]));
-  let scene = false, begun = false;
+  // A header is lines bold from end to end, at the top or right after a scene break: centered and plain, then one empty
+  // line. editor.js shows them by the same rule. keep: stays on the same page as what follows it.
+  let scene = false, begun = false, head = !!heading;
   // Two or more empty lines in a row are a scene break, as is a line with only "#" or "***".
   text.split(/(\n(?:[ \t]*\n)+)/).forEach((p, i) => {
     if (i % 2) { if (p.split("\n").length > 3) scene = true; return; }
     if (!p.trim()) return;
     if (RULE.test(p.trim())) { scene = true; return; }
-    if (scene && begun) out.push(SCENE());
+    let lines = p.split("\n");
+    let n = 0;   // how many of its lines are a header
+    if (!begun || scene || head) while (n < lines.length && HEADER.test(lines[n].trim())) n++;
+    const broke = scene && begun && !head;
+    if (broke) out.push({ ...SCENE(), ...(n && { keep: true }) });
     scene = false; begun = true;
-    const lines = p.split("\n"), h = p.match(/^ {0,3}#{1,6}[ \t]+([^\n]*?)[ \t]*#*$/);
+    if (n) {
+      for (const l of lines.slice(0, n)) out.push(block(l.trim().match(HEADER)[1].trim(), { align: "center", keep: true }));
+      head = true;
+      lines = lines.slice(n);
+      if (!lines.length) return;
+      p = lines.join("\n");
+    }
+    if (head) out.push(block([], { keep: true }));
+    head = false;
+    const h = p.match(/^ {0,3}#{1,6}[ \t]+([^\n]*?)[ \t]*#*$/);
     if (h) out.push(block(runs(h[1]).map(([t, s]) => [t, s.includes("b") ? s : "b" + s])));
     else if (lines.every(l => LIST.test(l))) for (const l of lines) out.push(block(l.trim().replace(/^[-*+][ \t]+/, "• "), { indent: .5 }));
     else if (lines.every(l => /^ {0,3}>/.test(l))) out.push(block(joined(lines.map(l => l.replace(/^ {0,3}>[ \t]?/, ""))), { inset: .5 }));
     else out.push(block(joined(lines), { indent: .5 }));
   });
+  if (head) out.push(block([]));
   return out;
 }
 
@@ -112,7 +121,8 @@ function frontBlocks(raw) {
   });
 }
 
-const TOP = /^(?:\*\*[^*\n]+\*\*(?:\n|$))+/;   // the bold date lines
+const HEADER = /^\*\*([^*\n]+)\*\*\\?$/;   // one line of a header; the "\\" is a ⇧Return after it
+const TOP = /^(?:\*\*[^*\n]+\*\*\\?(?:\n(?:[ \t]*\n)?|$))+/;   // the header at the top
 const wordsIn = raw => (clean(raw).replace(TOP, "").match(/\S+/g) || []).length;   // as the export counts: without them
 export const about = n => `about ${Math.max(1000, Math.round(n / 1000) * 1000).toLocaleString("en-US")} words`;
 const linesOf = s => String(s || "").split("\n").map(l => l.trim());

@@ -450,7 +450,7 @@ body.ms #editor .cm-line.dateline{text-indent:0}
 body.ms #editor .cm-line.blank{line-height:2px;font-size:2px}
 /* As the manuscript export lays a chapter out (100_Manuscript/Smooth/export/build.py):
    "Chapter N" at the top of the page (the export puts it three inches down; the app does not, it wastes space on screen),
-   the dateline lines under it centered and not bold, one empty line, then the text; a scene break
+   the header (inHeader in editor.js), there or after a scene break, centered and not bold, one empty line, then the text; a scene break
    (two or more blank lines) is a centered "#"; the first paragraph of the chapter and after a break isn't indented. */
 #title .chap{display:none}
 body.ms #title .file{display:none}

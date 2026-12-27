@@ -12,6 +12,7 @@ is("doing it twice changes nothing more", withBlanks(withBlanks("One.\nTwo.")), 
 is("after the date lines", withBlanks("**Rome**\n**Noon**\n\nOne.\nTwo."), "**Rome**\n**Noon**\n\nOne.\n\nTwo.");
 same("paragraphs and scene breaks as they should be", "One.\n\nTwo.\n\n\nThree.\n");
 same("date lines", "**Rome, 9 AD**\n**T minus 10**\n\nOne.\n");
+same("a second scene's header", "One.\n\n\n**Rome**\n**T minus 10**\n**A day. Late.**\n\n\nTwo.\n");
 same("a break made on purpose, with spaces", "One.  \nTwo.");
 same("a break made on purpose, with a backslash", "One.\\\nTwo.");
 same("verse", "The rain came down\nand took the road,\nand took the town.");
