@@ -109,7 +109,7 @@ is("and in the one after, with the year it means", ages("They want Tobin. He's a
 is("written with hyphens", ages("Mara, a 45-year-old woman, sat. Tobin, aged 12, ran."), [["Mara", 45, false, null], ["Tobin", 12, false, null]]);
 is("an age at some other time doesn't count", ages("When Mara was ten years old she ran. Mara drank a 30-year-old wine."), []);
 is("nor one that could be either's", ages("Mara met Tobin. He was 30 years old."), []);
-const P = x => ({ name: "Mara", kind: "character", born: "", died: "", travels: false, fine: [], ...x });
+const P = x => ({ name: "Mara", kind: "character", born: "", died: "", travels: false, toCheck: [], fine: [], ...x });
 const ch = [{ title: "Harbor", year: "1940", named: 2, ages: [] }, { title: "Fog", year: "1950", named: 1, ages: [{ page: "Mara", age: 45, rough: false, year: null }] }, { title: "End", year: "1950", named: 0, added: true }, { title: "Later", year: null, named: 4 }];
 const seen = p => B.checks(p, ch).map(c => [c.kind, c.chapters.map(c => c.title)]);
 is("named after dying, or there without being named", seen(P({ died: "1944" })), [["died", ["Fog", "End"]]]);
@@ -134,4 +134,36 @@ is("a new group joins the old part", B.addPage(early, "group", "Rope Guild").spl
 is("brought up to date, only the two headings change", B.upgrade(early), early.replace("# Story Bible", "# Wiki").replace("## Organizations", "## Groups"));
 is("line endings are kept", B.upgrade("# Story Bible\r\n\r\n## Organizations\r\n"), "# Wiki\r\n\r\n## Groups\r\n");
 is("and a current file is left alone", B.upgrade(t), t);
+
+// ---------- what's known ----------
+{
+const texts = [{ title: "Harbor", text: "She shook out her black\nhair. “*Red*, once,” said Mara’s aunt. She wore a red cap." }, { title: "Fog", text: "Mara tied her red braid. A loose hair fell." }];
+const on = (x, n = "Mara Voss") => B.findPage(B.parseBible(x), n);
+let v = B.addPage("", "character", "Mara Voss", ["Mara"]);
+v = B.setKnown(B.setKnown(B.setKnown(v, "Mara Voss", "Limp", ""), "Mara Voss", "hair", "red: going  gray"), "Mara Voss", "Age", "34");
+is("facts are lines in the file, the usual ones first", v.split("\n").filter(l => l.startsWith("- Known")), ["- Known: Age: 34", "- Known: hair: red: going gray", "- Known: Limp:"]);
+is("and read back", on(v).known, [{ label: "Age", value: "34" }, { label: "hair", value: "red: going gray" }, { label: "Limp", value: "" }]);
+is("a usual one goes when emptied, one you named stays until it's taken off", [on(B.setKnown(v, "Mara Voss", "Age", " ")).known.length, on(B.setKnown(v, "Mara Voss", "Limp", "")).known.length, on(B.dropKnown(v, "Mara Voss", "limp")).known.length], [2, 3, 2]);
+const say = "“her red braid” in Fog, but “her black hair” in Harbor";
+const items = [{ page: "Mara", label: "hair", quote: "her red braid", chapter: "Fog" }, { page: "Mara", label: "Hair", quote: "her black hair", chapter: "harbor" }, { page: "Mara", label: "Hair", quote: "\"Red, once,\" said Mara's aunt", chapter: "Harbor" },
+  { page: "Mara", label: "Hair", quote: "her blue hair", chapter: "Fog" }, { page: "Nobody", label: "Hair", quote: "her red braid", chapter: "Fog" }, { page: "Mara", label: "Hair", quote: "her red braid", chapter: "Nowhere" }, { page: "Mara", check: say }, { page: "Mara", check: "“her blue hair” in Fog" }];
+const r = B.addFound(v, items, texts), w2 = r.text;
+is("only quotes that are in their chapter are added", [r.added.length, r.left.map(l => l.why)], [4, ["not in the chapter word for word", "no page has this name", "no chapter has this name", "a passage it quotes isn't in the chapters"]]);
+is("and what you wrote stays as it was", on(w2).known, on(v).known);
+is("a second time adds nothing", B.addFound(w2, items, texts).text, w2);
+const off = B.dropFound(w2, "Mara Voss", on(w2).found[0], true);
+is("one taken off doesn't come back", [on(off).found.length, B.addFound(off, items, texts).text === off], [2, true]);
+is("unless it was only out of date", on(B.dropFound(w2, "Mara Voss", on(w2).found[0], false)).unneeded, []);
+is("a quote is found over a line break, but not inside a word", [B.findQuote(texts[0].text, "black hair"), B.findQuote("a redder cap", "red")], [{ from: 18, to: 28 }, null]);
+const said = (x, cs) => B.checks(on(x), cs.map(c => ({ ...c, year: null, named: 1 }))).map(c => c.say);
+is("a disagreement shows while both passages are there", [said(w2, texts), said(w2, texts.slice(1))], [[say], []]);
+is("and not once it's not a problem", [said(B.setFacts(w2, "Mara Voss", "Not a problem", [say]), texts), B.addFound(B.setFacts(B.setFacts(w2, "Mara Voss", "To check", []), "Mara Voss", "Not a problem", [say]), items, texts).added.length], [[], 0]);
+const moved = on(B.renameChapters(w2, ["01 Fog", "02 Harbor"], ["01 Harbor", "02 Quay"]));
+is("renamed chapters are followed, even ones that trade names", [moved.found.map(f => f.chapter), moved.toCheck], [["Harbor", "Quay", "Quay"], ["“her red braid” in Harbor, but “her black hair” in Quay"]]);
+let two = B.setKnown(B.setKnown(B.addPage(w2, "character", "Maria Vos"), "Maria Vos", "Age", "36"), "Maria Vos", "Eyes", "green");
+two = on(B.mergePages(B.addFound(two, [{ page: "Maria Vos", label: "Hair", quote: "A loose hair", chapter: "Fog" }], texts).text, "Mara Voss", "Maria Vos"));
+is("merging keeps both pages' facts and quotes", [two.known.map(k => k.label + "=" + k.value), two.found.length, two.about], [["Age=34", "hair=red: going gray", "Eyes=green", "Limp="], 4, "Age: 36 (from the page for Maria Vos)"]);
+const odd = "- Found: a coin\n- Known: nothing";
+is("writing that only looks like a fact stays writing", [on(B.setAbout(w2, "Mara Voss", odd)).about, B.parseBible("## Characters\n\n### Ann\n\n- Found: a coin\n").pages[0].about], [odd, "- Found: a coin"]);
+}
 process.exit(bad ? 1 : 0);

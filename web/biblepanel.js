@@ -62,7 +62,7 @@ function chaptersFor(p) {
   return ctx.chapters().map((path, i) => {
     const name = all[i], l = look(path), hits = l.hits.get(p.name) || [];
     return { path, name, n: i + 1, title: B.headingFor(name, all), label: `${i + 1} ${B.titleOf(name)}`, hits, named: hits.length,
-      added: added.has(name) && !hits.length, ages: l.ages.filter(a => a.page === p.name), ...B.chapterYear(bible(), name, all, l.text) };
+      text: l.text, added: added.has(name) && !hits.length, ages: l.ages.filter(a => a.page === p.name), ...B.chapterYear(bible(), name, all, l.text) };
   });
 }
 // How often the open page's name is in a chapter, for the chapter list.
@@ -220,7 +220,7 @@ function renderList() {
     if (!pages.length) continue;
     h += `<h3>${title}</h3>` + pages.map(p => {
       const cs = chaptersFor(p), wrong = B.checks(p, cs).length;
-      return `<button class="bible-row" data-page="${esc(p.name)}"><span class="who"><strong>${esc(p.name)}</strong><small>${esc(plain(p.about.split("\n")[0]))}</small></span>` +
+      return `<button class="bible-row" data-page="${esc(p.name)}"><span class="who"><strong>${esc(p.name)}</strong><small>${esc(plain(p.about.split("\n")[0]) || p.known.map(k => k.value).filter(Boolean).join(", "))}</small></span>` +
         (wrong ? `<span class="tocheck">${wrong} to check</span>` : "") + strip(cs) + `</button>`;
     }).join("");
   }
@@ -233,11 +233,42 @@ function fill() {
   const p = thisPage();
   if (!p || !about) return;
   for (const [id, v] of [["bible-when", p.when], ["bible-born", p.born], ["bible-died", p.died]]) if ($(id).value.trim() !== v) $(id).value = v;
+  fillKnown(p);
   if (about.page !== p.name || about.state.doc.toString().replace(/^(?:[ \t]*\n)+|\s+$/g, "") !== p.about) {
     about.page = p.name;
     about.setState(makePlainState(p.about, { styled: true, onSave: () => ctx.saveAll(),
       onChange: () => { if (page !== null) change(B.setAbout(text, page, about.state.doc.toString()), true); } }));
   }
+}
+
+// What's known: a line to write in for each fact, and under it what the chapters say, word for word.
+let quotes = [];
+const same = (a, b) => a.toLowerCase() === b.toLowerCase();
+function fillKnown(p) {
+  const el = $("bible-known"), usual = p.kind === "character" ? B.USUAL : [], labels = usual.slice();
+  for (const { label } of [...p.known, ...p.found]) if (!labels.some(l => same(l, label))) labels.push(label);
+  const key = [p.name, ...labels].join("\n");
+  if (el.key !== key) {
+    el.key = key;
+    el.innerHTML = labels.map(l => `<div class="known" data-label="${esc(l)}"><label><span>${esc(l)}</span><textarea rows="1" autocomplete="off"></textarea></label><div class="quotes"></div></div>`).join("");
+  }
+  for (const row of el.children) {
+    const box = row.querySelector("textarea"), k = p.known.find(k => same(k.label, row.dataset.label)), v = k ? k.value : "";
+    if (box.value.replace(/\s+/g, " ").trim() !== v) box.value = v;
+  }
+}
+function renderKnown(p, cs) {
+  fillKnown(p);
+  quotes = p.found.map(f => { const c = cs.find(c => same(c.title, f.chapter)); return { f, c, at: c && B.findQuote(c.text, f.quote) }; });
+  for (const row of $("bible-known").children) {
+    const label = row.dataset.label, k = p.known.find(k => same(k.label, label)), mine = quotes.map((q, i) => ({ ...q, i })).filter(q => same(q.f.label, label)).sort((x, y) => (x.c ? x.c.n : 999) - (y.c ? y.c.n : 999));
+    row.querySelector(".quotes").innerHTML = mine.map(({ f, at, i }) => `<div class="quote" data-i="${i}"><small>${esc(f.chapter)}</small>` +
+      (at ? `<button class="to" data-to title="Go to the passage">“${esc(f.quote)}”</button>` : `<span class="gone">“${esc(f.quote)}” <small>isn't in the chapter any more</small></span>`) +
+      (at && !(k && k.value.includes(f.quote)) ? `<button class="link" data-use title="Add these words to your own line">Use</button>` : "") +
+      `<button class="icon" data-drop aria-label="Take this quote off" title="Take this quote off">×</button></div>`).join("") +
+      (k && !k.value && !mine.length ? `<button class="link" data-drop-fact>Take “${esc(label)}” off</button>` : "");
+  }
+  $("bible-known-hint").hidden = !p.found.length;
 }
 
 function renderPage(p) {
@@ -255,15 +286,16 @@ function renderPage(p) {
   const odd = [p.born, p.died].filter(v => v && B.yearOf(v) === null);
   $("bible-unread").hidden = !odd.length;
   $("bible-unread").textContent = odd.length ? `Do Tell can't read ${listed(odd.map(v => `“${v}”`))} as a year, so it isn't checked. A year looks like 30 BC, 9 AD or 1910.` : "";
+  renderKnown(p, cs);
   wrongs = B.checks(p, cs);
   const n = wrongs.length;
   $("bible-warnings").innerHTML = n ? `<h3>${n === 1 ? "One thing" : n === 2 ? "Two things" : n + " things"} to check</h3>` + wrongs.map((w, i) => {
     const c = w.chapters[0], name = esc(p.name);
-    const say = w.kind === "order" ? `${name} died in ${esc(w.died)}, which is before the year of birth, ${esc(w.born)}.`
+    const say = w.kind === "said" ? esc(w.say) : w.kind === "order" ? `${name} died in ${esc(w.died)}, which is before the year of birth, ${esc(w.born)}.`
       : w.kind === "age" ? `${label(c)} gives ${name}'s age as ${w.rough ? "about " : ""}${w.age}. Born in ${esc(p.born)}, ${name} would be ${w.old > 0 ? w.old - 1 + " or " : ""}${w.old} in ${esc(w.year)}.`
       : `${name} ${w.kind === "died" ? "died" : "was born"} in ${esc(w.year)}, but is in ${listed(w.chapters.map(c => `${label(c)} (${esc(c.year)})`))}.`;
     return `<div class="bible-warn" data-i="${i}"><div>${say}</div>` + (w.kind === "order" ? "" :
-      `<div class="links"><button class="link" data-go>${w.kind === "age" ? "Go to the Passage" : "Go to " + esc(c.label)}</button><button class="link" data-fine>Not a Problem</button></div>`) + "</div>";
+      `<div class="links">${w.kind === "said" ? "" : `<button class="link" data-go>${w.kind === "age" ? "Go to the Passage" : "Go to " + esc(c.label)}</button>`}<button class="link" data-fine>Not a Problem</button></div>`) + "</div>";
   }).join("") : "";
   hitChapters = cs.filter(c => c.named || c.added);
   $("bible-where").textContent = `Named in ${cs.filter(c => c.named).length} of ${cs.length} chapters`;
@@ -350,6 +382,33 @@ function events() {
   });
   for (const [id, fact] of [["bible-when", "When"], ["bible-born", "Born"], ["bible-died", "Died"]]) on(id, "input", e => change(B.setFacts(text, page, fact, [e.target.value]), true));
   on("bible-travels", "change", e => change(B.setFacts(text, page, "Moves through time", e.target.checked ? ["yes"] : [])));
+  on("bible-known", "input", e => { const row = e.target.closest(".known"); if (row) change(B.setKnown(text, page, row.dataset.label, e.target.value), true); });
+  on("bible-known", "keydown", e => {
+    if (e.key !== "Enter" || e.isComposing) return;
+    e.preventDefault();   // each fact is one line, so Return goes to the next
+    const all = [...$("bible-known").querySelectorAll("textarea")], next = all[all.indexOf(e.target) + 1];
+    if (next) next.focus();
+  });
+  on("bible-known", "click", e => {
+    const row = e.target.closest(".known"), q = e.target.closest(".quote"), f = q && quotes[+q.dataset.i];
+    if (e.target.closest("[data-drop-fact]")) return change(B.dropKnown(text, page, row.dataset.label));
+    if (!f) return;
+    if (e.target.closest("[data-to]")) go(f.c.path, f.at);
+    if (e.target.closest("[data-drop]")) change(B.dropFound(text, page, f.f, !!f.at));
+    if (e.target.closest("[data-use]")) {
+      const had = thisPage().known.find(k => same(k.label, row.dataset.label));
+      change(B.setKnown(text, page, row.dataset.label, [had && had.value, f.f.quote].filter(Boolean).join("; ")));
+      row.querySelector("textarea").focus();
+    }
+  });
+  on("bible-add-fact", "click", async () => {
+    const name = page, r = await showDialog({ title: "Another fact", text: "What to call it, such as Voice, Scar, Drives or Afraid of. You write the fact itself on the page.", input: { placeholder: "Name of the fact" }, buttons: [{ label: "Add", value: "ok", kind: "primary" }] });
+    const label = r.button && r.input.replace(/[:“”\s]+/g, " ").trim();
+    if (!label || page !== name) return;
+    if (!thisPage().known.some(k => same(k.label, label))) change(B.setKnown(text, name, label, ""));
+    const row = [...$("bible-known").children].find(d => same(d.dataset.label, label));
+    if (row) row.querySelector("textarea").focus();
+  });
   // A click in the blank space under the text puts the cursor at its end.
   on("bible-about", "mousedown", e => {
     if (e.target !== e.currentTarget) return;
@@ -477,11 +536,17 @@ export function showCard(e, view) {
   const p = B.findPage(bible(), hit.page), cs = chaptersFor(p), n = B.checks(p, cs).length;
   const words = plain(p.about), short = words.length > 320 ? words.slice(0, 320).replace(/\s\S*$/, "") + "…" : words;
   const facts = p.kind === "event" ? p.when : p.kind !== "character" ? "" : [p.born && "born " + p.born, p.died && "died " + p.died].filter(Boolean).join(", ");
+  // Your own words for each fact, or what the chapters say where you haven't written any.
+  const order = l => (B.USUAL.findIndex(u => same(u, l)) + 1) || 99;
+  const known = [...new Set([...p.known, ...p.found].map(k => k.label.toLowerCase()))].sort((x, y) => order(x) - order(y)).map(l => {
+    const k = p.known.find(k => k.label.toLowerCase() === l), f = p.found.filter(f => f.label.toLowerCase() === l && cs.some(c => same(c.title, f.chapter) && B.findQuote(c.text, f.quote)));
+    return k && k.value ? `<dt>${esc(k.label)}</dt><dd>${esc(k.value)}</dd>` : f.length ? `<dt>${esc(f[0].label)}</dt><dd>${f.map(f => `“${esc(f.quote)}” <small>${esc(f.chapter)}</small>`).join("<br>")}</dd>` : "";
+  }).join("");
   card = document.createElement("div");
   card.className = "bible-card";
   card.setAttribute("role", "dialog");
   card.setAttribute("aria-label", p.name);
-  card.innerHTML = `<h4>${esc(p.name)}</h4><p class="kind">${KIND[p.kind]}${facts ? " · " + esc(facts) : ""}</p>` + (short ? `<p class="about">${esc(short)}</p>` : "") +
+  card.innerHTML = `<h4>${esc(p.name)}</h4><p class="kind">${KIND[p.kind]}${facts ? " · " + esc(facts) : ""}</p>` + (known ? `<dl>${known}</dl>` : "") + (short ? `<p class="about">${esc(short)}</p>` : "") +
     (n ? `<p><span class="tocheck">${n} to check</span></p>` : "") + `<div>Named in ${cs.filter(c => c.named).length} of ${cs.length} chapters</div>${strip(cs)}<button class="btn">Open This Page</button>`;
   document.body.append(card);
   card.style.left = Math.max(8, Math.min(e.clientX - 14, innerWidth - card.offsetWidth - 8)) + "px";

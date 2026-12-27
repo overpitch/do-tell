@@ -13,8 +13,12 @@
 //   - Born: 1910
 //   - Died: 1944
 //   - Moves through time: yes
+//   - Known: Hair: red, going gray        (what you know about her, in your words)
+//   - Found: Hair: “her red braid”, in Fog  (what a chapter says, word for word)
 //   - Also in: Harbor                     (a chapter without the name in it, added by hand)
+//   - To check: “her red braid” in Fog, but “her black hair” in Harbor
 //   - Not a problem: died in 1944, but in Harbor (1950)
+//   - Not needed: Hair: “a loose hair”, in Fog   (a quote you took off, so it isn't added again)
 //
 //   Anything written about her.
 //
@@ -37,7 +41,11 @@ import { headingFor, chapterOf } from "./todo.js";
 
 export const KINDS = [["character", "Characters"], ["group", "Groups"], ["place", "Places"], ["event", "Events"], ["thing", "Things"]];
 const YEARS = "Chapter years", NOT_NAMES = "Not names", NOT_SAME = "Not the same";
-const FACTS = ["Also called", "When", "Born", "Died", "Moves through time", "Also in", "Not a problem"];
+const FACTS = ["Also called", "When", "Born", "Died", "Moves through time", "Known", "Found", "Also in", "To check", "Not a problem", "Not needed"];
+// The facts every character's page has a place for. Any other can be added by name.
+export const USUAL = ["Age", "Build", "Hair", "Eyes", "Other looks", "Work", "Family"];
+const FOUND = /^([^:“”]+): “(.+)”, in (.+)$/;
+const foundLine = f => `${f.label}: “${f.quote}”, in ${f.chapter}`;
 const FACT = new RegExp(`^[-*+][ \\t]+(${FACTS.join("|")}):[ \\t]*(.*?)[ \\t]*$`, "i");
 const BULLET = /^[-*+][ \t]+(.*?)[ \t]*$/;
 const HEAD = /^(#{1,3})[ \t]+(.*?)[ \t]*$/;
@@ -54,7 +62,8 @@ const guard = (line, first) => (/^\\*#{1,3}[ \t]/.test(line) || (first && FACT.t
 const unguard = line => (/^\\+(#{1,3}[ \t]|[-*+][ \t])/.test(line) ? line.slice(1) : line);
 
 // { pages, years: Map(chapter title -> year as typed), notNames: [..], notSame: [[name, name], ..], parts }
-// Each page: { name, kind, also, when, born, died, travels, alsoIn, fine, about, at, end, facts: [{ at, key, value }], aboutAt }.
+// Each page: { name, kind, also, when, born, died, travels, known: [{ label, value }],
+// found and unneeded: [{ label, quote, chapter }], toCheck, alsoIn, fine, about, at, end, facts: [{ at, key, value }], aboutAt }.
 export function parseBible(text) {
   const lines = linesOf(text), parts = [], pages = [], years = new Map(), notNames = [], notSame = [];
   let part = null, page = null;
@@ -70,11 +79,12 @@ export function parseBible(text) {
     else if (low(part.name) === low(NOT_SAME)) { const two = b[1].split(" / "); if (two.length === 2) notSame.push(two.map(tidy)); }
   });
   for (const p of pages) {
-    Object.assign(p, { also: [], when: "", born: "", died: "", travels: false, alsoIn: [], fine: [], facts: [], about: "" });
+    Object.assign(p, { also: [], when: "", born: "", died: "", travels: false, known: [], found: [], unneeded: [], toCheck: [], alsoIn: [], fine: [], facts: [], about: "" });
     let k = p.at + 1;
     while (k < p.end && !lines[k].trim()) k++;
     for (let m; k < p.end && (m = FACT.exec(lines[k])); k++) {
-      const key = FACTS.find(f => low(f) === low(m[1])), value = m[2];
+      const key = FACTS.find(f => low(f) === low(m[1])), value = m[2], f = FOUND.exec(value);
+      if ((key === "Found" || key === "Not needed") && !f) break;   // not one of these after all, so it's part of About
       p.facts.push({ at: k, key, value });
       if (!value) continue;
       if (key === "Also called") p.also.push(value);
@@ -82,6 +92,13 @@ export function parseBible(text) {
       if (key === "Born") p.born = value;
       if (key === "Died") p.died = value;
       if (key === "Moves through time") p.travels = /^(yes|true)$/i.test(value);
+      if (key === "Known") {
+        const [, label, v] = /^([^:]+):[ \t]*(.*)$/.exec(value) || [0, "Other", value], had = p.known.find(k => low(k.label) === low(tidy(label)));
+        if (had) had.value = [had.value, v].filter(Boolean).join("; "); else p.known.push({ label: tidy(label), value: v });
+      }
+      if (f && key === "Found") p.found.push({ label: tidy(f[1]), quote: f[2], chapter: f[3] });
+      if (f && key === "Not needed") p.unneeded.push({ label: tidy(f[1]), quote: f[2], chapter: f[3] });
+      if (key === "To check") p.toCheck.push(value);
       if (key === "Also in") p.alsoIn.push(value);
       if (key === "Not a problem") p.fine.push(value);
     }
@@ -179,6 +196,64 @@ export function setFacts(text, name, key, values) {
   lines.splice(p.at, p.end - p.at, ...block, ...(p.end < lines.length ? [""] : []));
   return finish(lines, eolOf(text));
 }
+// What you know: one line for each fact, by its label. An empty one goes, unless you added it by name: that waits
+// to be filled in until dropKnown takes it off.
+const usual = label => USUAL.findIndex(u => low(u) === low(label));
+const putKnown = (text, p, known) => setFacts(text, p.name, "Known", known.map(k => `${k.label}: ${tidy(k.value)}`));
+export function setKnown(text, name, label, value) {
+  const p = findPage(parseBible(text), name);
+  label = tidy(tidy(label).replace(/[:“”]/g, " "));
+  if (!p || !label) return text;
+  const known = p.known.map(k => ({ ...k })), had = known.find(k => low(k.label) === low(label));
+  if (had) had.value = value; else known.push({ label, value });
+  const place = k => (usual(k.label) < 0 ? USUAL.length : usual(k.label));
+  return putKnown(text, p, known.filter(k => tidy(k.value) || usual(k.label) < 0).sort((a, b) => place(a) - place(b)));
+}
+export function dropKnown(text, name, label) {
+  const p = findPage(parseBible(text), name);
+  return p ? putKnown(text, p, p.known.filter(k => low(k.label) !== low(label))) : text;
+}
+// Takes a quote off a page. `remember` keeps it from being added again.
+export function dropFound(text, name, f, remember) {
+  const p = findPage(parseBible(text), name);
+  if (!p) return text;
+  text = setFacts(text, name, "Found", p.found.map(foundLine).filter(l => l !== foundLine(f)));
+  return remember ? setFacts(text, name, "Not needed", [...p.unneeded.map(foundLine), foundLine(f)]) : text;
+}
+// Where a quote is in a chapter, as { from, to }, or null. Line breaks, italics and the shape of quote marks don't count.
+export function findQuote(text, quote) {
+  const any = "\\**", rx = [...tidy(quote.replace(/\*/g, ""))].map(c => /[\p{L}\p{N}]/u.test(c) ? c : any + (c === " " ? "\\s+" : /['’‘]/.test(c) ? "['’‘]" : /["“”]/.test(c) ? "[\"“”]" :
+    c.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&")) + any).join("").replace(/^\\\*\*|\\\*\*$/g, "");
+  const m = rx && new RegExp(`(?<![${letter}])${rx}(?![${letter}])`, "u").exec(text);
+  return m ? { from: m.index, to: m.index + m[0].length } : null;
+}
+const quotesIn = s => [...s.matchAll(/“([^“”]+)”/g)].map(m => m[1]);
+// Adds what was read in the chapters to the pages. items: [{ page, label, quote, chapter }] or [{ page, check }], where
+// check says in a sentence what doesn't agree. chapters: [{ title, text }]. A quote that isn't in its chapter word for
+// word is left out, and so is one that's there already or was taken off. Nothing you wrote is touched.
+// Returns { text, added: [item], left: [{ item, why }] }.
+export function addFound(text, items, chapters) {
+  const added = [], left = [], key = f => low(f.chapter + "\t" + f.quote.replace(/[*'’‘"“”]/g, ""));
+  for (const item of items) {
+    const no = why => left.push({ item, why }), p = pageNamed(parseBible(text), item.page || "");
+    if (!p) { no("no page has this name"); continue; }
+    if (item.check) {
+      const say = tidy(item.check);
+      if (!quotesIn(say).length || !quotesIn(say).every(q => chapters.some(c => findQuote(c.text, q)))) no("a passage it quotes isn't in the chapters");
+      else if ([...p.toCheck, ...p.fine].some(t => low(t) === low(say))) no("already there");
+      else { text = setFacts(text, p.name, "To check", [...p.toCheck, say]); added.push(item); }
+      continue;
+    }
+    const c = chapters.find(c => low(c.title) === low(item.chapter || "")), label = tidy((item.label || "").replace(/[:“”]/g, " "));
+    const f = c && { label: USUAL[usual(label)] || label, quote: tidy((item.quote || "").replace(/\*/g, "")), chapter: c.title };
+    if (!c) no("no chapter has this name");
+    else if (!f.label || !f.quote || !findQuote(c.text, f.quote)) no("not in the chapter word for word");
+    else if (p.found.some(o => key(o) === key(f))) no("already there");
+    else if (p.unneeded.some(o => key(o) === key(f))) no("you took it off");
+    else { text = setFacts(text, p.name, "Found", [...p.found, f].map(foundLine)); added.push(item); }
+  }
+  return { text, added, left };
+}
 export function setAbout(text, name, about) {
   const p = findPage(parseBible(text), name);
   if (!p) return text;
@@ -211,6 +286,14 @@ export function mergePages(text, keep, drop) {
     if (mine && other && low(mine) !== low(other)) notes.push(`${key}: ${other} (from the page for ${d.name})`);
   }
   if (d.travels && !k.travels) t = setFacts(t, k.name, "Moves through time", ["yes"]);
+  let known = k.known;
+  for (const o of d.known) {
+    const mine = known.find(m => low(m.label) === low(o.label));
+    if (!mine || !mine.value) known = [...known.filter(m => m !== mine), o];
+    else if (o.value && low(o.value) !== low(mine.value)) notes.push(`${o.label}: ${o.value} (from the page for ${d.name})`);
+  }
+  for (const o of known) t = setKnown(t, k.name, o.label, o.value);
+  for (const [key, all] of [["Found", [...k.found, ...d.found].map(foundLine)], ["To check", [...k.toCheck, ...d.toCheck]], ["Not needed", [...k.unneeded, ...d.unneeded].map(foundLine)]]) t = setFacts(t, k.name, key, union(...all));
   t = setFacts(t, k.name, "Also in", union(...k.alsoIn, ...d.alsoIn));
   t = setFacts(t, k.name, "Not a problem", union(...k.fine, ...d.fine));
   return setAbout(t, k.name, [k.about, d.about === k.about ? "" : d.about, notes.join("\n")].filter(Boolean).join("\n\n"));
@@ -286,7 +369,13 @@ export function renameChapters(text, from, to) {
   let changed = false;
   const now = title => { const old = chapterOf(title, from), k = from.indexOf(old); return !old ? title : headingFor(to[k], to); };
   const put = (at, line) => { if (lines[at] !== line) { lines[at] = line; changed = true; } };
+  // In a sentence, a chapter's name comes right after a quote: “her red braid” in Fog.
+  const moved = new Map(from.map((f, i) => [headingFor(f, from), headingFor(to[i], to)]).filter(([x, y]) => x !== y));
+  const said = moved.size && new RegExp(`(” in )(${[...moved.keys()].sort((x, y) => y.length - x.length).map(t => t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|")})(?=[.,;]|$| (?:but|and)(?![${letter}]))`, "gu");
   for (const p of b.pages) for (const f of p.facts) {
+    const q = (f.key === "Found" || f.key === "Not needed") && FOUND.exec(f.value);
+    if (q) put(f.at, `- ${f.key}: ${foundLine({ label: q[1], quote: q[2], chapter: now(q[3]) })}`);
+    if (said && (f.key === "To check" || f.key === "Not a problem")) put(f.at, lines[f.at].replace(said, (m, a, t) => a + moved.get(t)));
     if (f.key === "Also in") put(f.at, "- Also in: " + now(f.value));
     if (f.key === "Not a problem") { const m = FINE.exec(f.value); if (m) put(f.at, `- Not a problem: ${m[1]}${now(m[2])}${m[3]}`); }
   }
@@ -493,13 +582,15 @@ export function agesIn(text, find, isPerson) {
   return out.filter(a => a.age > 0);
 }
 
-// What doesn't add up on a page. chapters: [{ title, label, year (as written, or null), named (how often), added, ages }].
+// What doesn't add up on a page. chapters: [{ title, label, text, year (as written, or null), named (how often), added, ages }].
 // Each: { key, kind, text parts, go: { chapter, from, to } }. Ones marked "Not a Problem" are left out.
 const FINE = /^((?:born|died) in .*?, but in |age \d+ in )(.*)( \([^()]*\))$/;
 export function checks(page, chapters) {
-  const out = [];
+  const fine = new Set(page.fine.map(low));
+  // A disagreement someone read and noted goes by itself once a passage it quotes is no longer in any chapter.
+  const out = page.toCheck.filter(t => !fine.has(low(t)) && quotesIn(t).every(q => chapters.some(c => findQuote(c.text || "", q)))).map(say => ({ kind: "said", keys: [say], chapters: [], say }));
   if (page.kind !== "character") return out;
-  const born = yearOf(page.born), died = yearOf(page.died), fine = new Set(page.fine.map(low));
+  const born = yearOf(page.born), died = yearOf(page.died);
   const isFine = k => fine.has(low(k)), y = c => yearOf(c.year);
   if (born !== null && died !== null && died < born) out.push({ kind: "order", keys: [], chapters: [], born: page.born, died: page.died });
   if (!page.travels) for (const [kind, at, wrong] of [["died", died, c => y(c) > died], ["born", born, c => y(c) < born]]) {
