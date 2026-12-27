@@ -1,11 +1,12 @@
 // The wiki: a page for each character, group, place, event and thing in the book, the chapters each one is named in,
 // and a few checks of its facts against the chapters. Like Search, it borrows the tools column while it's open.
-// Everything is kept in one plain text file in the book's folder, "Wiki.md" (see bible.js), saved with ⌘S
+// Everything is kept in one plain text file in the book's folder, "Wiki.md" (see bible.js), saved by itself
 // like everything else, and made the first time there's something to save in it. It never changes a chapter.
 
 import * as B from "./bible.js";
 import { suggestions } from "./harvest.js";
 import { api } from "./api.js";
+import { dot, couldNot, askOver, failed } from "./autosave.js";
 import { around } from "./search.js";
 import { popMenu, showDialog } from "./dialog.js";
 import { setMarks, marksChanged, showMark } from "./marks.js";
@@ -107,11 +108,11 @@ const acceptNames = () => setNameWords([...new Set(bible().pages.flatMap(p => [p
 
 export async function saveBible() {
   if (!bibleUnsaved()) return false;
-  if (conflict && !confirm(`“${FILE}” was changed in another app after you started changing it here.\n\nSave your version over it? (Cancel keeps both: your changes stay here, unsaved.)`)) return false;
+  if (conflict && !askOver(`“${FILE}” was changed in another app after you started changing it here.\n\nSave your version over it? (Cancel keeps both: your changes stay here, unsaved.)`)) { failed("Wiki"); return false; }
   const t = text, w = await api.write(FILE, t, conflict ? conflict.hash : hash);
   if (w.status === 200) { saved = t; hash = w.hash; conflict = null; }
-  else if (w.status === 409) { conflict = { hash: w.hash ?? null }; ctx.status("Wiki not saved: it was changed in another app"); }
-  else alert(`Do Tell couldn't save “${FILE}”: ${w.error || "unknown problem"}\nYour text is still here, unsaved.`);
+  else if (w.status === 409) { conflict = { hash: w.hash ?? null }; failed("Wiki"); ctx.status("Wiki not saved: it was changed in another app"); }
+  else couldNot(`Do Tell couldn't save “${FILE}”: ${w.error || "unknown problem"}\nYour text is still here, unsaved.`, "Wiki");
   refreshBibleMark();
   return w.status === 200;
 }
@@ -123,6 +124,7 @@ export async function watchBible() {
   if (bibleUnsaved()) { conflict = { hash: h }; refreshBibleMark(); return; }
   const r = h === null ? { exists: false } : await api.read(FILE);
   if ((h !== null && !r.exists) || bibleUnsaved()) return;   // gone again, or changed here meanwhile: look again next time
+  if (saved) api.keep(FILE, saved);
   load(r);
   ctx.changed();
 }
@@ -157,8 +159,8 @@ export function setBibleOpen(on) {
 }
 export function refreshBibleMark() {
   if (!open) return;
-  $("bible-name").textContent = "Wiki" + (conflict ? "  ⚠" : bibleUnsaved() ? " •" : "");
-  $("bible-back").textContent = "‹ All pages" + (conflict ? "  ⚠" : bibleUnsaved() ? " •" : "");
+  $("bible-name").textContent = "Wiki" + (conflict ? "  ⚠" : dot(bibleUnsaved(), "Wiki"));
+  $("bible-back").textContent = "‹ All pages" + (conflict ? "  ⚠" : dot(bibleUnsaved(), "Wiki"));
   for (const el of document.querySelectorAll(".bible-clash")) el.hidden = !conflict;
 }
 // Looks again: the open chapter, the chapters' text or their order changed.

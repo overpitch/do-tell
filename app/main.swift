@@ -80,6 +80,7 @@ final class Book {
                 return ["status": 409, "error": "changed on disk", "hash": current ?? NSNull()]
             }
             let data = Data((b["text"] as? String ?? "").utf8)
+            keepBefore(url, key: versionKey(url), replacedBy: data)
             do {
                 // Written to a temporary file, then swapped in, so the chapter is never left half saved.
                 try data.write(to: url, options: .atomic)
@@ -87,6 +88,7 @@ final class Book {
                 return ["status": 500, "error": error.localizedDescription]
             }
             cache[url.path] = nil
+            mine[url.path] = Book.digest(data)
             return ["status": 200, "hash": hash(url) ?? NSNull()]
         case "rename":
             return rename(b["pairs"] as? [[String]] ?? [])
@@ -99,14 +101,89 @@ final class Book {
             guard let url = prefURL(b["name"]), let t = try? String(contentsOf: url, encoding: .utf8) else { return ["status": 200, "exists": false] }
             return ["status": 200, "exists": true, "text": t]
         case "prefWrite":
-            guard let url = prefURL(b["name"]), let t = b["text"] as? String else { return ["status": 400, "error": "bad request"] }
+            guard let n = b["name"] as? String, let url = prefURL(n), let t = b["text"] as? String else { return ["status": 400, "error": "bad request"] }
+            if n == "prep" { keepBefore(url, key: "pref:prep", replacedBy: Data(t.utf8)) }
             do {
                 try FileManager.default.createDirectory(at: prefs, withIntermediateDirectories: true)
                 try Data(t.utf8).write(to: url, options: .atomic)
+                mine[url.path] = Book.digest(Data(t.utf8))
             } catch { return ["status": 500, "error": error.localizedDescription] }
             return ["status": 200]
+        case "keep":
+            guard let k = versionKey(b["path"]), let t = b["text"] as? String else { return ["status": 400, "error": "bad request"] }
+            keepVersion(Data(t.utf8), key: k, at: Date())
+            return ["status": 200]
+        case "versions":
+            guard let k = versionKey(b["path"]) else { return ["status": 200, "list": []] }
+            return ["status": 200, "list": versions(k).map { ["id": String($0), "time": $0] as [String: Any] }]
+        case "versionRead":
+            guard let k = versionKey(b["path"]), let id = Int(b["id"] as? String ?? ""),
+                  let d = try? Data(contentsOf: versionDir(k).appendingPathComponent("\(id).md")) else { return ["status": 200, "exists": false] }
+            return ["status": 200, "exists": true, "text": String(decoding: d, as: UTF8.self)]
         default:
             return ["status": 404, "error": "unknown request"]
+        }
+    }
+
+    // MARK: earlier versions
+    // Do Tell saves by itself, so it keeps what was there before, in its own settings folder and never in the book's:
+    // the text from before you started (or that another app put there), then one about every ten minutes while you write,
+    // and always the one from before a lot of text went. All of them for two weeks, and after that the last one of each day.
+    // Each is a plain .md file named by its time (milliseconds since 1970).
+
+    func versionKey(_ rel: Any?) -> String? {
+        if rel as? String == "pref:prep" { return "pref:prep" }
+        guard let u = resolve(rel, forWrite: true) else { return nil }
+        return versionKey(u)
+    }
+    func versionKey(_ url: URL) -> String { String(url.path.dropFirst(folder.path.count + 1)) }
+    func versionDir(_ key: String) -> URL {
+        let all = prefs.appendingPathComponent("versions")
+        if key == "pref:prep" { return all.appendingPathComponent("prep") }
+        // One folder for each book, by its name and where it is.
+        return all.appendingPathComponent(folder.lastPathComponent + " " + Book.digest(Data(folder.path.utf8)).prefix(8))
+            .appendingPathComponent(key.replacingOccurrences(of: "/", with: ":"))
+    }
+    func versions(_ key: String) -> [Int] {
+        ((try? FileManager.default.contentsOfDirectory(atPath: versionDir(key).path)) ?? []).compactMap { $0.hasSuffix(".md") ? Int($0.dropLast(3)) : nil }.sorted()
+    }
+    private var mine: [String: String] = [:]   // file -> what Do Tell itself last wrote there
+    func keepVersion(_ data: Data, key: String, at time: Date) {
+        let fm = FileManager.default, dir = versionDir(key), had = versions(key)
+        func file(_ id: Int) -> URL { dir.appendingPathComponent("\(id).md") }
+        if data.isEmpty { return }
+        if let last = had.last, (try? Data(contentsOf: file(last))) == data { return }
+        var id = Int(time.timeIntervalSince1970 * 1000)
+        while had.contains(id) { id += 1 }
+        do {
+            try fm.createDirectory(at: dir, withIntermediateDirectories: true)
+            try data.write(to: file(id), options: .atomic)
+        } catch { NSLog("Do Tell couldn't keep an earlier version of %@: %@", key, error.localizedDescription); return }
+        // Older than two weeks: only the last of each day stays.
+        let old = had.filter { Double($0) / 1000 < Date().timeIntervalSince1970 - 14 * 86400 }
+        let day = { (id: Int) in Calendar.current.startOfDay(for: Date(timeIntervalSince1970: Double(id) / 1000)) }
+        for (a, b) in zip(old, old.dropFirst()) where day(a) == day(b) { try? fm.removeItem(at: file(a)) }
+    }
+    /// Called just before a file is written: keeps what's in it now, if it's time to, or if much of it is about to go.
+    func keepBefore(_ url: URL, key: String, replacedBy new: Data) {
+        guard let now = try? Data(contentsOf: url), now != new else { return }
+        let saved = (try? FileManager.default.attributesOfItem(atPath: url.path))?[.modificationDate] as? Date ?? Date()
+        let last = versions(key).last.map { Date(timeIntervalSince1970: Double($0) / 1000) } ?? .distantPast
+        if Book.digest(now) != mine[url.path] || saved.timeIntervalSince(last) > 600 || now.count - new.count > 300 { keepVersion(now, key: key, at: saved) }
+    }
+    /// The versions follow a file to its new name. In two steps, so two chapters can swap names.
+    func renameVersions(_ pairs: [(URL, URL)]) {
+        let fm = FileManager.default
+        var on: [(URL, URL)] = []
+        for (n, (a, b)) in pairs.enumerated() {
+            let from = versionDir(versionKey(a)), tmp = from.deletingLastPathComponent().appendingPathComponent(".renaming-\(n)")
+            if fm.fileExists(atPath: from.path), (try? fm.moveItem(at: from, to: tmp)) != nil { on.append((tmp, versionDir(versionKey(b)))) }
+        }
+        for (tmp, to) in on {
+            guard fm.fileExists(atPath: to.path) else { try? fm.moveItem(at: tmp, to: to); continue }
+            // An older file once had this name: its versions stay beside these.
+            for f in (try? fm.contentsOfDirectory(atPath: tmp.path)) ?? [] { try? fm.moveItem(at: tmp.appendingPathComponent(f), to: to.appendingPathComponent(f)) }
+            try? fm.removeItem(at: tmp)
         }
     }
 
@@ -151,6 +228,7 @@ final class Book {
             return ["status": 500, "error": error.localizedDescription]
         }
         cache.removeAll()
+        renameVersions(moves)
         return ["status": 200]
     }
 }
@@ -523,6 +601,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
     var web: EditorWebView!
     var book: Book?
     var hasUnsaved = false
+    var finished = false   // everything is saved (or let go) and the window is closing
     let spell = Speller()
     let lastFolderKey = "lastFolder"
     var testing = false
@@ -691,8 +770,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
             if let w = body["what"] as? String, w.hasPrefix("flag-") { flags[String(w.dropFirst(5))] = body["value"] as? Bool ?? false }
             if body["what"] as? String == "unsaved" {
                 hasUnsaved = body["value"] as? Bool ?? false
-                window.isDocumentEdited = hasUnsaved
             }
+            // Do Tell saves by itself, so the dot in the close button is only for something that couldn't be saved.
+            if body["what"] as? String == "stuck" { window.isDocumentEdited = body["value"] as? Bool ?? false }
             return replyHandler(["status": 200], nil)
         }
         if name == "exportText" {
@@ -890,6 +970,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
     @objc func showSettings(_ s: Any?) { js("(tell.settings(), true)") }
     @objc func editTitlePage(_ s: Any?) { js("(tell.editTitlePage(), true)") }
     @objc func saveCopy(_ s: Any?) { js("tell.saveCopy()") }
+    @objc func showVersions(_ s: Any?) { js("(tell.versions(), true)") }
     @objc func toggleSheet(_ s: Any?) { js("tell.toggleSheet()") }
     @objc func editTemplate(_ s: Any?) { js("tell.editTemplate()") }
     @objc func toggleQuestions(_ s: Any?) { js("tell.toggleQuestions()") }
@@ -956,28 +1037,31 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
     /// Asks about unsaved edits, then calls `done(true)` if it's fine to go on
     /// (everything saved, or the person chose Don't Save), or `done(false)` to stay.
     func confirmUnsaved(_ done: @escaping (Bool) -> Void) {
-        guard hasUnsaved else { return done(true) }
-        // Let a save that's still under way finish, then ask the page what is unsaved, so the question
-        // can name it. If nothing is (⌘S, then ⌘Q straight after), there's nothing to ask.
-        web.callAsyncJavaScript("await tell.settled(); return tell.unsavedNames();", arguments: [:], in: nil, in: .page) { [weak self] r in
-            var names: [String] = []
-            if case .success(let v) = r, let n = v as? [String] {
-                if n.isEmpty { return done(true) }
-                names = n
-            }
-            self?.askToSave(names, done)
+        guard book != nil else { return done(true) }
+        // The page saves what's left and says what it couldn't save, so the question can name it. Usually that's
+        // nothing, and there's nothing to ask. A page that doesn't answer can't keep Do Tell from quitting.
+        var answered = false
+        let answer: ([String]?) -> Void = { [weak self] names in
+            if answered { return }
+            answered = true
+            guard let self = self else { return done(true) }
+            if names?.isEmpty ?? !self.hasUnsaved { done(true) } else { self.askToSave(names ?? [], done) }
         }
+        web.callAsyncJavaScript("return await tell.finish();", arguments: [:], in: nil, in: .page) { r in
+            if case .success(let v) = r { answer(v as? [String]) } else { answer(nil) }
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 8) { answer(nil) }
     }
     func askToSave(_ names: [String], _ done: @escaping (Bool) -> Void) {
         let a = NSAlert()
         if names.count == 1 {
             a.messageText = "Save your changes to “\(names[0])”?"
-            a.informativeText = "It has edits that aren't saved yet."
+            a.informativeText = "Do Tell couldn't save them by itself."
             a.addButton(withTitle: "Save")
         } else {
             a.messageText = names.isEmpty ? "Save your changes first?" : "Save your changes to \(names.count) files?"
-            a.informativeText = names.isEmpty ? "Some of your edits aren't saved yet."
-                : "These have edits that aren't saved yet:\n" + names.map { "• " + $0 }.joined(separator: "\n")
+            a.informativeText = names.isEmpty ? "Do Tell couldn't save some of them by itself."
+                : "Do Tell couldn't save these by itself:\n" + names.map { "• " + $0 }.joined(separator: "\n")
             a.addButton(withTitle: "Save All")
         }
         a.addButton(withTitle: "Cancel")
@@ -1014,14 +1098,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
     }
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
-        guard hasUnsaved else { return .terminateNow }
+        if finished || book == nil { return .terminateNow }
         confirmUnsaved { ok in NSApp.reply(toApplicationShouldTerminate: ok) }
         return .terminateLater
     }
     func applicationShouldTerminateAfterLastWindowClosed(_ s: NSApplication) -> Bool { true }
     func windowShouldClose(_ w: NSWindow) -> Bool {
-        if !hasUnsaved { return true }
-        confirmUnsaved { [weak self] ok in if ok { self?.hasUnsaved = false; self?.window.close() } }
+        if finished { return true }
+        confirmUnsaved { [weak self] ok in if ok { self?.finished = true; self?.window.close() } }
         return false
     }
     func application(_ app: NSApplication, open urls: [URL]) {
@@ -1066,8 +1150,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
         ])
         _ = menu("File", [
             item("Open Book Folder…", #selector(openFolder(_:)), "o", target: self), sep(),
-            item("Save", #selector(save(_:)), "s", target: self),
-            item("Save a Copy As…", #selector(saveCopy(_:)), "s", [.command, .shift], target: self), sep(),
+            // Do Tell saves by itself. This saves at once, and asks about a file another app has changed.
+            item("Save Now", #selector(save(_:)), "s", target: self),
+            item("Save a Copy As…", #selector(saveCopy(_:)), "s", [.command, .shift], target: self),
+            item("Earlier Versions…", #selector(showVersions(_:)), target: self), sep(),
             item("Print Manuscript…", #selector(printBook(_:)), "p", target: self),
             item("Print This Chapter…", #selector(printChapter(_:)), "p", [.command, .shift], target: self),
             item("Title Page and Header…", #selector(editTitlePage(_:)), target: self), sep(),

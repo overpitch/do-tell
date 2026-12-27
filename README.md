@@ -13,9 +13,11 @@ zsh app/build.sh
 That makes `build/Do Tell.app`. Drag it to Applications if you like.
 The first time it opens, it asks for a book folder, and after that it reopens the last one. Use File ▸ Open Book Folder… (⌘O) to switch books.
 
-- ⌘S saves everything with unsaved changes, not only the chapter you're in.
-- If any chapter has unsaved edits, the red close button shows a dot. Tell then asks before quitting or switching books.
-- The left and right arrow keys go to the previous and next chapter while the cursor isn't in any text. Press Esc to take the cursor out of the chapter, and click in the text to put it back. While you're typing the arrows move the cursor as usual, and ⌃⌘← and ⌃⌘→ (in the Chapter menu) change chapters instead. Unsaved changes stay with their chapter. The older keys ⌥⌘[ and ⌥⌘] still work.
+- Do Tell saves by itself: a couple of seconds after you pause, every ten seconds or so if you don't, and at once when you change chapters, switch to another app or quit. That covers everything, not only the chapter you're in. File ▸ Save Now (⌘S) saves right away, for when you'd rather not wait.
+- File ▸ Save a Copy As… (⇧⌘S) saves a copy of the open chapter wherever you like. The book keeps using its own file.
+- File ▸ Earlier Versions… shows the chapter as it was earlier, and can bring that back (see below).
+- Quitting asks nothing, unless something couldn't be saved. Then the red close button shows a dot, the status bar names what it was, and Do Tell asks before quitting or switching books.
+- The left and right arrow keys go to the previous and next chapter while the cursor isn't in any text. Press Esc to take the cursor out of the chapter, and click in the text to put it back. While you're typing the arrows move the cursor as usual, and ⌃⌘← and ⌃⌘→ (in the Chapter menu) change chapters instead. The older keys ⌥⌘[ and ⌥⌘] still work.
 - ⇧⌥⌘D fades the narration, and ⌥⌘T shows the chapter table.
 - Misspelled words get a red dotted underline from the Mac spell checker. Tell draws the underline itself, so it shows as soon as a chapter opens. Right-click an underlined word for suggestions, to add it to this book's dictionary or to the Mac's (which every app uses), or to ignore it for this session (until you quit). The same menu can flag it as a word to avoid, under its own Style heading. Turn it off under Edit ▸ Spelling.
 
@@ -26,13 +28,13 @@ To check the app on a copy of a book (never on the real one), run it with one of
 
 Three columns under a slim top bar. Everything in it is drawn by the page itself, not by the Mac, so it will look and work the same on Windows and Linux.
 
-- **Chapters, on the left.** One row per chapter: its number, name and word count. Click a row to open it. A • marks unsaved changes and ⚠ a clash with another app. Drag a row to move the chapter. Right-click a row, or click its ⋯, to move, rename or remove it. The + at the top adds a chapter. "Not in the book" lists files the book doesn't use yet, each with an Add button. At the bottom are the whole book's word count and the **Chapter table** button.
+- **Chapters, on the left.** One row per chapter: its number, name and word count. Click a row to open it. A • marks changes that couldn't be saved and ⚠ a clash with another app. Drag a row to move the chapter. Right-click a row, or click its ⋯, to move, rename or remove it. The + at the top adds a chapter. "Not in the book" lists files the book doesn't use yet, each with an Add button. At the bottom are the whole book's word count and the **Chapter table** button.
 - **The page, in the middle.** It scrolls on its own, and keeps your place when a side column opens, closes or changes width.
 - **The tools, on the right**, as nine tabs down the window's right edge, each a small picture with its name: **Themes**, **Design**, **Prep** and **Breakdown** for getting ready to write, **Highlights**, **Analysis** and **Defects** for revising, **1st Draft** for how far each chapter has got, and **To Do** (View menu, ⌥⌘1 to ⌥⌘9; the same key again puts the tools away). The older keys ⌥⌘A, ⌥⌘B and ⌥⌘K still work.
 - **The border between the page and the tools** can be dragged left or right. The tabs you write in (Themes, Prep, Breakdown, and the wiki), the ones you read, and Design each remember their own width. Double-click the border for the usual width. The page keeps at least 360 pixels and the tools 312, so neither can disappear.
 - **The border between the chapter list and the page** drags the same way, so long chapter names can be read in full. It goes from 180 to 380 pixels, and Do Tell remembers it. Double-click to make it just wide enough for every chapter name, and again for the usual 232.
 - The button at each end of the top bar hides or shows the column on its side (View ▸ Chapter List ⇧⌘L, View ▸ Tools ⌥⌘0), for when you just want the page.
-- The status bar at the bottom has the chapter's word count, its reading grade (both keep up as you type) and whether it is saved. There is no Save button: ⌘S and the File menu save.
+- The status bar at the bottom has the chapter's word count, its reading grade (both keep up as you type) and whether it is saved. It says "Saving…" for a moment after a change.
 
 ### Search (⌘F)
 
@@ -60,7 +62,7 @@ In manuscript format the chapter is also laid out the way the manuscript export 
 
 Format ▸ Smart Quotes (on by default) makes every straight " or ' you put in curly: typed, pasted, or put in by a spelling or grammar correction. After a dash, a quote closes the dialog that's open ("But I—") or starts a new one. Clipped words such as 'em and '90s are recognized in pasted text. Quotes inside tags, `code` and link addresses stay straight.
 
-Quotes already in the file are left as they are. Format ▸ Make Straight Quotes Curly turns all of them curly in the chapter that's open, or in the notes or breakdown sheet if you're typing there. Undo takes it back in one step, and the file changes only when you save.
+Quotes already in the file are left as they are. Format ▸ Make Straight Quotes Curly turns all of them curly in the chapter that's open, or in the notes or breakdown sheet if you're typing there. Undo takes it back in one step.
 
 ## Printing
 
@@ -79,19 +81,19 @@ The book is laid out as the manuscript export does it: a title page with the wor
 
 Return starts a new paragraph, and pressing it twice makes a scene break. Backspace at the start of a paragraph, or Delete at the end of one, joins it to its neighbor in one press. **Shift-Return** adds a line break inside a paragraph.
 
-In the file, markdown needs a blank line between paragraphs, or other apps run them together. Do Tell sees to that by itself, however the text got there: typed, pasted, or left behind by a deletion. A chapter that's missing some gets them when you open it. It looks the same on the page, so it isn't shown as an unsaved change, and the file gets them with your next save (⌘S). Date lines, lists, headings, quotes, verse, line breaks made on purpose, frontmatter and notes are left alone.
+In the file, markdown needs a blank line between paragraphs, or other apps run them together. Do Tell sees to that by itself, however the text got there: typed, pasted, or left behind by a deletion. A chapter that's missing some gets them when you open it. It looks the same on the page, and the file gets them with the next save. Date lines, lists, headings, quotes, verse, line breaks made on purpose, frontmatter and notes are left alone.
 
 ## One space between sentences
 
-Format ▸ One Space Between Sentences (on by default) leaves out the second space when you type two after a sentence, whether it ends in a period, a question mark, an exclamation mark or an ellipsis, with or without a closing quote or italics. It also takes the extra spaces out of a chapter when you open it, and out of text you paste into it. The file itself changes only when you save (⌘S), so a chapter that had some shows "Unsaved changes" as soon as it opens. Notes and breakdown sheets get the typing part only: what's already in them stays as it is.
+Format ▸ One Space Between Sentences (on by default) leaves out the second space when you type two after a sentence, whether it ends in a period, a question mark, an exclamation mark or an ellipsis, with or without a closing quote or italics. It also takes the extra spaces out of a chapter when you open it, and out of text you paste into it. The file gets that with the next save, as with any change. Notes and breakdown sheets get the typing part only: what's already in them stays as it is.
 
 ## A chapter's notes
 
-Under each chapter is a **Notes** box for anything you want to remember about it. The notes are kept at the end of the chapter's file, under `[NOTES]`, and ⌘S saves them with the chapter. They aren't counted in the words, highlights or analysis.
+Under each chapter is a **Notes** box for anything you want to remember about it. The notes are kept at the end of the chapter's file, under `[NOTES]`, saved with the chapter. If you type a `[NOTES]` line in the chapter itself, what follows it moves to the box when you leave the text. They aren't counted in the words, highlights or analysis.
 
 ## Breakdown sheets
 
-Each chapter has a breakdown sheet beside it, "<chapter> - cbs.md": your freeform notes for that chapter. Open the **Breakdown** tab (View ▸ Breakdown, ⌥⌘4) to see it on the right of the chapter, and edit it as plain text. The tools column widens for it. ⌘S saves it with the chapter. Do Tell never reshapes a sheet: it saves exactly what you typed. If Typora changes a sheet, Do Tell reloads it, and it never writes over a newer version without asking.
+Each chapter has a breakdown sheet beside it, "<chapter> - cbs.md": your freeform notes for that chapter. Open the **Breakdown** tab (View ▸ Breakdown, ⌥⌘4) to see it on the right of the chapter, and edit it as plain text. The tools column widens for it. It's saved with the chapter. Do Tell never reshapes a sheet: it saves exactly what you typed. If Typora changes a sheet, Do Tell reloads it, and it never writes over a newer version without asking.
 
 A chapter without a sheet gets one when you open it (the status bar says so), and New Chapter makes one too. Sheets move and rename with their chapters, and each sheet's heading names its chapter, "# Chapter Breakdown Sheet - Chapter 11, Wake", kept up to date as chapters move. That heading is the only line Do Tell ever changes in a sheet. New sheets copy Do Tell's own template ("Edit the sheet template…" at the top of the tab, or Chapter ▸ Edit Breakdown Sheet Template…), which started as the vault's Chapter Breakdown Sheet Template without its top block.
 
@@ -99,17 +101,17 @@ Lists in a sheet are shown indented. A line that starts with a number, a letter 
 
 ### Scene Design (the Design tab: the questions before the sheet)
 
-The questions you answer before filling in a sheet ("For each scene: Who has the most to lose?…") live at the bottom of the same sheet file, under "# Scene Design", below some blank space so they stay out of the way in Typora. No extra file. Open the **Design** tab (View ▸ Design, ⌥⌘2) to see them. While they show, the chapter steps aside: the questions fill the left half of the work area and the sheet the right. Any other tab brings the chapter back, at the line you left. The sheet stops just above the questions, so nothing shows twice. ⌘S saves both into the one file, and the sheet part is kept exactly as it was.
+The questions you answer before filling in a sheet ("For each scene: Who has the most to lose?…") live at the bottom of the same sheet file, under "# Scene Design", below some blank space so they stay out of the way in Typora. No extra file. Open the **Design** tab (View ▸ Design, ⌥⌘2) to see them. While they show, the chapter steps aside: the questions fill the left half of the work area and the sheet the right. Any other tab brings the chapter back, at the line you left. The sheet stops just above the questions, so nothing shows twice. Both are saved in the one file, and the sheet part is kept exactly as it was.
 
-Every new sheet gets a fresh copy of the questions. An older sheet without them gets them when you open the Design tab for it, as an unsaved edit that ⌘S keeps. The questions come from Do Tell's own questions template ("Edit the Scene Design template…" at the top of the tab, or Chapter ▸ Edit Scene Design Template…).
+Every new sheet gets a fresh copy of the questions. An older sheet without them gets them when you open the Design tab for it. The questions come from Do Tell's own questions template ("Edit the Scene Design template…" at the top of the tab, or Chapter ▸ Edit Scene Design Template…).
 
 ## Prep (your notes for getting ready to write)
 
-Open the **Prep** tab (View ▸ Prep, ⌥⌘3) to read your pre-writing notes beside the chapter. Click in the text to change it, and ⌘S saves it. **Tab** and **Shift-Tab** move list items in and out, as in a breakdown sheet. The notes are the same for every chapter and every book: Do Tell keeps them with its own settings, so nothing is added to the book's folder.
+Open the **Prep** tab (View ▸ Prep, ⌥⌘3) to read your pre-writing notes beside the chapter. Click in the text to change it. **Tab** and **Shift-Tab** move list items in and out, as in a breakdown sheet. The notes are the same for every chapter and every book: Do Tell keeps them with its own settings, so nothing is added to the book's folder.
 
 ## Themes (what this book is about)
 
-Open the **Themes** tab (View ▸ Themes, ⌥⌘1) to keep the book's themes beside whichever chapter you're writing. It's plain text: click in it to write or change it. **Tab** and **Shift-Tab** move list items in and out, and bold, italics and underline are drawn as they are in a chapter. Each book has its own themes, kept in "Themes.md" in the book's folder. Do Tell makes the file the first time you save something there, and it's saved with everything else (⌘S). If another app changes the file, the tab reloads, and Do Tell never writes over a newer version without asking.
+Open the **Themes** tab (View ▸ Themes, ⌥⌘1) to keep the book's themes beside whichever chapter you're writing. It's plain text: click in it to write or change it. **Tab** and **Shift-Tab** move list items in and out, and bold, italics and underline are drawn as they are in a chapter. Each book has its own themes, kept in "Themes.md" in the book's folder. Do Tell makes the file the first time you save something there, and it's saved with everything else. If another app changes the file, the tab reloads, and Do Tell never writes over a newer version without asking.
 
 ## 1st Draft (the steps that make a chapter a first draft)
 
@@ -121,7 +123,7 @@ The steps are the same for every chapter and every book. Do Tell comes with a st
 
 It's done with plain rules, on your computer, with no AI. It finds plain wordings ("Mara Voss, the harbor pilot", "in her early 30s", "a tall man with a gray beard"), misses what's only implied, and gets some wrong, so nothing is added until you say so. For a thorough read, see "Filling in the wiki from the chapters" below.
 
-The ticks are kept in "First Draft Checklist.md" in the book's folder, as an ordinary checklist with a heading for each chapter, and are saved with everything else (⌘S). The steps themselves are kept with Do Tell's own settings.
+The ticks are kept in "First Draft Checklist.md" in the book's folder, as an ordinary checklist with a heading for each chapter, and are saved with everything else. The steps themselves are kept with Do Tell's own settings.
 
 ## To Do (things to do for the book, or for one chapter)
 
@@ -131,7 +133,7 @@ Open the **To Do** tab (View ▸ To Do, ⌥⌘9) for a list of things to do. Gen
 - Click a to-do to change its wording. Its ⋯ (or a right-click) moves it to this chapter, to another chapter or back to General, or removes it. Steps go along with the to-do they're under. Moving and removing can be undone from the line under the buttons.
 - While the tab is open, the chapter list shows how many to-dos each chapter has left.
 
-The list is kept in "To Do.md" in the book's folder, as an ordinary checklist with a heading for each chapter that has any. Do Tell makes the file the first time you save a to-do, and it's saved with everything else (⌘S). Headings use the chapter's name without its number, so moving chapters doesn't affect them, and renaming a chapter in Do Tell renames its heading. If another app changes the file, the list reloads, and Do Tell never writes over a newer version without asking.
+The list is kept in "To Do.md" in the book's folder, as an ordinary checklist with a heading for each chapter that has any. Do Tell makes the file the first time you save a to-do, and it's saved with everything else. Headings use the chapter's name without its number, so moving chapters doesn't affect them, and renaming a chapter in Do Tell renames its heading. If another app changes the file, the list reloads, and Do Tell never writes over a newer version without asking.
 
 ## Wiki (a page for each character, group, place, event and thing)
 
@@ -157,7 +159,7 @@ Click **Wiki** in the top bar (View ▸ Wiki, ⇧⌘B). Like Search, it borrows 
 
 **Filling in the wiki from the chapters.** Do Tell itself has no AI and sends nothing anywhere. To have the quotes filled in, ask Claude to read the chapters. It lists what they say about each page, and `node tools/wiki-found.mjs <book folder> <found.json> --write` files the list (without `--write` it only says what it would do). Every quote must be in its chapter word for word, your own lines are never changed, and quotes you took off don't come back. It can also note two passages that don't agree, which show in yellow with the other checks until you change either one or click Not a Problem. Save in Do Tell first; an open wiki then shows the new facts by itself.
 
-Everything is kept in "Wiki.md" in the book's folder, as ordinary headings, lists and text. (It was "Story Bible.md" at first; Do Tell renames an older file by itself, with everything in it.) It's made the first time you save something in it, and is saved with everything else (⌘S). Chapters go by their name without its number, so moving them doesn't affect it, and renaming one in Do Tell updates it. If another app changes the file, it reloads, and Do Tell never writes over a newer version without asking.
+Everything is kept in "Wiki.md" in the book's folder, as ordinary headings, lists and text. (It was "Story Bible.md" at first; Do Tell renames an older file by itself, with everything in it.) It's made the first time you save something in it, and is saved with everything else. Chapters go by their name without its number, so moving them doesn't affect it, and renaming one in Do Tell updates it. If another app changes the file, it reloads, and Do Tell never writes over a newer version without asking.
 
 ## The book's dictionary (words the spell check should accept)
 
@@ -186,7 +188,7 @@ Open the **Defects** tab (View ▸ Defects, ⌥⌘7) to keep a list of things to
 - Click a defect's own text to go to its place in the chapter, even when it quotes nothing. If its wording isn't there, Do Tell goes to the closest match and says so. If that's the wrong spot, select the right words in the chapter and click **Set Place to the Selection**. A note about the whole chapter goes nowhere; you can mark one that way from its ⋯, with **About the Whole Chapter (No Place)**. A place you set is kept at the end of the defect's line in the file, as a comment that Typora doesn't show.
 - While the tab is open, the first quoted passage of each open defect is underlined in the chapter, and the chapter list shows how many defects are open in each chapter.
 
-The list is kept at the bottom of the chapter's breakdown sheet file, under "# Defects", as an ordinary checklist ("- [ ]" open, "- [x]" fixed, "- [x] (kept)" kept as is), so Typora and Obsidian show it with tick boxes too and a tick made there shows up in Do Tell. No extra file. ⌘S saves it with the chapter. The Breakdown and Design tabs never show it, and removing the last defect takes the heading away again.
+The list is kept at the bottom of the chapter's breakdown sheet file, under "# Defects", as an ordinary checklist ("- [ ]" open, "- [x]" fixed, "- [x] (kept)" kept as is), so Typora and Obsidian show it with tick boxes too and a tick made there shows up in Do Tell. No extra file. It's saved with the chapter. The Breakdown and Design tabs never show it, and removing the last defect takes the heading away again.
 
 ## Zoom
 
@@ -207,7 +209,7 @@ The same commands and shortcuts as Typora: Strong ⌘B, Emphasis ⌘I, Underline
 - **Breakdown sheets** (" - cbs" files) are renamed along with their chapter. Only the heading that names the chapter is updated; the rest of the sheet stays as it was.
 - Every change updates only the `scenes:` list in Index.md (and ignoredFiles for Add to Book). Everything else in that file stays as written. A book with no Index.md gets a new Longform one the first time you change the order.
 - **Edit ▸ Undo Chapter Change** (or the Undo link under the chapter list) puts back the last move, rename, add or removal, including file names. A trashed chapter comes back from Finder's Trash instead.
-- A chapter with unsaved edits has to be saved before it can be removed or trashed. Moving and renaming keep your unsaved edits.
+- Your latest edits are saved before a chapter is removed or trashed. If they can't be, Do Tell says so and leaves it where it is.
 
 ## The two big panels
 
@@ -252,12 +254,14 @@ Point it at any folder of .md chapters.
   It skips files starting `00_`, files ending ` - cbs`, Index.md and any Review Patterns.md.
 - **Word lists**: Tell's own (see above). To copy them the first time, it looks for `Review Patterns.md` in the book folder, then in a `QA` folder inside it, then in the folder above, then in a `QA` folder next to the book.
 - Inside the book folder, Tell writes the chapter files, their breakdown sheets and Index.md, plus five files of its own once you use them: Wiki.md, Themes.md, To Do.md, First Draft Checklist.md and Book Dictionary.md. Its settings are kept elsewhere. It renames and trashes files only when you ask, in the chapter list, the Chapter table or the Chapter menu.
-- **Saving** (⌘S) saves everything with unsaved changes: every chapter and its notes, breakdown sheets, Prep, Themes, the wiki, To Do and the 1st Draft ticks. It writes only the text you see. If something can't be saved because another app changed it, the status bar names it.
+- **Saving** happens by itself and takes in everything: every chapter and its notes, breakdown sheets, Prep, Themes, the wiki, To Do and the 1st Draft ticks. It writes only the text you see. If something can't be saved because another app changed it, the status bar names it, and ⌘S asks which version to keep.
+  A save that comes while you're typing leaves what you're in the middle of alone: a defect in the paragraph you're still working on, a to-do you're rewording, notes you're typing under a `[NOTES]` line.
   Frontmatter at the top of a chapter isn't shown, and is put back exactly as it was. The file is written in one step, so it is never left half saved.
 - **Changes from Typora or Obsidian**: Tell checks every second and a half.
-  If you have no unsaved edits in that chapter, it quietly loads the new version. If you do, it saves nothing over the newer file and asks which version you want.
+  Usually it quietly loads the new version. If you were changing the same chapter at that moment, it saves nothing over the newer file and asks which version you want. It also asks if the other app saved an older copy, with changes you made in Do Tell missing from it.
   If the other app changed only a part you haven't edited (the chapter or its notes), it takes that part and keeps your edits.
-- Unsaved edits in several chapters are all kept while you move between chapters. The chapter list marks them with •, and a chapter with a clash gets ⚠.
+- **Earlier versions**: File ▸ Earlier Versions… lists the times Do Tell kept a version of the chapter, its breakdown sheet, Themes, the wiki, To Do, the 1st Draft ticks or Prep. Pick one to read it, with what's different from now in color. **Bring Back This Version** puts it in place of what's there now, which is kept as a version too.
+  Do Tell keeps the text from before you started, one about every ten minutes while you write, one before a lot of text goes, and one whenever another app's version takes the place of yours. All of them stay for two weeks, then the last one of each day. They're in Do Tell's own settings folder (`~/Library/Application Support/Tell/versions`), never in the book's folder. Do Tell can only show what it kept itself, so there are none from before it began saving this way.
 
 ## License
 
@@ -265,7 +269,7 @@ MIT. See the `LICENSE` file. The editor library kept in `web/vendor/codemirror.j
 
 ## Files
 
-- `web/`: the page itself. `analysis.js` holds the matching rules, copied from review.py. `book.js` handles chapter order and the frontmatter and NOTES split. `editor.js` does the coloring. `app.js` does saving, watching and the Workbench layout. `platform.js` holds the few words that differ between computers (⌘S or Ctrl+S, Trash or Recycle Bin), so the rest of the page has no Mac-only wording.
+- `web/`: the page itself. `analysis.js` holds the matching rules, copied from review.py. `book.js` handles chapter order and the frontmatter and NOTES split. `editor.js` does the coloring. `app.js` does saving, watching and the Workbench layout. `autosave.js` says when to save, and `versions.js` shows the earlier versions. `platform.js` holds the few words that differ between computers (⌘S or Ctrl+S, Trash or Recycle Bin), so the rest of the page has no Mac-only wording.
 - `web/vendor/codemirror.js`: the editor library, kept here so Tell works offline. `build-cm/` rebuilds it. `web/vendor/codemirror-LICENSES.txt` holds that library's own license notices, which have to travel with it.
 - `web/vendor/harper/`: Harper, the grammar checker, unmodified (about 20 MB). `grammar.js` draws the marks and the menu, `grammar-worker.js` runs Harper in the background, and `grammar-rules.js` says which of its rules are used.
 - `tools/grammar-test.mjs`: checks for the grammar rules, with made-up text (`node tools/grammar-test.mjs`). `tools/app-grammartest.js` checks the marks in the app.
@@ -277,6 +281,7 @@ MIT. See the `LICENSE` file. The editor library kept in `web/vendor/codemirror.j
 - `tools/harvest-test.mjs`: checks for what "Update the Wiki" finds in a chapter, with made-up text.
 - `tools/checklist-test.mjs` and `tools/notes-test.mjs`: checks for the 1st Draft checklist and the chapter notes, with made-up text.
 - `tools/bookwords-test.mjs`: checks for the book's dictionary rules, with made-up text (`node tools/bookwords-test.mjs`).
+- `tools/clash-test.mjs`: checks for when another app's version has lost your changes (`node tools/clash-test.mjs`). `tools/app-autosavetest.js` and `tools/app-quitautotest.js` check saving by itself in the app. The other checks run with it switched off, unless they call `tell.autosave(true)`.
 - `tools/fixed-test.mjs`: checks for which defects count as fixed (`node tools/fixed-test.mjs`).
 - `tools/defects-test.mjs`: checks for the Defects list rules, with made-up text (`node tools/defects-test.mjs`).
 - `tools/bible-test.mjs`: checks for the wiki's rules, with made-up text (`node tools/bible-test.mjs`). `tools/app-bibletest.js` checks it in the app.

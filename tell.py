@@ -53,6 +53,7 @@ class Book:
         self.parent = os.path.dirname(self.folder)
         self.cache = {}  # path -> (mtime_ns, size, hash)
         self.lock = threading.Lock()
+        self.mine = {}   # file -> what Tell itself last wrote there
 
     def resolve(self, rel, for_write=False):
         """Turn a path relative to the book folder into a real path, or None if not allowed."""
@@ -112,8 +113,10 @@ class Book:
             current = self.hash_of(p) if os.path.exists(p) else None
             if current != base:
                 return 409, {"error": "changed on disk", "hash": current}
+            self.keep_before(p, self.version_key(rel), text.encode("utf-8"))
             atomic_write(p, text.encode("utf-8"))
             self.cache.pop(p, None)
+            self.mine[p] = digest(text.encode("utf-8"))
             return 200, {"hash": self.hash_of(p)}
 
     def chapter_path(self, rel):
@@ -154,6 +157,7 @@ class Book:
                     except OSError: pass
                 return 500, {"error": str(e)}
             self.cache.clear()
+            self.rename_versions(moves)
             return 200, {}
 
     def trash(self, rel):
@@ -185,7 +189,90 @@ class Book:
         if not p or not isinstance(text, str):
             return 400, {"error": "bad request"}
         os.makedirs(self.prefs, exist_ok=True)
+        if name == "prep":
+            self.keep_before(p, "pref:prep", text.encode("utf-8"))
         atomic_write(p, text.encode("utf-8"))
+        self.mine[p] = digest(text.encode("utf-8"))
+        return 200, {}
+
+    # ---- earlier versions: the same rules and the same places as in the Mac app (main.swift) ----
+    def version_key(self, rel):
+        if rel == "pref:prep":
+            return rel
+        p = self.resolve(rel, for_write=True)
+        return os.path.relpath(p, self.folder) if p else None
+
+    def version_dir(self, key):
+        top = os.path.join(self.prefs, "versions")
+        if key == "pref:prep":
+            return os.path.join(top, "prep")
+        return os.path.join(top, os.path.basename(self.folder) + " " + digest(self.folder.encode("utf-8"))[:8], key.replace(os.sep, ":" if os.name != "nt" else "~"))
+
+    def versions(self, key):
+        d = self.version_dir(key)
+        return sorted(int(n[:-3]) for n in (os.listdir(d) if os.path.isdir(d) else []) if re.fullmatch(r"\d+\.md", n))
+
+    def keep_version(self, data, key, at):
+        d, had = self.version_dir(key), self.versions(key)
+        path = lambda i: os.path.join(d, f"{i}.md")
+        if not data:
+            return
+        if had:
+            with open(path(had[-1]), "rb") as f:
+                if f.read() == data:
+                    return
+        i = int(at * 1000)
+        while i in had:
+            i += 1
+        try:
+            os.makedirs(d, exist_ok=True)
+            atomic_write(path(i), data)
+        except OSError as e:
+            print("Couldn't keep an earlier version:", e)
+            return
+        # Older than two weeks: only the last of each day stays.
+        old = [i for i in had if i / 1000 < time.time() - 14 * 86400]
+        for a, b in zip(old, old[1:]):
+            if time.localtime(a / 1000)[:3] == time.localtime(b / 1000)[:3]:
+                os.remove(path(a))
+
+    def keep_before(self, p, key, new):
+        if not os.path.isfile(p):
+            return
+        with open(p, "rb") as f:
+            now = f.read()
+        saved, had = os.stat(p).st_mtime, self.versions(key)
+        if now != new and (digest(now) != self.mine.get(p) or not had or saved - had[-1] / 1000 > 600 or len(now) - len(new) > 300):
+            self.keep_version(now, key, saved)
+
+    def rename_versions(self, moves):
+        on = []
+        for n, (a, b) in enumerate(moves):
+            old = self.version_dir(os.path.relpath(a, self.folder))
+            if os.path.isdir(old):
+                tmp = os.path.join(os.path.dirname(old), f".renaming-{n}")
+                os.rename(old, tmp)
+                on.append((tmp, self.version_dir(os.path.relpath(b, self.folder))))
+        for tmp, to in on:
+            os.makedirs(to, exist_ok=True)
+            for f in os.listdir(tmp):
+                os.replace(os.path.join(tmp, f), os.path.join(to, f))
+            os.rmdir(tmp)
+
+    def version_api(self, what, req):
+        key = self.version_key(req.get("path"))
+        if what == "versions":
+            return 200, {"list": [{"id": str(i), "time": i} for i in self.versions(key)] if key else []}
+        if what == "versionRead":
+            p = os.path.join(self.version_dir(key), f"{req.get('id')}.md") if key and re.fullmatch(r"\d+", str(req.get("id"))) else None
+            if not p or not os.path.isfile(p):
+                return 200, {"exists": False}
+            with open(p, "rb") as f:
+                return 200, {"exists": True, "text": f.read().decode("utf-8", errors="replace")}
+        if not key or not isinstance(req.get("text"), str):
+            return 400, {"error": "bad request"}
+        with self.lock:
+            self.keep_version(req["text"].encode("utf-8"), key, time.time())
         return 200, {}
 
 
@@ -257,6 +344,8 @@ def make_handler(book, port):
                 return self.send(200, book.pref_read(req.get("name")))
             if path == "/api/prefWrite":
                 return self.send(*book.pref_write(req.get("name"), req.get("text")))
+            if path in ("/api/keep", "/api/versions", "/api/versionRead"):
+                return self.send(*book.version_api(path[5:], req))
             self.send(404, {"error": "not found"})
 
     return H

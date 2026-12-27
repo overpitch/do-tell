@@ -288,7 +288,7 @@ export function defectsTyped() { const v = ctx && ctx.view(); if (v) typedAt = l
 // The cursor moved. A defect that's just been fixed waits for it to leave the paragraph, in case it's still being worked on.
 export function defectsCursor() {
   const v = ctx && ctx.view(), waiting = found.get(ctx && ctx.current()) || [];
-  if (v && waiting.some(f => !f.ready && f.line !== lineNow(v))) setTimeout(refreshDefects);
+  if (v && waiting.some(f => !f.ready && f.line !== lineNow(v))) { setTimeout(refreshDefects); ctx.edited(); }
 }
 // The list's text without what's been found fixed. each is called for every defect taken out or shortened.
 function listNow(path, each) {
@@ -342,10 +342,12 @@ function putBack() {
   refreshDefects();
 }
 // Called by a save, once the chapter itself is saved: what's fixed leaves the sheet's file with it.
-export function settleDefects(path, body) {
+// typing: a save that came by itself while you're in the chapter, so one in the paragraph you're still working on stays for now.
+export function settleDefects(path, body, typing) {
   if (defectsText(path) === null) return;
-  check(path, prepare(body), null);
-  for (const f of found.get(path)) f.ready = true;
+  const v = ctx.view();
+  check(path, prepare(body), typing && v ? lineNow(v) : null);
+  if (!typing) for (const f of found.get(path)) f.ready = true;
   settled(path);
   if (path === ctx.current()) refreshDefects();
 }

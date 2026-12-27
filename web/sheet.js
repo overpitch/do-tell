@@ -16,7 +16,7 @@ import { makePlainState, makeView } from "./editor.js";
 import { sheetOf } from "./chapters.js";
 import { DEFAULT_QUESTIONS, splitSheet, questionsBlock, defectsBlock, joinSheet } from "./sheetparts.js";
 import { countOpen } from "./defects.js";
-import { key } from "./platform.js";
+import { dot, couldNot, askOver, failed } from "./autosave.js";
 
 const TEMPLATE = Symbol("template");
 // The starting template: the vault's Chapter Breakdown Sheet Template, without the block at the top.
@@ -41,7 +41,7 @@ const P = {
 };
 
 const $ = id => document.getElementById(id);
-const SAVE = key("mod+S");
+const nameOf = s => s.path.split("/").pop().replace(/\.md$/, "");
 const eolOf = t => (t.includes("\r\n") ? "\r\n" : "\n");
 const isOpen = kind => document.body.classList.contains(kind === "sheet" ? "show-sheet" : "show-questions");
 export const sheetPath = chapterPath => sheetOf(chapterPath) + ".md";
@@ -100,43 +100,54 @@ export const headingFor = label => "# Chapter Breakdown Sheet - " + label;
 export const withHeading = (text, label) => text.replace(HEADING, headingFor(label));
 export const sameApartFromHeading = (a, b) => a.replace(HEADING, "#") === b.replace(HEADING, "#");
 
+// Loading a sheet and rewriting its heading take turns. Otherwise a chapter opened while the headings are being brought up to
+// date could load the text from just before, and Do Tell's own change would look like another app's.
+const turns = new Map();
+function inTurn(path, work) {
+  const run = (turns.get(path) || Promise.resolve()).then(work), done = run.catch(() => {});
+  turns.set(path, done);
+  done.then(() => { if (turns.get(path) === done) turns.delete(path); });
+  return run;
+}
+
 // Brings every sheet's heading up to date (after chapters move, are renamed, added or removed).
 // A sheet with unsaved edits gets the new heading in the editor, saved with your next save.
 export async function syncHeadings(chapterPaths) {
   let changed = 0;
   remember();
-  for (const cp of chapterPaths) {
+  for (const cp of chapterPaths) await inTurn(sheetPath(cp), async () => {
     const path = sheetPath(cp), want = headingFor(ctx.chapterLabel(cp));
     const s = sheets.get(path);
     if (s && !s.gone) {
       const head = s.state.doc.toString(), m = head.match(HEADING);
-      if (!m || m[0] === want) continue;
+      if (!m || m[0] === want) return;
       const tr = s.state.update({ changes: { from: m.index, to: m.index + m[0].length, insert: want } });
       if (!isDirtySheet(s) && !s.conflict) {
         const text = textWith(s, tr.state.doc.toString());
         const w = await api.write(path, text, s.hash);
-        if (w.status !== 200) continue;
+        if (w.status !== 200) return;
         Object.assign(s, { hash: w.hash, saved: text });
       }
       if (P.sheet.shown === path) { P.sheet.view.dispatch({ changes: tr.changes, addToHistory: false }); s.state = P.sheet.view.state; }
       else s.state = tr.state;
       changed++;
-      continue;
+      return;
     }
     const r = await api.read(path);
-    if (!r.exists) { openCounts.delete(path); continue; }
+    if (!r.exists) { openCounts.delete(path); return; }
     openCounts.set(path, countOpen(splitSheet(r.text).dtail));   // for the chapter list, while this sheet isn't open
     const m = r.text.match(HEADING);
-    if (!m || m[0] === want) continue;
+    if (!m || m[0] === want) return;
     const w = await api.write(path, withHeading(r.text, ctx.chapterLabel(cp)), r.hash);
     if (w.status === 200) changed++;
-  }
+  });
   refreshHeaders();
   return changed;
 }
 
 // Makes sure the chapter has a sheet (makes one from the templates if not); loads it. Returns the sheet.
-export async function ensureSheet(chapterPath) {
+export const ensureSheet = chapterPath => inTurn(sheetPath(chapterPath), () => loadSheet(chapterPath));
+async function loadSheet(chapterPath) {
   const path = sheetPath(chapterPath);
   let s = sheets.get(path);
   if (s && !s.gone) return s;
@@ -179,22 +190,22 @@ function remember() {
   }
 }
 
-function refreshHeaders() {
+export function refreshHeaders() {
   for (const [kind, p] of Object.entries(P)) {
     const title = $(kind + "-name"), sub = $(kind + "-sub");
     if (p.shown === TEMPLATE) {
-      title.textContent = TEMPLATES[kind].name + (p.template && p.view.state.doc.toString() !== p.template.saved ? " •" : "");
+      title.textContent = TEMPLATES[kind].name + (p.template && p.view.state.doc.toString() !== p.template.saved ? dot(true, TEMPLATES[kind].name) : "");
       sub.textContent = (kind === "sheet" ? "Do Tell's own copy. New breakdown sheets start from it."
-        : "Do Tell's own copy. Each new breakdown sheet gets these questions at the bottom.") + ` ${SAVE} saves, and Done goes back to this chapter.`;
+        : "Do Tell's own copy. Each new breakdown sheet gets these questions at the bottom.") + " Done goes back to this chapter.";
       continue;
     }
     const s = p.shown && sheets.get(p.shown);
     if (!s) continue;
     const label = ctx.chapterLabel(s.path.replace(/ - cbs\.md$/i, ""));
-    const mark = s.conflict ? "  ⚠" : isDirtySheet(s) ? " •" : "";
+    const mark = s.conflict ? "  ⚠" : dot(isDirtySheet(s), nameOf(s));
     title.textContent = (kind === "sheet" ? "Chapter Breakdown Sheet - " : "Scene Design - ") + label + mark;
-    sub.textContent = s.conflict ? "Changed in another app while you had unsaved edits here. Your edits are kept. Save to keep them, or undo them to get the other version."
-      : kind === "sheet" ? `Your notes for this chapter. ${SAVE} saves it with the chapter.`
+    sub.textContent = s.conflict ? "Changed in another app while you were changing it here. Your changes are kept, but not saved. File ▸ Save Now asks whether to save them over the other version, and undoing them brings the other version in."
+      : kind === "sheet" ? "Your notes for this chapter, saved with it."
       : "Answer these before you fill in the sheet. They're kept at the bottom of the sheet's file. The chapter steps aside while you plan, and any other tab brings it back.";
   }
 }
@@ -208,13 +219,13 @@ export async function saveSheets() {
     const text = textOf(s);
     const base = s.conflict ? s.conflict.hash : s.hash;
     if (s.conflict && !s.conflict.confirmed) {
-      const yes = confirm(`“${s.path.split("/").pop()}” was changed in another app after you started editing it here.\n\nSave your version over it? (Cancel keeps both: your edits stay here, unsaved.)`);
-      if (!yes) { ok = false; continue; }
+      const yes = askOver(`“${s.path.split("/").pop()}” was changed in another app after you started editing it here.\n\nSave your version over it? (Cancel keeps both: your edits stay here, unsaved.)`);
+      if (!yes) { failed(nameOf(s)); ok = false; continue; }
     }
     const w = await api.write(s.path, text, base);
     if (w.status === 200) Object.assign(s, { hash: w.hash, saved: text, conflict: null });
-    else if (w.status === 409) { s.conflict = { hash: w.hash }; ok = false; }
-    else { alert(`Do Tell couldn't save “${s.path.split("/").pop()}”: ${w.error || "unknown problem"}`); ok = false; }
+    else if (w.status === 409) { s.conflict = { hash: w.hash }; failed(nameOf(s)); ok = false; }
+    else { couldNot(`Do Tell couldn't save “${s.path.split("/").pop()}”: ${w.error || "unknown problem"}`, nameOf(s)); ok = false; }
   }
   refreshHeaders();
   return ok;
@@ -236,6 +247,7 @@ export async function watchSheets() {
     if (!r.exists) continue;
     remember();
     if (isDirtySheet(s)) continue;   // changed here while the file was being read: look again next time
+    api.keep(s.path, s.saved);
     Object.assign(s, { hash: r.hash, saved: r.text, conflict: null });
     load(s, r.text);
     let shownHere = false;
@@ -310,7 +322,7 @@ async function saveTemplate(kind) {
   const text = p.view.state.doc.toString();
   const w = await api.prefWrite(TEMPLATES[kind].pref, text);
   if (w.status === 200) { p.template.saved = text; ctx.status(TEMPLATES[kind].saved); }
-  else alert("Do Tell couldn't save the template: " + (w.error || "unknown problem"));
+  else couldNot("Do Tell couldn't save the template: " + (w.error || "unknown problem"), TEMPLATES[kind].name);
   refreshHeaders();
 }
 export async function closeTemplate(kind = "sheet") {

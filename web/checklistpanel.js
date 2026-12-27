@@ -1,11 +1,12 @@
 // The 1st Draft tab (the checklist): the steps a chapter goes through before it can be called a first draft, with a tick
 // box for each, for the open chapter. The steps are the author's own, the same for every chapter and book,
 // kept with Do Tell's settings and changed right on the tab. The ticks are kept in "First Draft Checklist.md"
-// in the book's folder (see checklist.js), saved with ⌘S like everything else, and made the first time
+// in the book's folder (see checklist.js), saved by itself like everything else, and made the first time
 // there's a tick to save.
 
 import * as C from "./checklist.js";
 import { api } from "./api.js";
+import { dot, couldNot, askOver, failed } from "./autosave.js";
 import { renameHeadings } from "./todo.js";
 import { popMenu } from "./dialog.js";
 
@@ -54,7 +55,7 @@ export function setChecklistOpen(on) { open = on; $("checklist").hidden = !on; i
 export function refreshChecklist() { if (ctx && ready && !editingSteps) render(); }
 export function refreshChecklistMark() {
   if (!open) return;
-  $("checklist-name").textContent = "1st Draft" + (conflict ? "  ⚠" : checklistUnsaved() ? " •" : "");
+  $("checklist-name").textContent = "1st Draft" + (conflict ? "  ⚠" : dot(checklistUnsaved(), "1st Draft"));
   $("checklist-clash").hidden = !conflict;
 }
 // For the chapter list: { done, of } steps for a chapter, or null if it has none ticked yet.
@@ -157,11 +158,11 @@ function render() {
 // Saves the ticks if they've changed, never over a newer version without asking. Resolves to true if saved.
 export async function saveChecklist() {
   if (!checklistUnsaved()) return false;
-  if (conflict && !confirm(`“${FILE}” was changed in another app after you ticked steps here.\n\nSave your version over it? (Cancel keeps both: your ticks stay here, unsaved.)`)) return false;
+  if (conflict && !askOver(`“${FILE}” was changed in another app after you ticked steps here.\n\nSave your version over it? (Cancel keeps both: your ticks stay here, unsaved.)`)) { failed("1st Draft"); return false; }
   const t = text, w = await api.write(FILE, t, conflict ? conflict.hash : hash);
   if (w.status === 200) { saved = t; hash = w.hash; conflict = null; }
-  else if (w.status === 409) { conflict = { hash: w.hash ?? null }; ctx.status("1st Draft checklist not saved: it was changed in another app"); }
-  else alert(`Do Tell couldn't save “${FILE}”: ${w.error || "unknown problem"}\nYour ticks are still here, unsaved.`);
+  else if (w.status === 409) { conflict = { hash: w.hash ?? null }; failed("1st Draft"); ctx.status("1st Draft checklist not saved: it was changed in another app"); }
+  else couldNot(`Do Tell couldn't save “${FILE}”: ${w.error || "unknown problem"}\nYour ticks are still here, unsaved.`, "1st Draft");
   refreshChecklistMark();
   return w.status === 200;
 }
@@ -174,6 +175,7 @@ export async function watchChecklist() {
   if (checklistUnsaved()) { conflict = { hash: h }; refreshChecklistMark(); return; }
   const r = h === null ? { exists: false } : await api.read(FILE);
   if (checklistUnsaved()) return;   // ticked here while the file was being read: look again next time
+  if (saved) api.keep(FILE, saved);
   text = saved = r.exists ? r.text : "";
   hash = r.exists ? r.hash : null;
   conflict = null;

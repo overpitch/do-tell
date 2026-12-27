@@ -1,11 +1,11 @@
 // The Themes tab: what the book is about, in the author's own words, there to read beside any chapter
 // and edited right where it shows. Each book has its own, in one plain text file in the book's folder,
-// "Themes.md", saved exactly as typed with ⌘S like everything else. The file is made the first time
+// "Themes.md", saved exactly as typed by itself like everything else. The file is made the first time
 // there's something to save in it.
 
 import { api } from "./api.js";
+import { dot, couldNot, askOver, failed } from "./autosave.js";
 import { makePlainState, makeView } from "./editor.js";
-import { key } from "./platform.js";
 
 const FILE = "Themes.md";
 let ctx = null;        // { changed(), saveAll(), status(text) } from app.js
@@ -43,20 +43,21 @@ function load(r) {
   refresh();
 }
 
+export const refreshThemes = () => { if (ready) refresh(); };
 function refresh() {
-  $("themes-name").textContent = "Themes" + (conflict ? "  ⚠" : themesUnsaved() ? " •" : "");
-  $("themes-sub").textContent = conflict ? `“${FILE}” was changed in another app while you had unsaved changes here. Your changes are kept. Saving asks which version to keep.`
-    : `This book's themes, the same beside every chapter. Click below to write or change them. ${key("mod+S")} saves them in “${FILE}” in the book's folder.`;
+  $("themes-name").textContent = "Themes" + (conflict ? "  ⚠" : dot(themesUnsaved(), "Themes"));
+  $("themes-sub").textContent = conflict ? `“${FILE}” was changed in another app while you were changing it here. Your changes are kept, but not saved. File ▸ Save Now asks which version to keep.`
+    : `This book's themes, the same beside every chapter. Click below to write or change them. They're kept in “${FILE}” in the book's folder.`;
 }
 
 // Saves the themes if they've changed, never over a newer version without asking. Resolves to true if they were saved.
 export async function saveThemes() {
   if (!themesUnsaved()) return false;
-  if (conflict && !confirm(`“${FILE}” was changed in another app after you started changing it here.\n\nSave your version over it? (Cancel keeps both: your changes stay here, unsaved.)`)) return false;
+  if (conflict && !askOver(`“${FILE}” was changed in another app after you started changing it here.\n\nSave your version over it? (Cancel keeps both: your changes stay here, unsaved.)`)) { failed("Themes"); return false; }
   const text = textNow(), w = await api.write(FILE, text, conflict ? conflict.hash : hash);
   if (w.status === 200) { saved = text; hash = w.hash; conflict = null; }
-  else if (w.status === 409) { conflict = { hash: w.hash ?? null }; ctx.status("Themes not saved: the file was changed in another app"); }
-  else alert(`Do Tell couldn't save “${FILE}”: ${w.error || "unknown problem"}\nYour text is still here, unsaved.`);
+  else if (w.status === 409) { conflict = { hash: w.hash ?? null }; failed("Themes"); ctx.status("Themes not saved: the file was changed in another app"); }
+  else couldNot(`Do Tell couldn't save “${FILE}”: ${w.error || "unknown problem"}\nYour text is still here, unsaved.`, "Themes");
   refresh();
   return w.status === 200;
 }
@@ -70,6 +71,7 @@ export async function watchThemes() {
   if (themesUnsaved()) { conflict = { hash: h }; refresh(); return; }
   const r = h === null ? { exists: false } : await api.read(FILE);
   if ((h !== null && !r.exists) || themesUnsaved()) return;   // gone again, or changed here meanwhile: look again next time
+  if (saved) api.keep(FILE, saved);
   load(r);
   ctx.changed();
 }

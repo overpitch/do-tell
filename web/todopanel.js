@@ -1,11 +1,12 @@
 // The To Do tab: things to do for the book as a whole, then those filed under the open chapter.
 // A to-do can be moved from the general list to a chapter, to another chapter, or back.
-// The list is one plain text file in the book's folder, "To Do.md" (see todo.js). It's saved with ⌘S like
+// The list is one plain text file in the book's folder, "To Do.md" (see todo.js). It's saved by itself like
 // everything else, and is made the first time there's something to save in it.
 
 import { keepListMarks } from "./pastelist.js";
 import * as T from "./todo.js";
 import { api } from "./api.js";
+import { dot, couldNot, askOver, failed } from "./autosave.js";
 import { popMenu } from "./dialog.js";
 import { key } from "./platform.js";
 
@@ -67,7 +68,7 @@ export function setTodoOpen(on) { open = on; $("todo").hidden = !on; if (on) ren
 export function refreshTodo() { if (ctx && ready) { if (editing === null) render(); } }
 export function refreshTodoMark() {
   if (!open) return;
-  $("todo-name").textContent = "To Do" + (conflict ? "  ⚠" : todoUnsaved() ? " •" : "");
+  $("todo-name").textContent = "To Do" + (conflict ? "  ⚠" : dot(todoUnsaved(), "To Do"));
   $("todo-clash").hidden = !conflict;
 }
 // How many of a chapter's to-dos aren't finished, for the chapter list.
@@ -202,14 +203,15 @@ function render() {
 
 // ---------- the file ----------
 // Saves the list if it has changed, never over a newer version without asking. Resolves to true if it was saved.
-export async function saveTodo() {
-  commit();
+// typing: a save that comes by itself. A to-do that's being reworded is left open, and saved once that's done.
+export async function saveTodo(typing) {
+  if (!typing) commit();
   if (!todoUnsaved()) return false;
-  if (conflict && !confirm(`“${FILE}” was changed in another app after you started changing the list here.\n\nSave your version over it? (Cancel keeps both: your changes stay here, unsaved.)`)) return false;
+  if (conflict && !askOver(`“${FILE}” was changed in another app after you started changing the list here.\n\nSave your version over it? (Cancel keeps both: your changes stay here, unsaved.)`)) { failed("To Do"); return false; }
   const t = text, w = await api.write(FILE, t, conflict ? conflict.hash : hash);
   if (w.status === 200) { saved = t; hash = w.hash; conflict = null; }
-  else if (w.status === 409) { conflict = { hash: w.hash ?? null }; ctx.status("To Do not saved: it was changed in another app"); }
-  else alert(`Do Tell couldn't save “${FILE}”: ${w.error || "unknown problem"}\nYour list is still here, unsaved.`);
+  else if (w.status === 409) { conflict = { hash: w.hash ?? null }; failed("To Do"); ctx.status("To Do not saved: it was changed in another app"); }
+  else couldNot(`Do Tell couldn't save “${FILE}”: ${w.error || "unknown problem"}\nYour list is still here, unsaved.`, "To Do");
   refreshTodoMark();
   return w.status === 200;
 }
@@ -222,6 +224,7 @@ export async function watchTodo() {
   if (todoUnsaved()) { conflict = { hash: h }; refreshTodoMark(); return; }
   const r = h === null ? { exists: false } : await api.read(FILE);
   if (todoUnsaved() || editing !== null) return;   // changed here while the file was being read: look again next time
+  if (saved) api.keep(FILE, saved);
   text = saved = r.exists ? r.text : "";
   hash = r.exists ? r.hash : null;
   conflict = null; said = ""; before = null;

@@ -29,7 +29,7 @@ function pickFile() {
   });
 }
 
-let lastUnsaved = null;
+const last = {};
 
 export const api = {
   native: !!native,
@@ -57,10 +57,15 @@ export const api = {
   print: job => call("print", job),
   // Asks which file to read in (Import…): resolves to {status: 200, text, name}, or status 204 if cancelled.
   importText: () => native ? call("importText", {}) : pickFile(),
-  // Tells the Mac app about unsaved edits (it shows a dot in the window's close button). Ignored in a browser.
+  // Earlier versions, kept with Do Tell's settings, outside the book's folder. Saving keeps them by itself (main.swift);
+  // keep() is for a text that's about to be replaced by another app's. path: a .md file in the book, or "pref:prep".
+  keep: (path, text) => (text ? call("keep", { path, text }).catch(() => {}) : Promise.resolve()),
+  versions: path => call("versions", { path }),
+  versionRead: (path, id) => call("versionRead", { path, id }),
+  // Tells the Mac app about unsaved edits, and ones that can't be saved (a dot in the window's close button). Ignored in a browser.
   notify: (what, value) => {
-    if (!native || (what === "unsaved" && value === lastUnsaved)) return;
-    if (what === "unsaved") lastUnsaved = value;
+    if (!native || ((what === "unsaved" || what === "stuck") && last[what] === value)) return;
+    last[what] = value;
     native.postMessage({ name: "notify", body: { what, value } }).catch(() => {});
   },
 };
