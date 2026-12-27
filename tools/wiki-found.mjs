@@ -4,7 +4,7 @@
 //   { "page": "Mara Voss", "label": "Hair", "quote": "her red braid", "chapter": "Fog" }
 //   { "page": "Mara Voss", "check": "“her red braid” in Fog, but “her black hair” in Harbor" }
 // Every quote has to be in its chapter word for word. Your own lines are never changed, and a quote you took off
-// doesn't come back. Without --write it only says what it would do. With it, the old Wiki.md is copied to Do Tell's
+// doesn't come back. Quotes from last time that were edited out of their chapter since are cleared away. Without --write it only says what it would do. With it, the old Wiki.md is copied to Do Tell's
 // folder in Application Support first. Save in Do Tell before running it: an open wiki then shows the new facts by itself.
 import { readFileSync, writeFileSync, readdirSync, existsSync, mkdirSync } from "node:fs";
 import { homedir } from "node:os";
@@ -20,9 +20,9 @@ const files = readdirSync(folder).filter(f => f.endsWith(".md")).map(f => f.slic
 const paths = chapterList(files, existsSync(join(folder, "Index.md")) ? read("Index.md") : null, "").chapters, names = paths.map(p => p.split("/").pop());
 const chapters = paths.map((p, i) => ({ title: headingFor(names[i], names), text: splitChapter(read(p + ".md")).body }));
 
-const before = read(FILE), { text, added, left } = addFound(before, JSON.parse(readFileSync(list, "utf8")), chapters);
+const before = read(FILE), { text, added, left, gone } = addFound(before, JSON.parse(readFileSync(list, "utf8")), chapters);
 for (const { item, why } of left) console.log(`left out (${why}): ${item.page}: ${item.check || `${item.label}: ${item.quote} [${item.chapter}]`}`);
-console.log(`${added.length} to add, ${left.length} left out`);
+console.log(`${added.length} to add, ${left.length} left out, ${gone} to clear away because the chapter has changed`);
 if (flag && text !== before) {
   const keep = join(homedir(), "Library/Application Support/Tell/wiki-backups");
   mkdirSync(keep, { recursive: true });

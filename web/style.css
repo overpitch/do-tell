@@ -237,10 +237,9 @@ body #editor .an-find span,body #editor .an-findnow span{opacity:1 !important}
 .quote{display:flex;align-items:baseline;gap:8px;padding:1px 0}
 .quote small{color:var(--mut);font-size:12px}
 .quote>small{flex:none;width:80px;overflow-wrap:anywhere}
-.quote .to,.quote .gone{flex:1;min-width:0;font:14px/1.4 var(--serif);text-align:left;overflow-wrap:anywhere}
+.quote .to{flex:1;min-width:0;font:14px/1.4 var(--serif);text-align:left;overflow-wrap:anywhere}
 .quote .to{border:0;border-radius:4px;padding:0 4px;background:none;color:var(--fg);cursor:pointer}
 .quote .to:hover{background:rgba(127,127,127,.1)}
-.quote .gone{padding:0 4px;color:var(--mut)}
 .quote .icon{flex:none;width:22px;height:22px;padding:0;border:0;background:none;color:var(--mut);font:15px/20px var(--ui)}
 .quote .icon:hover{color:var(--fg)}
 .quote .link,.known .quotes>.link{font-size:12px}

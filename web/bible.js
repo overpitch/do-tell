@@ -213,12 +213,12 @@ export function dropKnown(text, name, label) {
   const p = findPage(parseBible(text), name);
   return p ? putKnown(text, p, p.known.filter(k => low(k.label) !== low(label))) : text;
 }
-// Takes a quote off a page. `remember` keeps it from being added again.
-export function dropFound(text, name, f, remember) {
+// Takes a quote off a page, and keeps it from being added again.
+export function dropFound(text, name, f) {
   const p = findPage(parseBible(text), name);
   if (!p) return text;
   text = setFacts(text, name, "Found", p.found.map(foundLine).filter(l => l !== foundLine(f)));
-  return remember ? setFacts(text, name, "Not needed", [...p.unneeded.map(foundLine), foundLine(f)]) : text;
+  return setFacts(text, name, "Not needed", [...p.unneeded.map(foundLine), foundLine(f)]);
 }
 // Where a quote is in a chapter, as { from, to }, or null. Line breaks, italics and the shape of quote marks don't count.
 export function findQuote(text, quote) {
@@ -231,8 +231,16 @@ const quotesIn = s => [...s.matchAll(/“([^“”]+)”/g)].map(m => m[1]);
 // Adds what was read in the chapters to the pages. items: [{ page, label, quote, chapter }] or [{ page, check }], where
 // check says in a sentence what doesn't agree. chapters: [{ title, text }]. A quote that isn't in its chapter word for
 // word is left out, and so is one that's there already or was taken off. Nothing you wrote is touched.
-// Returns { text, added: [item], left: [{ item, why }] }.
+// Quotes filed before that have since been edited out of their chapter are cleared away first.
+// Returns { text, added: [item], left: [{ item, why }], gone: how many were cleared }.
 export function addFound(text, items, chapters) {
+  let gone = 0;
+  for (const p of parseBible(text).pages) {
+    const found = p.found.filter(f => chapters.some(c => low(c.title) === low(f.chapter) && findQuote(c.text, f.quote)));
+    const check = p.toCheck.filter(t => quotesIn(t).every(q => chapters.some(c => findQuote(c.text, q))));
+    gone += p.found.length - found.length + p.toCheck.length - check.length;
+    text = setFacts(setFacts(text, p.name, "Found", found.map(foundLine)), p.name, "To check", check);
+  }
   const added = [], left = [], key = f => low(f.chapter + "\t" + f.quote.replace(/[*'’‘"“”]/g, ""));
   for (const item of items) {
     const no = why => left.push({ item, why }), p = pageNamed(parseBible(text), item.page || "");
@@ -252,7 +260,7 @@ export function addFound(text, items, chapters) {
     else if (p.unneeded.some(o => key(o) === key(f))) no("you took it off");
     else { text = setFacts(text, p.name, "Found", [...p.found, f].map(foundLine)); added.push(item); }
   }
-  return { text, added, left };
+  return { text, added, left, gone };
 }
 export function setAbout(text, name, about) {
   const p = findPage(parseBible(text), name);
