@@ -20,7 +20,7 @@ import { numbered, unnumbered, looksNumbered, titleOf, setScenes, unignore, newI
 import { showDialog, popMenu, showAbout } from "./dialog.js";
 import { key, modKey, isMac, TRASH } from "./platform.js";
 import { format } from "./format.js";
-import { initDefects, setDefectsOpen, refreshDefects, refreshDefectsMark, resetDefects } from "./defectspanel.js";
+import { initDefects, setDefectsOpen, refreshDefects, refreshDefectsMark, resetDefects, settleDefects, fixedDefects, defectsTyped, defectsCursor } from "./defectspanel.js";
 import { initTodo, setTodoOpen, refreshTodo, refreshTodoMark, openTodos, saveTodo, watchTodo, todoUnsaved, todoRenamed } from "./todopanel.js";
 import { initChecklist, setChecklistOpen, refreshChecklist, refreshChecklistMark, checklistOf, saveChecklist, watchChecklist, checklistUnsaved, checklistRenamed } from "./checklistpanel.js";
 import { initBible, setBibleOpen, refreshBible, refreshBibleMark, namedIn, saveBible, watchBible, bibleUnsaved, chaptersRenamed as bibleRenamed, showCard, bibleView } from "./biblepanel.js";
@@ -196,7 +196,8 @@ async function start() {
     status: t => showStatus(t), changed: () => showStatus(""), saveAll: () => save(),
     editTemplate: kind => editTemplateOn(kind), afterTemplate: () => { if (current) showSheet(current); },
     defectsChanged: () => { refreshDefects(); refreshMarks(); } });
-  initDefects({ view: () => view, current: () => current, store, changed: () => refreshMarks(), status: t => showStatus(t),
+  await initDefects({ view: () => view, current: () => current, store, changed: () => refreshMarks(), status: t => showStatus(t),
+    others: path => book.chapters.filter(p => p !== path && docs.has(p)).map(p => bodyOf(docs.get(p))),
     label: p => { const n = book.chapters.indexOf(p) + 1, name = nameOf(p).replace(/^\d+[\s_.-]+/, ""); return n ? `Chapter ${n}, ${name}` : name; } });
   await initTodo({ current: () => current, chapters: () => book.chapters, store, changed: () => showStatus(""), status: t => showStatus(t),
     label: p => { const n = book.chapters.indexOf(p) + 1; return `Chapter ${n}, ${titleOf(nameOf(p))}`; } });
@@ -361,7 +362,7 @@ function refreshMarks() {
       tip = n ? `Named ${t} ${n === 1 ? "time" : "times"} in this chapter` : "";
       todo.classList.remove("first");
     } else {
-      n = (tasks ? openTodos : openDefects)(r.dataset.open); t = n ? String(n) : "";
+      n = tasks ? openTodos(r.dataset.open) : openDefects(r.dataset.open) - fixedDefects(r.dataset.open); t = n ? String(n) : "";
       tip = n ? `${n} ${tasks ? "to-do" : "open defect"}${n === 1 ? "" : "s"}` : "";
       todo.classList.remove("first");
     }
@@ -550,7 +551,8 @@ async function openChapter(path) {
   if (!d.state) d.state = makeState(tidied(d.savedBody), {
     eol: d.parts.eol,
     onSave: () => save(),
-    onChange: () => { scheduleStats(); showStatus(""); },
+    onChange: () => { defectsTyped(); scheduleStats(); showStatus(""); },
+    onMove: defectsCursor,
     onFind: () => openSearch(), onNext: dir => stepSearch(dir), onMenu: showCard,
   });
   if (!d.notesState) d.notesState = makePlainState(d.savedNotes, {
@@ -624,7 +626,11 @@ const settled = () => Promise.race([saving, new Promise(r => setTimeout(r, 5000)
 async function saveEverything() {
   const before = unsavedNames().length;
   const open = docs.get(current);
-  for (const d of [...docs.values()].sort((a, b) => (b === open) - (a === open))) await saveChapter(d);
+  for (const d of [...docs.values()].sort((a, b) => (b === open) - (a === open))) {
+    const edited = d === open || isDirty(d);
+    await saveChapter(d);
+    if (edited && !d.conflict && !isDirty(d)) settleDefects(d.path, bodyOf(d));   // fixed ones leave the list with this save
+  }
   const sheetsSaved = unsavedSheets().length > 0 && await saveSheets();
   const extrasSaved = await saveExtras();
   await saveTemplates();
@@ -672,7 +678,7 @@ function replaceText(d, body) {
   let b = 0;
   while (b < old.length - a && b < body.length - a && old[old.length - 1 - b] === body[body.length - 1 - b]) b++;
   const changes = { from: a, to: old.length - b, insert: body.slice(a, body.length - b) };
-  if (d.path === current && view) { view.dispatch({ changes }); d.state = view.state; }
+  if (d.path === current && view) { view.dispatch({ changes }); d.state = view.state; refreshDefects(true); }
   else d.state = st.update({ changes }).state;
 }
 

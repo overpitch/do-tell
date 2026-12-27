@@ -276,6 +276,8 @@ body #editor .an-biblenow,body #editor .an-biblenow span{background:var(--name);
 .defects .btns{display:flex;gap:8px;margin:10px 0 4px}
 .defects .btns:has(> [hidden]:only-child){display:none}
 .defects .said{color:var(--fg)}
+.defects #defects-gone[hidden]{display:none}
+.defects #defects-gone .link{font:inherit}
 .defects .leftout{display:flex;gap:10px;align-items:baseline;padding:5px 0;border-top:1px solid var(--btn-line);font:13px/1.45 var(--ui)}
 .defects .leftout p{flex:1;margin:0;overflow-wrap:anywhere}
 .defects #defects-left .link{font:12.5px/1.5 var(--ui)}

@@ -138,7 +138,7 @@ export function quotesIn(text) {
 
 // Text made plain for comparing: curly quotes straight, "…" as three dots, any run of blank space as one space.
 // bare also drops * and _ (markdown's italic and bold marks). map[i] is where character i came from.
-function plain(s, bare) {
+export function plain(s, bare) {
   let out = "";
   const map = [];
   for (let i = 0; i < s.length; i++) {
@@ -186,7 +186,7 @@ export function locate(hay, phrase) {
 // that has since been changed. For those, the closest place is the sentence that shares the most telling
 // words with the defect: words that are rare in the chapter count for more than common ones, and two of them
 // side by side count extra. Small words (the, and, she…) don't count at all.
-const SMALL = new Set(("a an and are as at be been but by can could did do does for from had has have he her hers him his " +
+export const SMALL = new Set(("a an and are as at be been but by can could did do does for from had has have he her hers him his " +
   "i if in into is it its me my no not now of on onto or our out she should so than that the their them then there these they " +
   "this those to too up upon us was we were what when where which while who will with would you your read reads should be " +
   "one some just also still very more here said says word words line sentence passage text chapter " +
@@ -199,10 +199,10 @@ const stem = w => {
   if (w.length > 3 && /s$/.test(w) && !/ss$/.test(w)) return w.slice(0, -1);
   return w;
 };
-const wordsOf = s => (s.toLowerCase().match(/[\p{L}\p{N}]+(?:['’][\p{L}]+)*/gu) || []).filter(w => w.length > 1 && !SMALL.has(w)).map(stem);
+export const wordsOf = s => (s.toLowerCase().match(/[\p{L}\p{N}]+(?:['’][\p{L}]+)*/gu) || []).filter(w => w.length > 1 && !SMALL.has(w)).map(stem);
 
 // The chapter's sentences, as places in its text: [{ from, to, words }]. Kept on the prepared chapter.
-function sentences(hay) {
+export function sentences(hay) {
   if (hay.sentences) return hay.sentences;
   const doc = hay.doc, out = [], re = /[^.!?\n]+(?:[.!?]+["”’)*_]*|\n|$)/g;
   let m;
@@ -286,4 +286,35 @@ export function setAnchor(text, i, wording) {
   const w = anchorWording(wording), last = it.at + it.n - 1;
   if (w) lines[last] = lines[last].replace(/\s+$/, "") + ` <!-- at: ${w} -->`;
   return lines.join(eolOf(text));
+}
+
+// ---------- taking a defect off, and putting it back exactly as it was ----------
+// What a defect is known by, whatever its place, its spacing or its capitals.
+export const keyOf = text => withoutAnchor(text).replace(/\s+/g, " ").trim().toLowerCase();
+// Defect number i's own lines in the file.
+export function linesOf(text, i) {
+  const it = parseDefects(text)[i];
+  return it ? text.split(/\r?\n/).slice(it.at, it.at + it.n) : [];
+}
+// The list's text with lines put in as defect number i (at the end, if the list is shorter now).
+export function insertDefect(text, i, lines) {
+  const eol = eolOf(text), items = parseDefects(text), all = text.split(/\r?\n/);
+  const last = items[items.length - 1], at = items[i] ? items[i].at : last ? last.at + last.n : 0;
+  all.splice(at, 0, ...lines);
+  const out = all.join(eol);
+  return out.endsWith("\n") ? out : out + eol;
+}
+// The list's text with defect number i's lines replaced.
+export function replaceDefect(text, i, lines) {
+  const it = parseDefects(text)[i], all = text.split(/\r?\n/);
+  if (!it) return text;
+  all.splice(it.at, it.n, ...lines);
+  return all.join(eolOf(text));
+}
+// The list's text with defect number i saying something shorter; its tick and its place are kept.
+export function rewordDefect(text, i, words) {
+  const it = parseDefects(text)[i];
+  if (!it) return text;
+  const m = ITEM.exec(text.split(/\r?\n/)[it.at]);
+  return replaceDefect(text, i, [lineFor(it.state, words, m[1], m[2], m[3]) + (it.anchor ? ` <!-- at: ${it.anchor} -->` : "")]);
 }
