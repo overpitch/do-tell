@@ -1,4 +1,4 @@
-// Run like app-selftest.js, on a copy only. Checks the border between the page and the tools: dragging it with the mouse,
+// Run like app-selftest.js, on a copy only. Checks the borders on either side of the page: dragging it with the mouse,
 // its limits, what is remembered, the double-click and the arrow keys. Real clicks and drags, sent by the app.
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 for (let i = 0; i < 50 && !(window.tell && tell.ready()); i++) await sleep(100);
@@ -76,4 +76,38 @@ ok("your place in the text is kept while dragging", Math.abs(off) <= 34, Math.ro
 $("toggle-tools").click(); await sleep(300);
 ok("with the tools hidden the border is gone", !box($("split")).width);
 $("toggle-tools").click(); await sleep(300);
+
+// The border between the chapter list and the page.
+const L = () => Math.round(box($("chapters")).width), first = () => Math.abs(box(page).left - box($("chapters")).right) < 1 && joined();
+async function dragList(by, steps = 6) {
+  const x = box($("split-list")).left + 5, y = 400;
+  await mouse("down", x, y);
+  for (let i = 1; i <= steps; i++) { await mouse("drag", x + by * i / steps, y); await sleep(20); }
+  await mouse("up", x + by, y); await sleep(700);
+}
+const inside = () => [...$("chapters").querySelectorAll("*")].filter(x => x.checkVisibility() && box(x).width && !x.closest("svg") && box(x).right > box($("chapters")).right + 1).map(x => x.id || x.className || x.tagName);
+await show("highlights");
+const tools = wide(), here = tell.current();
+ok("the chapter list starts at its usual width", L() === 232 && first(), L());
+await dragList(80);
+ok("dragging its border right widens the list, and leaves the tools alone", L() === 312 && wide() === tools && first(), L() + " " + wide());
+ok("its width is remembered", localStorage.getItem("tell-width-names") === "312", localStorage.getItem("tell-width-names"));
+await show("breakdown");
+ok("it's the same in every tab, and everything still fits", L() === 312 && first() && box(page).width >= 359, L() + " " + box(page).width);
+await show("highlights");
+$("toggle-list").click(); await sleep(300);
+ok("hiding a widened list gives the page all its room", Math.abs(box(page).left) < 1 && !box($("split-list")).width, box(page).left);
+$("toggle-list").click(); await sleep(300);
+ok("and it comes back as wide as it was", L() === 312 && first(), L());
+await dragList(900);
+ok("the list stops before the page or the tools get too narrow", L() <= 380 && L() > 312 && box(page).width >= 359 && wide() >= 312 && first(), L() + " " + box(page).width + " " + wide());
+await dragList(-900);
+ok("and never gets too narrow itself", L() === 180 && !inside().length && first(), L() + " " + inside().slice(0, 3));
+$("split-list").dispatchEvent(new MouseEvent("dblclick", { bubbles: true })); await sleep(500);
+ok("a double-click goes back to its usual width", L() === 232 && !localStorage.getItem("tell-width-names"), L());
+$("split-list").focus();
+$("split-list").dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true, cancelable: true })); await sleep(200);
+ok("→ on it widens the list, and doesn't change chapters", L() === 248 && tell.current() === here, L());
+$("split-list").dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowLeft", bubbles: true, cancelable: true })); await sleep(200);
+ok("← narrows it again", L() === 232, L());
 return out.join("\n");

@@ -1460,59 +1460,63 @@ document.querySelector(".tabs").addEventListener("keydown", e => {
   showTab(next);
   $("tab-" + next).focus();
 });
-// ---------- the border between the page and the tools ----------
-// Drag it, or focus it and use ← and →; a double-click goes back to the usual width. The tabs you write in (and the wiki), the
-// tabs you read, and Design each remember their own width. The style sheet has the usual widths and keeps both sides usable.
+// ---------- the borders on either side of the page ----------
+// Drag one, or focus it and use ← and →; a double-click goes back to the usual width. The chapter list has one width. The tabs you
+// write in (and the wiki), the tabs you read, and Design each remember their own. The style sheet has the usual widths and the limits.
 const widthKind = () => { const t = shownTab(); return t === "design" ? "design" : ["themes", "prep", "breakdown", "bible"].includes(t) ? "write" : "read"; };
-const toolsWidth = () => Math.round($("tools").getBoundingClientRect().width);
-function setToolsWidth(kind, px) {   // no width: back to the usual one
+function setWidth(kind, px) {   // no width: back to the usual one
   const place = placing && placing.path === current ? placing : takePlace();
   if (px) document.body.style.setProperty(`--${kind}-w`, px + "px"); else document.body.style.removeProperty(`--${kind}-w`);
   if (view) view.requestMeasure();
   putPlace(place);
 }
-function keepToolsWidth(kind) {   // what fits is what's remembered, not how far past the limit the mouse went
-  const px = toolsWidth();
-  document.body.style.setProperty(`--${kind}-w`, px + "px");
-  store.set("width-" + kind, String(px));
-}
-for (const kind of ["read", "write", "design"]) {
+for (const kind of ["names", "read", "write", "design"]) {
   const px = parseInt(store.get("width-" + kind), 10);
   if (px > 0) document.body.style.setProperty(`--${kind}-w`, px + "px");
 }
-{
-  const split = $("split");
+// split: the border; column: what it makes wider; way: 1 if moving right widens it, -1 if moving left does; kindOf: which width it sets
+function dragBorder(split, column, way, kindOf) {
+  const width = () => Math.round(column.getBoundingClientRect().width);
+  const keep = kind => {   // what fits is what's remembered, not how far past the limit the mouse went
+    const px = width();
+    document.body.style.setProperty(`--${kind}-w`, px + "px");
+    store.set("width-" + kind, String(px));
+  };
   let drag = null;
   split.addEventListener("pointerdown", e => {
     if (e.button !== 0) return;
     e.preventDefault();   // the cursor stays where it was in the text
-    drag = { id: e.pointerId, x: e.clientX, from: toolsWidth(), kind: widthKind(), moved: false };
+    drag = { id: e.pointerId, x: e.clientX, from: width(), kind: kindOf(), moved: false };
     split.setPointerCapture(e.pointerId);
+    split.classList.add("held");
     document.body.classList.add("sizing");
   });
   split.addEventListener("pointermove", e => {
     if (!drag || e.pointerId !== drag.id) return;
-    const by = drag.x - e.clientX;
+    const by = way * (e.clientX - drag.x);
     if (!drag.moved && Math.abs(by) < 3) return;
     drag.moved = true;
-    setToolsWidth(drag.kind, Math.max(1, Math.round(drag.from + by)));
+    setWidth(drag.kind, Math.max(1, Math.round(drag.from + by)));
   });
   const end = e => {
     if (!drag || e.pointerId !== drag.id) return;
-    if (drag.moved) keepToolsWidth(drag.kind);
+    if (drag.moved) keep(drag.kind);
     drag = null;
+    split.classList.remove("held");
     document.body.classList.remove("sizing");
   };
   for (const type of ["pointerup", "pointercancel", "lostpointercapture"]) split.addEventListener(type, end);
-  split.addEventListener("dblclick", () => { const kind = widthKind(); store.set("width-" + kind, ""); setToolsWidth(kind); });
+  split.addEventListener("dblclick", () => { const kind = kindOf(); store.set("width-" + kind, ""); setWidth(kind); });
   split.addEventListener("keydown", e => {
     if ((e.key !== "ArrowLeft" && e.key !== "ArrowRight") || e.metaKey || e.ctrlKey || e.altKey) return;
     e.preventDefault();
-    const kind = widthKind();
-    setToolsWidth(kind, toolsWidth() + (e.key === "ArrowLeft" ? 16 : -16));
-    keepToolsWidth(kind);
+    const kind = kindOf();
+    setWidth(kind, width() + way * (e.key === "ArrowRight" ? 16 : -16));
+    keep(kind);
   });
 }
+dragBorder($("split"), $("tools"), -1, widthKind);
+dragBorder($("split-list"), $("chapters"), 1, () => "names");
 $("toggle-list").onclick = () => setList(ui.hideList);
 $("toggle-tools").onclick = () => setTools(!shownTab());
 $("open-search").onclick = openSearch;

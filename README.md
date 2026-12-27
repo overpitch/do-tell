@@ -30,6 +30,7 @@ Three columns under a slim top bar. Everything in it is drawn by the page itself
 - **The page, in the middle.** It scrolls on its own, and keeps your place when a side column opens, closes or changes width.
 - **The tools, on the right**, as nine tabs down the window's right edge, each a small picture with its name: **Themes**, **Design**, **Prep** and **Breakdown** for getting ready to write, **Highlights**, **Analysis** and **Defects** for revising, **1st Draft** for how far each chapter has got, and **To Do** (View menu, ⌥⌘1 to ⌥⌘9; the same key again puts the tools away). The older keys ⌥⌘A, ⌥⌘B and ⌥⌘K still work.
 - **The border between the page and the tools** can be dragged left or right. The tabs you write in (Themes, Prep, Breakdown, and the wiki), the ones you read, and Design each remember their own width. Double-click the border for the usual width. The page keeps at least 360 pixels and the tools 312, so neither can disappear.
+- **The border between the chapter list and the page** drags the same way, so long chapter names can be read in full. It goes from 180 to 380 pixels, and Do Tell remembers it. Double-click for the usual 232.
 - The button at each end of the top bar hides or shows the column on its side (View ▸ Chapter List ⇧⌘L, View ▸ Tools ⌥⌘0), for when you just want the page.
 - The status bar at the bottom has the chapter's word count, its reading grade (both keep up as you type) and whether it is saved. There is no Save button: ⌘S and the File menu save.
 
