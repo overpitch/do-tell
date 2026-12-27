@@ -1,5 +1,5 @@
 // node tools/manuscript-test.mjs: the printed manuscript's paragraphs. Made-up text only.
-import { runs, chapterBlocks, wholeBook, oneChapter, about, clean } from "../web/manuscript.js";
+import { runs, chapterBlocks, wholeBook, oneChapter, about, contactOf, authorFrom, surname } from "../web/manuscript.js";
 let bad = 0;
 const is = (what, got, want) => { const a = JSON.stringify(got), b = JSON.stringify(want); if (a !== b) bad++; console.log(a === b ? "ok   " + what : `FAIL ${what}\n  got  ${a}\n  want ${b}`); };
 const texts = bs => bs.map(b => b.runs.map(r => r[0]).join(""));
@@ -30,4 +30,9 @@ is("the title page", [book[0].contact, book[0].titles, book[0].foot], [["Pat Doe
 is("the quote's source is at the right", book[1].blocks.map(b => b.align + b.inset), ["left1", "right1"]);
 is("one chapter keeps its number, with no title page", texts(oneChapter("Hi.", 7)[0].blocks), ["Chapter 7", "", "Hi."]);
 is("word count", about(13424), "about 13,000 words");
+const who = { name: "Pat Doe", address: "1 Road\nTown, CA 90000", phone: "(555) 555-0100", email: "pat@example.com" };
+is("the author's details, as lines", contactOf(who), "Pat Doe\n1 Road\nTown, CA 90000\n(555) 555-0100\npat@example.com");
+is("and back from one box", authorFrom(contactOf(who)), who);
+is("parts left empty leave no gap", contactOf({ name: "Pat Doe", address: "", email: "p@e.com" }), "Pat Doe\np@e.com");
+is("surnames", ["Pat Doe", "Pat Q. Doe, Jr.", "Pat Doe III", "Pat", ""].map(surname), ["Doe", "Doe", "Doe", "Pat", ""]);
 process.exit(bad ? 1 : 0);

@@ -127,3 +127,19 @@ export function wholeBook({ front, chapters, page }) {
 }
 // One chapter by itself: no title page, and its pages numbered from 1.
 export const oneChapter = (raw, n) => [{ kind: "chapter", blocks: chapterBlocks(raw, "Chapter " + n) }];
+
+// ---------- the author, from Settings: {name, address, phone, email} ----------
+// The top left of the title page.
+export const contactOf = a => [a.name, a.address, a.phone, a.email].filter(t => t && t.trim()).join("\n");
+// The same, from a name and address typed in one box: the first line is the name.
+export function authorFrom(text) {
+  const [name = "", ...rest] = text.split("\n").map(l => l.trim()).filter(Boolean), a = { name, address: "", phone: "", email: "" }, address = [];
+  for (const l of rest) {
+    if (!a.email && /^\S+@\S+$/.test(l)) a.email = l;
+    else if (!a.phone && /^[+(\d][\d\s().+-]{6,}$/.test(l)) a.phone = l;
+    else address.push(l);
+  }
+  return { ...a, address: address.join("\n") };
+}
+// For the running header: "Pat Q. Doe, Jr." is Doe. Only a first guess, which the author can change.
+export const surname = name => name.replace(/,.*$/, "").trim().split(/\s+/).filter(w => !/^(?:jr|sr|i{2,3}|iv)\.?$/i.test(w)).pop() || "";

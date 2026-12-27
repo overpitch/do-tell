@@ -5,7 +5,7 @@ const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;",
 // showDialog({title, text, list: [html], input: {value, placeholder}, area: {value, label}, check: {label, checked},
 //             fields: [{name, label, value, rows, hint}], buttons: [{label, value, kind: "primary" | "danger"}]})
 // area is a box for several lines, where Return starts a new line.
-// fields are labeled boxes; one with rows takes several lines.
+// fields are labeled boxes; one with rows takes several lines. cancel: another word for the Cancel button.
 // Resolves to {button, input, area, check, fields: {name: text}}; button is null if cancelled (Esc or Cancel).
 export function showDialog(o) {
   return new Promise(resolve => {
@@ -21,7 +21,7 @@ export function showDialog(o) {
         ? `<textarea class="modal-area" data-f="${i}" rows="${f.rows}" spellcheck="false">${esc(f.value || "")}</textarea>`
         : `<input type="text" class="modal-input" data-f="${i}" spellcheck="false" value="${esc(f.value || "")}">`}</label>`).join("")}
       ${o.check ? `<label class="modal-check"><input type="checkbox"${o.check.checked ? " checked" : ""}> <span>${esc(o.check.label)}</span></label>` : ""}
-      <div class="modal-btns"><button data-v="">Cancel</button>${buttons.map((b, i) => `<button data-i="${i}" class="${b.kind || ""}">${esc(b.label)}</button>`).join("")}</div></div>`;
+      <div class="modal-btns"><button data-v="">${esc(o.cancel || "Cancel")}</button>${buttons.map((b, i) => `<button data-i="${i}" class="${b.kind || ""}">${esc(b.label)}</button>`).join("")}</div></div>`;
     document.body.appendChild(wrap);
     const input = o.input && wrap.querySelector(".modal-input"), area = o.area && wrap.querySelector(".modal-area"), check = wrap.querySelector(".modal-check input");
     const done = b => {

@@ -718,7 +718,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
         if name == "spell" { return replyHandler(spell.check(body), nil) }
         if name == "spellMenu" { return spell.menu(body, in: web, reply: { replyHandler($0, nil) }) }
         guard let book = book else { return replyHandler(["status": 503, "error": "No folder open"], nil) }
-        replyHandler(book.handle(name, body), nil)
+        var answer = book.handle(name, body)
+        if name == "info", testing { answer["testing"] = true }   // automated checks aren't met by the first-run question
+        replyHandler(answer, nil)
     }
 
     /// Automated checks only: a real right-click at (x, y); replies with the menu's titles, then picks the "Flag" item
@@ -876,6 +878,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
     @objc func addMyWord(_ s: Any?) { js("tell.addMyWord()") }
     @objc func printBook(_ s: Any?) { js("(tell.print('book'), true)") }
     @objc func printChapter(_ s: Any?) { js("(tell.print('chapter'), true)") }
+    @objc func showSettings(_ s: Any?) { js("(tell.settings(), true)") }
     @objc func editTitlePage(_ s: Any?) { js("(tell.editTitlePage(), true)") }
     @objc func saveCopy(_ s: Any?) { js("tell.saveCopy()") }
     @objc func toggleSheet(_ s: Any?) { js("tell.toggleSheet()") }
@@ -1046,6 +1049,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
 
         _ = menu("Do Tell", [
             item("About Do Tell", #selector(about(_:)), target: self), sep(),
+            item("Settings…", #selector(showSettings(_:)), ",", target: self), sep(),
             item("Hide Do Tell", #selector(NSApplication.hide(_:)), "h"),
             item("Hide Others", #selector(NSApplication.hideOtherApplications(_:)), "h", [.command, .option]),
             item("Show All", #selector(NSApplication.unhideAllApplications(_:))), sep(),

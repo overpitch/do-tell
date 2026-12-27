@@ -29,7 +29,7 @@ import { initPrep, savePrep, prepUnsaved, prepView } from "./prep.js";
 import { initThemes, saveThemes, watchThemes, themesUnsaved, themesView } from "./themes.js";
 import { openDefects, syncHeadings, sameApartFromHeading, templateText, initSheet, ensureSheet, showSheet, saveSheets, watchSheets, unsavedSheets, saveTemplates, unsavedTemplates, renamed as sheetsRenamed, editTemplate, closeTemplate, editingTemplate, sheetView, questionsView, newSheetText } from "./sheet.js";
 import { steadyMouse } from "./steady.js";
-import { wholeBook, oneChapter } from "./manuscript.js";
+import { wholeBook, oneChapter, contactOf, authorFrom, surname } from "./manuscript.js";
 import { initSearch, setSearchOpen, focusSearch, refreshSearch, step as stepSearch, foundIn } from "./searchpanel.js";
 
 const $ = id => document.getElementById(id);
@@ -225,6 +225,7 @@ async function start() {
   await syncHeadings(book.chapters);
   refreshMarks();
   setInterval(watch, POLL_MS);
+  if (api.native && !info.testing) firstRun();
 }
 
 function setNote(list = { usedIndex: !!book.indexPath }, problems = []) {
@@ -596,34 +597,81 @@ async function saveCopy() {
   else if (r.status !== 204) alert("Do Tell couldn't save the copy: " + (r.error || "unknown problem"));
 }
 
+// ---------- Settings: who the author is ----------
+// Typed once, on the first run or in Do Tell ▸ Settings…, and used by every book. Kept on this computer, never in a book's folder.
+async function readPref(name) {
+  const r = await api.prefRead(name);
+  try { return (r.exists && JSON.parse(r.text)) || null; } catch { return null; }
+}
+async function keepPref(name, value) {
+  const w = await api.prefWrite(name, JSON.stringify(value, null, 1));
+  if (w.status !== 200) alert("Do Tell couldn't keep that: " + (w.error || "unknown problem"));
+}
+async function author() {
+  const a = await readPref("author");
+  if (a) return a;
+  // The first version with printing kept the name and address in one box, with the title page.
+  const old = ((await readPref("print")) || {}).contact;
+  return old && old.trim() ? authorFrom(old) : null;
+}
+// why: "first" on the first run, "print" when printing needs the name, nothing from the menu. Resolves to the details, or null if put off.
+async function settings(why) {
+  if (document.querySelector(".modal-wrap")) return null;
+  const now = (await author()) || {};
+  const a = await showDialog({
+    title: why === "first" ? "Welcome to Do Tell" : "Settings",
+    text: why === "first" ? "Who is the author? This goes on the title page when you print a manuscript. You can change it any time in Do Tell ▸ Settings…"
+      : "The author, as shown on the title page of a printed manuscript. Kept on this Mac and used for all your books.",
+    fields: [
+      { name: "name", label: "Author’s name", value: now.name },
+      { name: "address", label: "Address", rows: 3, value: now.address },
+      { name: "phone", label: "Phone", value: now.phone },
+      { name: "email", label: "Email", value: now.email },
+    ], cancel: why === "first" ? "Not Now" : "Cancel", buttons: [{ label: why === "print" ? "Continue" : "Save", value: "ok", kind: "primary" }] });
+  if (a.button !== "ok") { if (why === "first") await keepPref("author", now); return null; }   // put off: not asked again at the next start
+  const next = Object.fromEntries(Object.entries(a.fields).map(([k, v]) => [k, v.trim()]));
+  await keepPref("author", next);
+  return next;
+}
+async function firstRun() { if (!(await readPref("author"))) await settings("first"); }
+
 // ---------- printing (Mac app) ----------
 // File ▸ Print Manuscript… and Print This Chapter…: in manuscript format, with the edits you haven't saved yet.
-// What the title page and the top of each page say is asked once, then remembered on this computer (never in the book's folder):
-// your name and address for every book, the title and the header for this one.
-async function printDetails(ask) {
-  const r = await api.prefRead("print");
-  let kept = {};
-  try { kept = JSON.parse(r.text) || {}; } catch {}
-  const mine = (kept.books || {})[book.folder];
-  if (mine && !ask) return { contact: kept.contact || "", ...mine };
-  const a = await showDialog({ title: "Title Page and Header", text: "For printing. Do Tell keeps these on this Mac, not in the book’s folder.",
+// The author comes from Settings. This book's title and header are asked once, then remembered on this computer.
+async function titlePage(ask, who) {
+  const kept = (await readPref("print")) || {}, mine = (kept.books || {})[book.folder];
+  if (mine && !ask) return mine;
+  const name = (who && who.name) || "";
+  const a = await showDialog({ title: "Title Page and Header", text: `For printing “${book.title}”. Your name and address come from Do Tell ▸ Settings…`,
     fields: [
-      { name: "contact", label: "Your name and address", hint: "Top left of the title page, one line for each", rows: 5, value: kept.contact },
-      { name: "titles", label: "Title", hint: "Under it, a line such as “A Novel by” and your name", rows: 2, value: mine ? mine.titles : book.title },
-      { name: "header", label: "Top of every page", hint: "Usually Surname / Short Title. The page number is added after it.", value: mine ? mine.header : "" },
+      { name: "titles", label: "Title", hint: "One line for each", rows: 2, value: mine ? mine.titles : book.title + (name ? "\nA Novel by " + name : "") },
+      { name: "header", label: "Top of every page", hint: "Usually Surname / Short Title. The page number is added after it.",
+        value: mine ? mine.header : name ? `${surname(name)} / ${book.title}` : "" },
     ], buttons: [{ label: ask ? "Save" : "Continue", value: "ok", kind: "primary" }] });
   if (a.button !== "ok") return null;
-  const { contact, titles, header } = a.fields, own = { titles, header: header.trim().replace(/\s*\/$/, "") };
-  const w = await api.prefWrite("print", JSON.stringify({ ...kept, contact, books: { ...kept.books, [book.folder]: own } }, null, 1));
-  if (w.status !== 200) alert("Do Tell couldn't keep the title page: " + (w.error || "unknown problem"));
-  return { contact, ...own };
+  const own = { titles: a.fields.titles, header: a.fields.header.trim().replace(/\s*\/$/, "") };
+  await keepPref("print", { books: { ...kept.books, [book.folder]: own } });
+  return own;
+}
+async function printDetails() {
+  let who = await author();
+  if (!who || !who.name) who = await settings("print");
+  else if (!(await readPref("author"))) await keepPref("author", who);   // from the older place, before that one is rewritten
+  const page = who && await titlePage(false, who);
+  return page && { ...page, contact: contactOf(who) };
+}
+async function editTitlePage() {
+  if (document.querySelector(".modal-wrap")) return;
+  const who = await author();
+  if (who && !(await readPref("author"))) await keepPref("author", who);
+  await titlePage(true, who);
 }
 let printing = false;
 async function printOut(what, extra = {}) {   // what: "book", or "chapter" for the one that's open
   if (printing || !current || document.querySelector(".modal-wrap")) return;
   printing = true;
   try {
-    const page = await printDetails(false);
+    const page = await printDetails();
     if (!page) return;
     const chapters = book.chapters.filter(p => docs.has(p));
     let parts;
@@ -1628,7 +1676,7 @@ window.tell = { about: (version, zoom) => showAbout({ name: "Do Tell", version, 
   addBookWord: word => addToDictionary(word), editDictionary,
   restoreGrammar: restoreIgnoredGrammar,
   format: name => format(focusedView(), name), toggleFlag, flag, showZoom, saveCopy, unsavedNames,
-  print: printOut, editTitlePage: () => { if (!document.querySelector(".modal-wrap")) printDetails(true); },
+  print: printOut, editTitlePage, settings, firstRun,
   toggleSheet: () => toggleTab("breakdown"), sheetView,
   editTemplate: () => editTemplateOn("sheet"),
   toggleQuestions: () => toggleTab("design"), questionsView,
