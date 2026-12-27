@@ -7,16 +7,19 @@
 import * as C from "./checklist.js";
 import { api } from "./api.js";
 import { renameHeadings } from "./todo.js";
+import { popMenu } from "./dialog.js";
 
 const PREF = "checklist-steps";
 const FILE = C.FILE;
-let ctx = null;        // { current(), chapters(), label(path), changed(), status(text) } from app.js
+let ctx = null;        // { wiki (see biblepanel.js), current(), chapters(), label(path), changed(), status(text) } from app.js
 let open = false;
 let template = C.DEFAULT_STEPS, steps = C.stepsOf(C.DEFAULT_STEPS);
 let text = "", saved = "", hash = null;   // the ticks now, as last saved, and the saved file's fingerprint (null: no file)
 let conflict = null;   // { hash } when another app changed the file while there are unsaved ticks here
 let ready = false;     // false until the file has been read, so it can't be written over unread
 let editingSteps = false;
+let reading = null;    // the chapter whose list for the wiki is open
+let found = [], who = new Map(), last = null;   // that list, who you said each one is, and the last Add or Skip: { say, live(), undo() }
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const nameOf = p => p.split("/").pop();
@@ -32,12 +35,13 @@ export async function initChecklist(c) {
   if (r.exists) { text = saved = r.text; hash = r.hash; }
   ready = true;
   $("checklist-steps").addEventListener("click", e => {
+    if (e.target.closest(".harvest")) return wikiClick(e);
     const row = e.target.closest(".item");
     if (row && ctx.current()) tick(+row.dataset.i);
   });
   $("checklist-steps").addEventListener("keydown", e => {
     const row = e.target.closest(".item");
-    if (row && (e.key === "Enter" || e.key === " ") && !e.target.closest("button")) { e.preventDefault(); tick(+row.dataset.i); }
+    if (row && (e.key === "Enter" || e.key === " ") && !e.target.closest("button, .harvest")) { e.preventDefault(); tick(+row.dataset.i); }
   });
   $("checklist-change").addEventListener("click", () => editSteps(true));
   $("checklist-cancel").addEventListener("click", () => editSteps(false));
@@ -66,6 +70,43 @@ function tick(i) {
   if (conflict && text === saved) watchChecklist();
   render();
   ctx.changed();
+}
+
+// ---------- the step "Update the Wiki" ----------
+const short = s => (s.length > 60 ? s.slice(0, 60).replace(/\s\S*$/, "") + "…" : s);
+function wikiHtml(cur) {
+  if (reading !== cur) return `<div class="harvest"><button class="btn" data-readwiki>Read This Chapter</button></div>`;
+  if (!ctx.wiki.ready()) return `<div class="harvest"><p class="hint">The wiki couldn't be read, so there's nothing to compare with.</p></div>`;
+  found = ctx.wiki.list(cur, who);
+  const clash = found.filter(s => s.clash).length, more = ctx.wiki.noPage(cur);
+  return `<div class="harvest"><p class="hint">${found.length ? `${found.length === 1 ? "One thing" : found.length + " things"} this chapter says that the wiki doesn't have${clash ? `. ${clash === 1 ? "The first" : `The first ${clash}`} may clash with it` : ""}.` : "Nothing new for the wiki in this chapter."}</p>` +
+    (last && last.live() ? `<p class="hint said">${esc(last.say)} <button class="link" data-undo>Undo</button></p>` : "") +
+    found.map((s, i) => `<div class="fact${s.clash ? " clash" : ""}" data-i="${i}"><div class="top"><button class="link" data-who title="${s.page ? "Someone else? Choose who" : "Choose who it is"}">${s.page ? esc(s.page) : "Who is it?"}</button><span>${esc(s.label)}</span></div>` +
+      `<button class="to" data-to title="Go to the passage">“${esc(s.quote)}”</button>` +
+      (s.clash ? `<p>The wiki has “${esc(s.clash.words)}”${s.clash.chapter ? `, from ${esc(s.clash.chapter)}` : ""}.</p>` : "") +
+      `<div class="btns">${s.page ? `<button class="btn" data-add>Add</button>` : ""}<button class="btn" data-skip>Skip</button></div></div>`).join("") +
+    (more ? `<p class="hint">${more === 1 ? "One name" : more + " names"} in this chapter may need a page first. <button class="link" data-wiki>Open the Wiki</button></p>` : "") +
+    `<p class="hint">Do Tell reads with plain rules, on your computer. It misses some things and gets some wrong, so nothing is added until you say so. <button class="link" data-close>Close this list</button></p></div>`;
+}
+function wikiClick(e) {
+  const cur = ctx.current(), on = a => e.target.closest(`[data-${a}]`), row = e.target.closest(".fact"), s = row && found[+row.dataset.i];
+  if (on("readwiki")) { reading = cur; who = new Map(); last = null; return render(); }
+  if (on("close")) { reading = null; return render(); }
+  if (on("wiki")) return ctx.wiki.open();
+  if (on("undo")) { last.undo(); last = null; return render(); }
+  if (!s) return;
+  if (on("to")) return ctx.wiki.go(cur, s.quote);
+  if (on("who")) {
+    const [here, rest] = ctx.wiki.people(cur), item = n => ({ label: n, run: () => { who.set(s.quote, n); render(); } });
+    if (!here.length && !rest.length) return ctx.status("The wiki has no characters yet");
+    return popMenu(on("who"), [...here.map(item), ...(here.length && rest.length ? ["-"] : []), ...rest.map(item)]);
+  }
+  const add = on("add"), did = add ? ctx.wiki.add(cur, s) : on("skip") ? ctx.wiki.skip(cur, s) : null;
+  if (!did) return;
+  last = { ...did, say: add ? `Added to ${s.page}: “${short(s.quote)}”.` : `Skipped “${short(s.quote)}”.` };
+  // Through the whole list: that's the step done.
+  const i = steps.findIndex(C.isWikiStep);
+  if (!ctx.wiki.list(cur, who).length && !C.ticksOf(text, nameOf(cur), names(), steps)[i]) tick(i); else render();
 }
 
 function editSteps(on) {
@@ -108,7 +149,7 @@ function render() {
     const tip = ticks[i] ? "Done. Click to untick it." : "Tick this when it's done for this chapter";
     return `<div class="defect item${ticks[i] ? " fixed" : ""}" data-i="${i}">` +
       `<button class="box" role="checkbox" aria-checked="${ticks[i]}" aria-label="${esc(tip)}" title="${esc(tip)}"${editingSteps ? " disabled" : ""}></button>` +
-      `<div class="what"><p class="words"><span class="num">${i + 1}.</span> ${esc(st)}</p></div></div>`;
+      `<div class="what"><p class="words"><span class="num">${i + 1}.</span> ${esc(st)}</p>${C.isWikiStep(st) && !editingSteps ? wikiHtml(cur) : ""}</div></div>`;
   }).join("");
 }
 

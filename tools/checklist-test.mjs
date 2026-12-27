@@ -6,10 +6,11 @@ const is = (what, a, b) => { ok(what, a === b); if (a !== b) console.log("  got 
 
 const names = ["01 Harbor", "02 The Lamp", "03 Storm"];
 const steps = C.stepsOf(C.DEFAULT_STEPS);
-is("the six starting steps, numbers left off", steps.length + "|" + steps[0] + "|" + steps[5], "6|What do things look like?|Ask AI to list the defects, then repair each");
+is("the seven starting steps, numbers left off", steps.length + "|" + steps[0] + "|" + steps[5] + "|" + steps[6], "7|What do things look like?|Ask AI to list the defects, then repair each|Update the Wiki");
+ok("the one Do Tell helps with is known by its wording", C.isWikiStep(steps[6]) && C.isWikiStep(" update  the wiki") && !C.isWikiStep(steps[0]));
 is("bullets, tick boxes and blank lines in the template", C.stepsOf("- [x] One\n\n* Two  words\n3) Three\n").join("|"), "One|Two words|Three");
 
-is("nothing ticked to begin with", C.ticksOf("", "02 The Lamp", names, steps).join(), "false,false,false,false,false,false");
+is("nothing ticked to begin with", C.ticksOf("", "02 The Lamp", names, steps).join(), "false,false,false,false,false,false,false");
 is("unticking with no file changes nothing", C.setTick("", "02 The Lamp", names, steps, 1, false), "");
 let t = C.setTick("", "02 The Lamp", names, ["Look", "Feel", "Dialog"], 1, true);
 is("the first tick writes the chapter's steps", t, "# First Draft Checklist\n\n## The Lamp\n\n- [ ] Look\n- [x] Feel\n- [ ] Dialog\n");

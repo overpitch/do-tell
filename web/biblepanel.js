@@ -4,6 +4,7 @@
 // like everything else, and made the first time there's something to save in it. It never changes a chapter.
 
 import * as B from "./bible.js";
+import { suggestions } from "./harvest.js";
 import { api } from "./api.js";
 import { around } from "./search.js";
 import { popMenu, showDialog } from "./dialog.js";
@@ -528,6 +529,36 @@ async function go(path, at) {
     v.focus();
   } finally { going = false; }
 }
+
+// ---------- what a chapter says, for the step "Update the Wiki" on the 1st Draft tab ----------
+// Everything the step needs. Nothing is put on a page until it's added there.
+export const wikiStep = {
+  ready: () => ready,
+  // who: Map(quote -> page), who you said it is.
+  list(path, who) {
+    const all = names(), t = ctx.text(path);
+    return suggestions(t, B.headingFor(nameOf(path), all), bible(), findNames(), who);
+  },
+  // Every character, the ones named in the chapter first: [[names], [names]].
+  people(path) {
+    const { hits } = look(path), who = bible().pages.filter(p => p.kind === "character").map(p => p.name);
+    return [who.filter(n => hits.has(n)), who.filter(n => !hits.has(n))];
+  },
+  noPage: path => B.newNames([ctx.text(path)], ctx.chapters().map(p => ctx.text(p)), bible()).length,
+  add(path, s) {
+    const title = B.headingFor(nameOf(path), names()), r = B.addFound(text, [{ page: s.page, label: s.label, quote: s.quote, chapter: title }], [...ctx.chapters().map(p => ({ title: B.headingFor(nameOf(p), names()), text: ctx.text(p) }))]);
+    return this.put(r.added.length ? r.text : text);
+  },
+  skip(path, s) { return this.put(B.skipQuote(text, s.quote, B.headingFor(nameOf(path), names()))); },
+  // Changes the wiki, and gives back what undoes it for as long as nothing else has changed since.
+  put(t) {
+    const before = text;
+    change(t);
+    return before === text ? null : { live: () => text === t, undo: () => { if (text === t) change(before); } };
+  },
+  go(path, quote) { return go(path, B.findQuote(ctx.text(path), quote)); },
+  open(name) { ctx.open(); if (name) openPage(name); else if (page !== null) back(); },
+};
 
 // ---------- the card: right-click a name in the chapter ----------
 let card = null;

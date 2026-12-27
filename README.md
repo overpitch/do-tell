@@ -99,9 +99,13 @@ Open the **Themes** tab (View ▸ Themes, ⌥⌘1) to keep the book's themes bes
 
 ## 1st Draft (the steps that make a chapter a first draft)
 
-Open the **1st Draft** tab (View ▸ 1st Draft, ⌥⌘8) for a short checklist to work through in each chapter. Tick a step when you've done it for the open chapter. When every step is ticked, the chapter is a first draft. While the tab is open, the chapter list shows how far each chapter has got, such as "2/6", and a ✓ for each first draft.
+Open the **1st Draft** tab (View ▸ 1st Draft, ⌥⌘8) for a short checklist to work through in each chapter. Tick a step when you've done it for the open chapter. When every step is ticked, the chapter is a first draft. While the tab is open, the chapter list shows how far each chapter has got, such as "2/7", and a ✓ for each first draft.
 
 The steps are the same for every chapter and every book. Do Tell comes with a starting list; **Change the Steps…** puts in your own, one a line. A step you reword in the same place keeps its ticks.
+
+**Update the Wiki** is a step Do Tell helps with. **Read This Chapter** lists what the chapter says about your characters that the wiki doesn't have yet: work, age, looks, build and family, each as a quote. What may clash with a character's page comes first, in yellow, such as "a bald man" for someone with curls. **Add** puts the quote on the character's page, and **Skip** drops it for good. Click the name if it's about someone else, or **Who is it?** when the text doesn't say. Click a quote to go to it. Going through the whole list ticks the step. If you wrote your own steps, add one called "Update the Wiki" to get this.
+
+It's done with plain rules, on your computer, with no AI. It finds plain wordings ("Mara Voss, the harbor pilot", "in her early 30s", "a tall man with a gray beard"), misses what's only implied, and gets some wrong, so nothing is added until you say so. For a thorough read, see "Filling in the wiki from the chapters" below.
 
 The ticks are kept in "First Draft Checklist.md" in the book's folder, as an ordinary checklist with a heading for each chapter, and are saved with everything else (⌘S). The steps themselves are kept with Do Tell's own settings.
 
@@ -256,6 +260,7 @@ MIT. See the `LICENSE` file. The editor library kept in `web/vendor/codemirror.j
   `node tools/parity.mjs "test-book/The Falconer's Wife" "test-book/Review Patterns.md"`
 - `tools/review_reference.py`: an untouched copy of review.py, used only by that check.
 - `tools/todo-test.mjs`: checks for the To Do list rules, with made-up text (`node tools/todo-test.mjs`).
+- `tools/harvest-test.mjs`: checks for what "Update the Wiki" finds in a chapter, with made-up text.
 - `tools/checklist-test.mjs` and `tools/notes-test.mjs`: checks for the 1st Draft checklist and the chapter notes, with made-up text.
 - `tools/bookwords-test.mjs`: checks for the book's dictionary rules, with made-up text (`node tools/bookwords-test.mjs`).
 - `tools/fixed-test.mjs`: checks for which defects count as fixed (`node tools/fixed-test.mjs`).

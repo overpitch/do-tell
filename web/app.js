@@ -23,7 +23,7 @@ import { format } from "./format.js";
 import { initDefects, setDefectsOpen, refreshDefects, refreshDefectsMark, resetDefects, settleDefects, fixedDefects, defectsTyped, defectsCursor } from "./defectspanel.js";
 import { initTodo, setTodoOpen, refreshTodo, refreshTodoMark, openTodos, saveTodo, watchTodo, todoUnsaved, todoRenamed } from "./todopanel.js";
 import { initChecklist, setChecklistOpen, refreshChecklist, refreshChecklistMark, checklistOf, saveChecklist, watchChecklist, checklistUnsaved, checklistRenamed } from "./checklistpanel.js";
-import { initBible, setBibleOpen, refreshBible, refreshBibleMark, namedIn, saveBible, watchBible, bibleUnsaved, chaptersRenamed as bibleRenamed, showCard, bibleView } from "./biblepanel.js";
+import { wikiStep, initBible, setBibleOpen, refreshBible, refreshBibleMark, namedIn, saveBible, watchBible, bibleUnsaved, chaptersRenamed as bibleRenamed, showCard, bibleView } from "./biblepanel.js";
 import { initBookWords, acceptedWords, addBookWord, removeBookWord, importBookWords, exportedBookWords, bookWords, watchBookWords, baseOf, FILE as DICTIONARY } from "./bookwords.js";
 import { initPrep, savePrep, prepUnsaved, prepView } from "./prep.js";
 import { initThemes, saveThemes, watchThemes, themesUnsaved, themesView } from "./themes.js";
@@ -201,7 +201,7 @@ async function start() {
     label: p => { const n = book.chapters.indexOf(p) + 1, name = nameOf(p).replace(/^\d+[\s_.-]+/, ""); return n ? `Chapter ${n}, ${name}` : name; } });
   await initTodo({ current: () => current, chapters: () => book.chapters, store, changed: () => showStatus(""), status: t => showStatus(t),
     label: p => { const n = book.chapters.indexOf(p) + 1; return `Chapter ${n}, ${titleOf(nameOf(p))}`; } });
-  await initChecklist({ current: () => current, chapters: () => book.chapters, changed: () => showStatus(""), status: t => showStatus(t),
+  await initChecklist({ wiki: wikiStep, current: () => current, chapters: () => book.chapters, changed: () => showStatus(""), status: t => showStatus(t),
     label: p => { const n = book.chapters.indexOf(p) + 1; return `Chapter ${n}, ${titleOf(nameOf(p))}`; } });
   await initPrep({ changed: () => showStatus(""), saveAll: () => save() });
   await initThemes({ changed: () => showStatus(""), saveAll: () => save(), status: t => showStatus(t) });

@@ -313,6 +313,19 @@ body.tab-checklist .ch .todo.some.first{background:var(--ok)}
 #checklist-steps .item{--d:0;cursor:pointer}
 #checklist-steps .words{cursor:pointer}
 #checklist-edit textarea{resize:vertical}
+.harvest{cursor:default;margin-top:6px}
+.harvest .hint{cursor:default}
+.harvest .link{margin:0;font:inherit}
+.fact{margin:8px 0;padding:8px 10px;background:var(--page);border:1px solid var(--line);border-radius:8px}
+.fact.clash{background:var(--warn);border-color:var(--warn-line)}
+.fact .top{display:flex;gap:10px;align-items:baseline}
+.fact .top .link{font:600 13.5px/1.4 var(--ui)}
+.fact .top span{color:var(--mut);font-size:12.5px}
+.fact .to{display:block;width:100%;margin:3px 0;padding:0;border:0;background:none;color:var(--fg);font:15px/1.4 var(--serif);text-align:left;cursor:pointer;overflow-wrap:anywhere}
+.fact .to:hover{text-decoration:underline}
+.defect .what .fact p{cursor:default;font-size:13px}
+.defect.fixed .what .fact p{color:var(--fg)}
+.fact .btns{margin:6px 0 0}
 .defects #todo-text{margin-top:4px;resize:none;overflow:auto}
 .item{padding-left:calc(var(--d) * 24px)}
 .item .words{cursor:text}

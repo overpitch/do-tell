@@ -33,6 +33,10 @@
 //   ## Not the same
 //
 //   - Mara Voss / Maria Voss            (two names that look alike but aren't to be merged)
+//
+//   ## Skipped
+//
+//   - “a tall ship”, in Fog             (suggested from a chapter, and skipped: see harvest.js)
 // Chapters go by their name without its number, so moving them never makes it wrong.
 // Only the lines that change are rewritten. Anything else typed in the file is left alone.
 
@@ -40,7 +44,8 @@ import { titleOf } from "./chapters.js";
 import { headingFor, chapterOf } from "./todo.js";
 
 export const KINDS = [["character", "Characters"], ["group", "Groups"], ["place", "Places"], ["event", "Events"], ["thing", "Things"]];
-const YEARS = "Chapter years", NOT_NAMES = "Not names", NOT_SAME = "Not the same";
+const YEARS = "Chapter years", NOT_NAMES = "Not names", NOT_SAME = "Not the same", SKIPPED = "Skipped";
+const SKIP = /^“(.+)”, in (.+)$/;
 const FACTS = ["Also called", "When", "Born", "Died", "Moves through time", "Known", "Found", "Also in", "To check", "Not a problem", "Not needed"];
 // The facts every character's page has a place for. Any other can be added by name.
 export const USUAL = ["Age", "Build", "Looks", "Eyes", "Work", "Family"];
@@ -61,11 +66,11 @@ const kindOf = part => { const k = KINDS.find(k => low(k[1]) === low(part) || (k
 const guard = (line, first) => (/^\\*#{1,3}[ \t]/.test(line) || (first && FACT.test(line.replace(/^\\+/, ""))) ? "\\" + line : line);
 const unguard = line => (/^\\+(#{1,3}[ \t]|[-*+][ \t])/.test(line) ? line.slice(1) : line);
 
-// { pages, years: Map(chapter title -> year as typed), notNames: [..], notSame: [[name, name], ..], parts }
+// { pages, years: Map(chapter title -> year as typed), notNames: [..], notSame: [[name, name], ..], skipped: [{ quote, chapter }], parts }
 // Each page: { name, kind, also, when, born, died, travels, known: [{ label, value }],
 // found and unneeded: [{ label, quote, chapter }], toCheck, alsoIn, fine, about, at, end, facts: [{ at, key, value }], aboutAt }.
 export function parseBible(text) {
-  const lines = linesOf(text), parts = [], pages = [], years = new Map(), notNames = [], notSame = [];
+  const lines = linesOf(text), parts = [], pages = [], years = new Map(), notNames = [], notSame = [], skipped = [];
   let part = null, page = null;
   const endPage = at => { if (page) { page.end = at; page = null; } }, endPart = at => { endPage(at); if (part) part.end = at; };
   lines.forEach((line, at) => {
@@ -77,6 +82,7 @@ export function parseBible(text) {
     if (low(part.name) === low(YEARS)) { const m = /^(.*):[ \t]*(.*)$/.exec(b[1]); if (m && m[2]) years.set(m[1].trim(), m[2]); }
     else if (low(part.name) === low(NOT_NAMES)) notNames.push(b[1]);
     else if (low(part.name) === low(NOT_SAME)) { const two = b[1].split(" / "); if (two.length === 2) notSame.push(two.map(tidy)); }
+    else if (low(part.name) === low(SKIPPED)) { const m = SKIP.exec(b[1]); if (m) skipped.push({ quote: m[1], chapter: m[2] }); }
   });
   for (const p of pages) {
     Object.assign(p, { also: [], when: "", born: "", died: "", travels: false, known: [], found: [], unneeded: [], toCheck: [], alsoIn: [], fine: [], facts: [], about: "" });
@@ -108,7 +114,7 @@ export function parseBible(text) {
     p.aboutAt = [a, z];
     p.about = lines.slice(a, z).map(unguard).join("\n");
   }
-  return { pages, years, notNames, notSame, parts, lines };
+  return { pages, years, notNames, notSame, skipped, parts, lines };
 }
 // A file from before those names changed, with today's headings. Nothing else in it is touched.
 export function upgrade(text) {
@@ -138,7 +144,7 @@ function addToPart(text, name, add, list) {
     const joined = list && BULLET.test(lines[k - 1]);
     lines.splice(k, part.end - k, ...(joined ? [] : [""]), ...add, ...(part.end < lines.length ? [""] : []));
   } else {
-    const order = [...KINDS.map(k => k[1]), YEARS, NOT_NAMES, NOT_SAME].map(low), mine = order.indexOf(low(name));
+    const order = [...KINDS.map(k => k[1]), YEARS, NOT_NAMES, NOT_SAME, SKIPPED].map(low), mine = order.indexOf(low(name));
     const next = b.parts.find(p => order.indexOf(low(p.name)) > mine);
     if (next) lines.splice(next.at, 0, "## " + name, "", ...add, "");
     else lines.push("", "## " + name, "", ...add);
@@ -276,6 +282,10 @@ export function setAbout(text, name, about) {
 export function addNotName(text, name) {
   return parseBible(text).notNames.some(n => n === name) ? text : addToPart(text, NOT_NAMES, ["- " + tidy(name)], true);
 }
+// A suggestion that isn't wanted, so it isn't made again.
+export function skipQuote(text, quote, chapter) {
+  return parseBible(text).skipped.some(s => s.quote === tidy(quote) && low(s.chapter) === low(chapter)) ? text : addToPart(text, SKIPPED, [`- “${tidy(quote)}”, in ${chapter}`], true);
+}
 const refused = (b, x, y) => b.notSame.some(t => (low(t[0]) === low(x) && low(t[1]) === low(y)) || (low(t[0]) === low(y) && low(t[1]) === low(x)));
 export function addNotSame(text, x, y) {
   return refused(parseBible(text), x, y) ? text : addToPart(text, NOT_SAME, [`- ${tidy(x)} / ${tidy(y)}`], true);
@@ -391,6 +401,11 @@ export function renameChapters(text, from, to) {
   if (part) for (let k = part.at + 1; k < part.end; k++) {
     const l = BULLET.exec(lines[k]), m = l && /^(.*):[ \t]*(.*)$/.exec(l[1]);
     if (m) put(k, `- ${now(m[1].trim())}: ${m[2]}`);
+  }
+  const skips = b.parts.find(p => low(p.name) === low(SKIPPED));
+  if (skips) for (let k = skips.at + 1; k < skips.end; k++) {
+    const l = BULLET.exec(lines[k]), m = l && SKIP.exec(l[1]);
+    if (m) put(k, `- “${m[1]}”, in ${now(m[2])}`);
   }
   return changed ? lines.join(eolOf(text)) : text;
 }

@@ -25,7 +25,10 @@ export const DEFAULT_STEPS = `1. What do things look like?
 4. Sentence-by-sentence, filter for phrases and words
 5. Reading level
 6. Ask AI to list the defects, then repair each
+7. Update the Wiki
 `;
+// The step Do Tell helps with: it reads the chapter and lists what it says about each character.
+export const isWikiStep = step => same(step) === "update the wiki";
 
 const same = s => s.replace(/\s+/g, " ").trim().toLowerCase();
 
