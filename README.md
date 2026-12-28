@@ -209,7 +209,7 @@ The same commands and shortcuts as Typora: Strong ⌘B, Emphasis ⌘I, Underline
 - **Number the file names** (a switch in the Chapter table, also in the Chapter menu): with the switch on, every chapter's file name starts with its place in the book (01, 02… or 001 past 99 chapters), and every move renumbers them. Turning it on or off shows the list of renames before doing them.
 - **Breakdown sheets** (" - cbs" files) are renamed along with their chapter. Only the heading that names the chapter is updated; the rest of the sheet stays as it was.
 - Every change updates only the `scenes:` list in Index.md (and ignoredFiles for Add to Book). Everything else in that file stays as written. A book with no Index.md gets a new Longform one the first time you change the order.
-- **Edit ▸ Undo Chapter Change** (or the Undo link under the chapter list) puts back the last move, rename, add or removal, including file names. A trashed chapter comes back from Finder's Trash instead.
+- **Changing your mind**: drag the chapter back, rename it again, press Add under Not in the book (it goes to the end of the book), or put a trashed file back from Finder's Trash and then press Add. ⌘Z is for text only.
 - Your latest edits are saved before a chapter is removed or trashed. If they can't be, Do Tell says so and leaves it where it is.
 
 ## The two big panels

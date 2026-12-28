@@ -103,7 +103,6 @@ body.tab-defects .ch .todo.some,body.tab-todo .ch .todo.some,body.tab-checklist 
 #chapter-list.fitting .todo:not(:empty){display:inline-block !important;flex:none;min-width:8px;padding:0 5px;font:600 11px/17px var(--ui);font-variant-numeric:tabular-nums}
 #chapter-list .hint{color:var(--mut);font-size:12.5px;margin:10px 10px 0}
 #chapter-list .sect{margin:18px 10px 4px}
-#chapter-list .undo{display:block;margin:10px 10px 0;font-size:12.5px}
 .out{display:flex;align-items:center;gap:8px;padding:3px 4px 3px 10px;font-size:13px}
 .out span{flex:1;min-width:0;overflow-wrap:anywhere}
 #chapters>footer{flex:none;border-top:1px solid var(--line);padding:10px 16px 12px;display:flex;flex-direction:column;align-items:flex-start;gap:8px;color:var(--mut);font-size:13px}

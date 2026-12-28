@@ -83,12 +83,12 @@ async function addQuestions(s) {
 }
 
 // Reads one of Do Tell's templates ("sheet" or "questions"), starting from the built-in one the first time.
-export async function templateText(kind = "sheet") {
+async function templateText(kind = "sheet") {
   const t = TEMPLATES[kind], r = await api.prefRead(t.pref);
   return r.exists ? r.text : t.def;
 }
 // What a brand-new sheet holds: the sheet template, then the questions far below it.
-export async function newSheetText() {
+async function newSheetText() {
   const head = await templateText("sheet");
   return head + questionsBlock(head) + await templateText("questions");
 }
@@ -98,7 +98,6 @@ export async function newSheetText() {
 const HEADING = /^# Chapter Breakdown\b.*$/m;
 export const headingFor = label => "# Chapter Breakdown Sheet - " + label;
 export const withHeading = (text, label) => text.replace(HEADING, headingFor(label));
-export const sameApartFromHeading = (a, b) => a.replace(HEADING, "#") === b.replace(HEADING, "#");
 
 // Loading a sheet and rewriting its heading take turns. Otherwise a chapter opened while the headings are being brought up to
 // date could load the text from just before, and Do Tell's own change would look like another app's.

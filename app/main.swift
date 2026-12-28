@@ -1019,7 +1019,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
         guard let name = s.representedObject as? String else { return }
         js("tell.format('\(name)')")
     }
-    @objc func undoChapter(_ s: Any?) { js("tell.undoChapter()") }
     @objc func newChapter(_ s: Any?) { js("tell.chapterCommand('new')") }
     @objc func moveUp(_ s: Any?) { js("tell.chapterCommand('up')") }
     @objc func moveDown(_ s: Any?) { js("tell.chapterCommand('down')") }
@@ -1209,8 +1208,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
         grammarItem.submenu = grammar
         _ = menu("Edit", [
             item("Undo", #selector(undoEdit(_:)), "z", target: self),
-            item("Redo", #selector(redoEdit(_:)), "z", [.command, .shift], target: self),
-            item("Undo Chapter Change", #selector(undoChapter(_:)), target: self), sep(),
+            item("Redo", #selector(redoEdit(_:)), "z", [.command, .shift], target: self), sep(),
             item("Cut", #selector(NSText.cut(_:)), "x"),
             item("Copy", #selector(NSText.copy(_:)), "c"),
             item("Paste", #selector(NSText.paste(_:)), "v"),

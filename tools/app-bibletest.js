@@ -86,7 +86,7 @@ ok("the file isn't taken for a chapter", !tell.chapters().includes("Wiki") && !$
 const r1 = tell.renameChapter(C.split("/").pop()); await dialog("Renamed Zed"); await r1; await sleep(400);
 const g = (await api.read(FILE)).text;
 ok("a renamed chapter is followed", g.includes("- Also in: Renamed Zed\n") && g.includes("- Renamed Zed: 1951\n") && !tell.hasUnsaved(), g);
-await tell.undoChapter(); await sleep(400);
+const r2 = tell.renameChapter(tell.chapters().map(n => n.split("/").pop()).find(n => n.includes("Renamed Zed"))); await dialog(title(C)); await r2; await sleep(400);
 ok("and back again", (await api.read(FILE)).text === f);
 
 tell.closeBible(); tell.toggleTools(); if (tell.layout().tools) tell.toggleTools(); await sleep(400);
