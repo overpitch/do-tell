@@ -30,7 +30,7 @@ Three columns under a slim top bar. Everything in it is drawn by the page itself
 
 - **Chapters, on the left.** One row per chapter: its number, name and word count. Click a row to open it. A • marks changes that couldn't be saved and ⚠ a clash with another app. Drag a row to move the chapter. Right-click a row, or click its ⋯, to move, rename or remove it. The + at the top adds a chapter. "Not in the book" lists files the book doesn't use yet, each with an Add button. At the bottom are the whole book's word count and the **Chapter table** button.
 - **The page, in the middle.** It scrolls on its own, and keeps your place when a side column opens, closes or changes width.
-- **The tools, on the right**, as nine tabs down the window's right edge, each a small picture with its name: **Themes**, **Design**, **Prep** and **Breakdown** for getting ready to write, **Highlights**, **Analysis** and **Defects** for revising, **1st Draft** for how far each chapter has got, and **To Do** (View menu, ⌥⌘1 to ⌥⌘9; the same key again puts the tools away). The older keys ⌥⌘A, ⌥⌘B and ⌥⌘K still work.
+- **The tools, on the right**, as nine tabs down the window's right edge, each a small picture with its name: **Themes**, **Design**, **Prep** and **Breakdown** for getting ready to write, **1st Draft** for the steps each chapter goes through, **Highlights**, **Analysis** and **Defects** for working through them, and **To Do** (View menu, ⌥⌘1 to ⌥⌘9; the same key again puts the tools away). The older keys ⌥⌘A, ⌥⌘B and ⌥⌘K still work.
 - **The border between the page and the tools** can be dragged left or right. The tabs you write in (Themes, Prep, Breakdown, and the wiki), the ones you read, and Design each remember their own width. Double-click the border for the usual width. The page keeps at least 360 pixels and the tools 312, so neither can disappear.
 - **The border between the chapter list and the page** drags the same way, so long chapter names can be read in full. It goes from 180 to 380 pixels, and Do Tell remembers it. Double-click to make it just wide enough for every chapter name, and again for the usual 232.
 - The button at each end of the top bar hides or shows the column on its side (View ▸ Chapter List ⇧⌘L, View ▸ Tools ⌥⌘0), for when you just want the page.
@@ -116,7 +116,7 @@ Open the **Themes** tab (View ▸ Themes, ⌥⌘1) to keep the book's themes bes
 
 ## 1st Draft (the steps that make a chapter a first draft)
 
-Open the **1st Draft** tab (View ▸ 1st Draft, ⌥⌘8) for a short checklist to work through in each chapter. Tick a step when you've done it for the open chapter. When every step is ticked, the chapter is a first draft. While the tab is open, the chapter list shows how far each chapter has got, such as "2/7", and a ✓ for each first draft.
+Open the **1st Draft** tab (View ▸ 1st Draft, ⌥⌘5) for a short checklist to work through in each chapter. Tick a step when you've done it for the open chapter. When every step is ticked, the chapter is a first draft. While the tab is open, the chapter list shows how far each chapter has got, such as "2/7", and a ✓ for each first draft.
 
 The steps are the same for every chapter and every book. Do Tell comes with a starting list; **Change the Steps…** puts in your own, one a line. A step you reword in the same place keeps its ticks.
 
@@ -181,7 +181,7 @@ Do Tell marks likely grammar mistakes in the chapter, such as "it's" for "its", 
 
 ## Defects (a list of things to fix in a chapter)
 
-Open the **Defects** tab (View ▸ Defects, ⌥⌘7) to keep a list of things to fix in the open chapter, for example a proofreader's notes or the list an AI gave you. Click **Add Defects…**, paste the list, and click **Add to the List**. No special layout is needed: each number or bullet becomes one defect, and with none each line does. A list copied from a web page or a chat keeps its numbers. Lines that belong to no number or bullet (headings, an introduction, closing remarks) are shown under the box, each with an **Add** link, so nothing is left out unseen. Pasting the same list twice adds nothing new.
+Open the **Defects** tab (View ▸ Defects, ⌥⌘8) to keep a list of things to fix in the open chapter, for example a proofreader's notes or the list an AI gave you. Click **Add Defects…**, paste the list, and click **Add to the List**. No special layout is needed: each number or bullet becomes one defect, and with none each line does. A list copied from a web page or a chat keeps its numbers. Lines that belong to no number or bullet (headings, an introduction, closing remarks) are shown under the box, each with an **Add** link, so nothing is left out unseen. Pasting the same list twice adds nothing new.
 
 - A defect goes by itself once the wording it complains about is fixed or gone from the chapter: from the tab when the cursor leaves that paragraph, and from the file with the next save. If only one sentence of it is out of date, just that sentence goes. A line at the top names what went, with **Put It Back**, and Undo in the chapter brings it back too. Do Tell only counts wording it has seen in the chapter (or that nothing in the book resembles), so a defect that quotes nothing, or quotes loosely, stays until you tick it. Pasting the same list again leaves out the ones you already fixed.
 - Tick a defect when you've fixed it. Click **Keep as is** when you disagree and are leaving the passage alone. The line at the top says how many are still open, "3 of 8 open", and "All 8 handled" when the chapter is done. The tick box opens a defect again. A defect's ⋯ (or a right-click) can also remove it, and "Remove the handled ones" clears out everything that's done.
@@ -228,7 +228,7 @@ The Chapter table (⌥⌘T, or the button under the chapter list) and the Word l
 - **Words to avoid** is your own list of words to catch and cut, with its own color and switch. It is separate from the spelling dictionary. To add to it, right-click a word and choose Flag as a Word to Avoid, or select a word or phrase and press ⇧⌘M (also in the Edit menu). With nothing selected, ⇧⌘M flags the word at the cursor. You can also click the + on a word in the Analysis tab.
 - Changes are saved as soon as you make them, and the colors update at once.
 
-## Analysis (the Analysis tab, ⌥⌘6)
+## Analysis (the Analysis tab, ⌥⌘7)
 
 Beside the chapter, updating as you type:
 

@@ -15,7 +15,7 @@ ok("the manuscript page fits its column", box($("editor")).right <= m.right && b
 const strip = document.querySelector(".tabs"), tabEls = [...strip.querySelectorAll("[data-tab]")];
 ok("the tabs run down the window's right edge, one under the other", Math.abs(box(strip).right - W) < 1 && tabEls.every((b, i) => !i || box(b).top >= box(tabEls[i - 1]).bottom) && tabEls.every(b => b.querySelector("svg")));
 ok("all the tabs fit in their strip", strip.scrollHeight <= strip.clientHeight && tabEls.every(b => b.scrollWidth <= b.clientWidth)
-  && [...document.querySelectorAll(".tabs [data-tab]")].map(b => b.textContent).join(" ") === "Themes Design Prep Breakdown Highlights Analysis Defects 1st Draft To Do");
+  && [...document.querySelectorAll(".tabs [data-tab]")].map(b => b.textContent).join(" ") === "Themes Design Prep Breakdown 1st Draft Highlights Analysis Defects To Do");
 
 // The menu's keys follow the order of the tabs: ⌥⌘1 is the first tab, and so on, as each tab's tip says.
 for (const [i, b] of [...document.querySelectorAll(".tabs [data-tab]")].entries()) {
