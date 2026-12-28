@@ -594,6 +594,14 @@ final class EditorWebView: WKWebView {
     }
 }
 
+// Automated checks only: a window the page takes for the one in front, so the keyboard behaves as it does
+// in daily use while the app you're using keeps the real one.
+final class TestWindow: NSWindow {
+    var front = false
+    override var isKeyWindow: Bool { front || super.isKeyWindow }
+    override var isMainWindow: Bool { front || super.isMainWindow }
+}
+
 // MARK: - The app
 
 final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandlerWithReply, WKUIDelegate, WKNavigationDelegate, NSWindowDelegate, NSMenuItemValidation {
@@ -647,7 +655,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
         web.navigationDelegate = self
         if #available(macOS 13.3, *) { web.isInspectable = true }
 
-        window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1440, height: 900),
+        window = TestWindow(contentRect: NSRect(x: 0, y: 0, width: 1440, height: 900),
                           styleMask: [.titled, .closable, .miniaturizable, .resizable], backing: .buffered, defer: false)
         window.contentView = web
         window.delegate = self
@@ -741,6 +749,30 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
                 if let e = NSEvent.keyEvent(with: type, location: .zero, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
                                             windowNumber: window.windowNumber, context: nil, characters: c, charactersIgnoringModifiers: c,
                                             isARepeat: false, keyCode: UInt16(body["code"] as? Int ?? 0)) { window.sendEvent(e) }
+            }
+            return replyHandler(["status": 200, "page": window.firstResponder === web], nil)
+        }
+        if name == "testFront", testing {
+            (window as? TestWindow)?.front = true
+            NotificationCenter.default.post(name: NSWindow.didBecomeKeyNotification, object: window)
+            return replyHandler(["status": 200], nil)
+        }
+        if name == "testFind", testing {
+            // Automated checks only: ⌘F and then the letters with no wait between, handed out as the Mac does:
+            // the page first, then the menus, and the letters to whatever has the keyboard. "menu" goes straight to the menus.
+            func key(_ c: String, _ type: NSEvent.EventType, _ mods: NSEvent.ModifierFlags, _ code: UInt16) -> NSEvent? {
+                NSEvent.keyEvent(with: type, location: .zero, modifierFlags: mods, timestamp: ProcessInfo.processInfo.systemUptime,
+                                 windowNumber: window.windowNumber, context: nil, characters: c, charactersIgnoringModifiers: c, isARepeat: false, keyCode: code)
+            }
+            if body["away"] as? Bool == true { window.makeFirstResponder(nil) }
+            if let f = key("f", .keyDown, .command, 3) {
+                let page = body["menu"] as? Bool != true && window.performKeyEquivalent(with: f)
+                if !page { _ = NSApp.mainMenu?.performKeyEquivalent(with: f) }
+            }
+            let gap = (body["gap"] as? Double ?? 0) / 1000   // seconds between letters, for typing at a person's speed
+            for (n, c) in (body["text"] as? String ?? "").enumerated() {
+                let press = { [self] in for type in [NSEvent.EventType.keyDown, .keyUp] { if let e = key(String(c), type, [], 0) { window.sendEvent(e) } } }
+                if gap > 0 { DispatchQueue.main.asyncAfter(deadline: .now() + gap * Double(n + 1), execute: press) } else { press() }
             }
             return replyHandler(["status": 200, "page": window.firstResponder === web], nil)
         }
@@ -950,7 +982,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
     @objc func save(_ s: Any?) { js("tell.save()") }
     @objc func undoEdit(_ s: Any?) { js("tell.undo()") }
     @objc func redoEdit(_ s: Any?) { js("tell.redo()") }
-    @objc func find(_ s: Any?) { js("tell.find()") }
+    @objc func find(_ s: Any?) {
+        window.makeFirstResponder(web)   // or the page's search box would show a cursor and the keys go nowhere
+        js("tell.find()")
+    }
     @objc func toggleBible(_ s: Any?) { js("tell.toggleBible()") }
     @objc func findReplace(_ s: Any?) { js("tell.findReplace()") }
     @objc func nextChapter(_ s: Any?) { js("tell.next()") }

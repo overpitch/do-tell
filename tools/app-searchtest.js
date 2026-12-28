@@ -80,6 +80,7 @@ ok("clicking a tab leaves the search", !shown($("search")) && shown($("highlight
 // Words selected in the chapter are ready to look for.
 const v = tell.view(), at = v.state.doc.toString().lastIndexOf("zorblat");
 v.focus(); v.dispatch({ selection: { anchor: at - 2, head: at + 7 } });
+await webkit.messageHandlers.tell.postMessage({ name: "testFront", body: {} }); await sleep(200);
 const front = document.hasFocus();   // the editor counts as focused only while the window is in front
 press(v.contentDOM, "f", { metaKey: true, code: "KeyF", keyCode: 70 }); await sleep(300);
 if (!front) out.push("SKIPPED ⌘F looks for the selected words: the test window wasn't in front");

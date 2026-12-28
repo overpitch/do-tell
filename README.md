@@ -44,9 +44,10 @@ The **Search** button in the top bar, or Edit ▸ Search Chapters… (⌘F), fin
 - With "This chapter only", clicking another chapter in the list searches that one instead.
 - "Whole words only" finds "Frank" and "Frank's" but not "frankly". "Match capitals" tells "Frank" from "frank". Spaces you type count, so "medic " with a space after it isn't found in "medical". Curly and straight quotes count as the same, and italics don't get in the way.
 - It includes changes you haven't saved. It doesn't look in chapter notes or breakdown sheets.
+- ⌘F always puts the cursor in the search box, wherever it was before, so you can type straight away.
 - Esc or ✕ closes it and brings back the tab that was there.
 
-To replace words, use Edit ▸ Find and Replace in This Chapter… (⌥⌘F), which works in the open chapter only.
+To replace words, use Edit ▸ Find and Replace in This Chapter… (⌥⌘F), which works in the open chapter only. With the cursor in the chapter notes, a breakdown sheet, Themes or another writing box, it searches that box instead.
 
 ### Highlights
 

@@ -212,12 +212,12 @@ async function start() {
   await initThemes({ changed: edited, saveAll: () => save(), status: t => showStatus(t) });
   initPanel({ el: $("analysis"), view: () => view, store, addWord: w => addMyWord(w),
     otherLists: () => book.chapters.filter(p => p !== current && docs.get(p)).map(p => docs.get(p).stats.wordList) });
-  initSearch({ view: () => view, current: () => current, chapters: () => book.chapters.filter(p => docs.has(p)), store, openChapter: openForSearch,
+  initSearch({ view: () => view, current: () => current, chapters: () => book.chapters.filter(p => docs.has(p)), store, openChapter: openForSearch, finds: () => finds,
     // As the chapter will be once it's open: one kind of line end, and one space between sentences.
     text: p => tidied(bodyOf(docs.get(p)).replace(/\r\n/g, "\n")),
     label: p => { const n = book.chapters.indexOf(p) + 1; return n ? `Chapter ${n}, ${titleOf(nameOf(p))}` : titleOf(nameOf(p)); },
     changed: () => refreshMarks(), close: closeSearch });
-  await initBible({ view: () => view, current: () => current, chapters: () => book.chapters.filter(p => docs.has(p)), openChapter: openForSearch,
+  await initBible({ view: () => view, current: () => current, chapters: () => book.chapters.filter(p => docs.has(p)), openChapter: openForSearch, finds: () => finds,
     text: p => tidied(bodyOf(docs.get(p)).replace(/\r\n/g, "\n")),
     changed: edited, marks: () => refreshMarks(), status: t => showStatus(t), saveAll: () => save(), open: openBible, close: closeBible });
   await initGrammar({ status: t => showStatus(t), flagWord: w => addMyWord(w), redraw: redrawGrammar });
@@ -1520,11 +1520,15 @@ function toggleTab(tab) {
 }
 function setTools(on) { ui.search = ui.bible = false; ui.hideTools = !on; saveLayout(); applyLayout(); }
 function setList(on) { ui.hideList = !on; saveLayout(); applyLayout(); }
+// Whatever else happens, the cursor ends up in the search box: what's typed next must never go into the chapter.
+let finds = 0;   // how many times the search was asked for, so a chapter still opening then won't take the cursor back
 function openSearch() {
-  if (!view || !current || !panelsReady) return;
-  if (over) setOver(null);
-  if (!ui.search) { ui.search = true; applyLayout(); }
-  focusSearch();
+  if (!view || !current || !panelsReady || document.querySelector(".modal-wrap")) return;
+  finds++;
+  try {
+    if (over) setOver(null);
+    if (!ui.search) { ui.search = true; applyLayout(); }
+  } finally { focusSearch(); }
 }
 function closeSearch() {
   if (!ui.search) return;
@@ -1682,9 +1686,12 @@ window.addEventListener("keydown", e => {
   e.preventDefault();
   setOver(null);
 });
-// The find bar at the top of the open chapter, which can also replace.
+// The find bar at the top of the open chapter, which can also replace. With the cursor in the notes, a breakdown sheet,
+// Themes or another writing box, it's that box's own.
 function findReplace() {
   if (!view || !current) return;
+  const box = !over && focusedView();
+  if (box && box !== view) return void openSearchPanel(box);
   if (over) setOver(null);
   if (questionsOpen()) toggleTab("design");
   openSearchPanel(view);
@@ -1696,14 +1703,19 @@ $("table").addEventListener("click", e => {
   const a = e.target.closest("a[data-open]");
   if (a) { e.preventDefault(); setOver(null); openChapter(a.dataset.open); }
 });
+// ⌘F searches the chapters and ⌥⌘F opens the find bar, wherever the cursor is: caught before any writing box sees the key,
+// because each has a find bar of its own that would take it.
+window.addEventListener("keydown", e => {
+  if (!modKey(e) || e.shiftKey || (isMac && e.ctrlKey) || e.code !== "KeyF") return;
+  e.preventDefault(); e.stopPropagation();
+  e.altKey ? findReplace() : openSearch();
+}, true);
 window.addEventListener("keydown", e => {
   if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "s") {
     if (e.defaultPrevented) return;   // already saved from the text box you're typing in
     e.preventDefault();
     save();
   }
-  // ⌘F searches the chapters. In a breakdown sheet, Themes or another text box, that box's own find bar has already taken the key.
-  if (modKey(e) && !e.defaultPrevented && !e.shiftKey && !(isMac && e.ctrlKey) && e.code === "KeyF") { e.preventDefault(); e.altKey ? findReplace() : openSearch(); }
   if (modKey(e) && !e.defaultPrevented && !e.altKey && e.key.toLowerCase() === "g" && stepSearch(e.shiftKey ? -1 : 1)) e.preventDefault();
   if (modKey(e) && !e.defaultPrevented && e.shiftKey && !e.altKey && e.code === "KeyB") { e.preventDefault(); toggleBible(); }
   if ((e.metaKey || e.ctrlKey) && e.shiftKey && e.key.toLowerCase() === "m") { e.preventDefault(); addMyWord(); }

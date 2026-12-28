@@ -523,8 +523,10 @@ let going = false;
 async function go(path, at) {
   if (going) return;
   going = true;
+  const asked = ctx.finds();
   try {
     if (path !== ctx.current()) await ctx.openChapter(path);
+    if (asked !== ctx.finds()) return;   // ⌘F was pressed while the chapter opened: the cursor stays in the search box
     const v = ctx.view();
     if (path !== ctx.current() || !at || at.to > v.state.doc.length) return;
     v.dispatch({ selection: { anchor: at.from, head: at.to }, effects: EditorView.scrollIntoView(at.from, { y: "center" }) });

@@ -60,9 +60,9 @@ export function focusSearch() {
     const words = v.state.sliceDoc(sel.from, sel.to).replace(/\*/g, "").trim();
     if (words && words.length <= 80 && !/[\r\n]/.test(words)) box.value = words;
   }
-  refreshSearch();
-  box.focus();
+  box.focus();   // before anything that takes time or could go wrong
   box.select();
+  refreshSearch();
 }
 
 // Looks again: after the words, the choices, the open chapter or any chapter's text changed.
@@ -144,8 +144,10 @@ export function step(dir) {
 async function go(path, i, enter = false) {
   if (going) return;
   going = true;
+  const asked = ctx.finds();
   try {
     if (path !== ctx.current()) await ctx.openChapter(path);
+    if (asked !== ctx.finds()) return;   // ⌘F was pressed while the chapter opened: the cursor stays in the box
     if (!open || path !== ctx.current()) return;
     const c = found.find(c => c.path === path), m = c && c.hits[Math.min(i, c.hits.length - 1)], v = ctx.view();
     if (!m) return;
