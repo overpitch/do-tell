@@ -1,7 +1,7 @@
 // Analysis marks in the text: same-length runs, close repeats, back-to-back
 // openings, and the word you picked in the analysis panel. They're drawn as
 // underlines and outlines, so they sit alongside the pattern colors.
-// The Defects tab marks its passages the same way (kind "defect").
+// The Defects tab marks its passages the same way (kind "defect"), and so does the Threads tab (kind "thread").
 
 import { ViewPlugin, Decoration, StateEffect } from "./vendor/codemirror.js";
 

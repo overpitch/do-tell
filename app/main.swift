@@ -1014,6 +1014,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
     @objc func togglePrep(_ s: Any?) { js("tell.togglePrep()") }
     @objc func toggleThemes(_ s: Any?) { js("tell.toggleThemes()") }
     @objc func toggleTodo(_ s: Any?) { js("tell.toggleTodo()") }
+    @objc func toggleThreads(_ s: Any?) { js("tell.toggleThreads()") }
     @objc func toggleChecklist(_ s: Any?) { js("tell.toggleChecklist()") }
     @objc func format(_ s: NSMenuItem) {
         guard let name = s.representedObject as? String else { return }
@@ -1263,7 +1264,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
             // The two side columns. ⇧⌘L is Typora's key for its sidebar.
             item("Chapter List", #selector(toggleChapterList(_:)), "l", [.command, .shift], target: self),
             item("Tools", #selector(toggleTools(_:)), "0", [.command, .option], target: self), sep(),
-            // The nine tabs of the tools column, in order. The same key again puts the tab away.
+            // The ten tabs of the tools column, in order (the tenth has a letter: ⌥⌘0 is the tools themselves). The same key again puts the tab away.
             item("Themes", #selector(toggleThemes(_:)), "1", [.command, .option], target: self),
             item("Design", #selector(toggleQuestions(_:)), "2", [.command, .option], target: self),
             item("Prep", #selector(togglePrep(_:)), "3", [.command, .option], target: self),
@@ -1273,6 +1274,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
             item("Analysis", #selector(toggleAnalysis(_:)), "7", [.command, .option], target: self),
             item("Defects", #selector(toggleDefects(_:)), "8", [.command, .option], target: self),
             item("To Do", #selector(toggleTodo(_:)), "9", [.command, .option], target: self),
+            item("Threads", #selector(toggleThreads(_:)), "t", [.command, .shift], target: self),
             // Not a tab: like Search, it borrows the tools column.
             item("Wiki", #selector(toggleBible(_:)), "b", [.command, .shift], target: self),
             // The keys these had before the tabs still work.

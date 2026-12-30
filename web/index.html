@@ -65,6 +65,7 @@
     <button role="tab" id="tab-defects" data-tab="defects" aria-controls="defects"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 4.5h14M3 8.5h14M6.5 16.5l3.5-5 3.5 5"/></svg>Defects</button>
     <span class="gap" aria-hidden="true"></span>
     <button role="tab" id="tab-todo" data-tab="todo" aria-controls="todo"><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="3.5" y="3.5" width="13" height="13" rx="2.5"/><path d="M7 10.2l2.2 2.3L13.3 7.5"/></svg>To Do</button>
+    <button role="tab" id="tab-threads" data-tab="threads" aria-controls="threads"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2 14.5c5 1.500 10-1.500 10-6.500 0-4-5-4-5 0 0 4.500 5 7 11 5.500"/></svg>Threads</button>
   </div>
   <section id="search" class="pane scroll" aria-labelledby="search-name" hidden>
     <div class="search-top">
@@ -204,6 +205,26 @@
     <p class="hint">Click a to-do to change its wording. Its ⋯, or a right-click, moves it to a chapter or back to General, or removes it.</p>
     <p class="hint">While this tab is open, the chapter list shows how many to-dos each chapter has left.</p>
     <p class="hint">The list is kept in “To Do.md” in the book's folder.</p>
+  </section>
+  <section id="threads" class="pane scroll defects" role="tabpanel" aria-labelledby="tab-threads" hidden>
+    <h3 id="threads-name">Loose Threads</h3>
+    <p id="threads-clash" class="hint said" hidden>This list was changed in another app while you were changing it here. Your changes are kept, but not saved. File ▸ Save Now asks which version to keep.</p>
+    <p id="threads-count" class="count"></p>
+    <label id="threads-here-row" class="row switch" hidden><span class="name">Only the open chapter's</span><input id="threads-only-here" type="checkbox"><i></i></label>
+    <div id="threads-list"></div>
+    <label id="threads-handled-row" class="row switch" hidden><span class="name">Show the ones already handled</span><input id="threads-show-handled" type="checkbox" checked><i></i></label>
+    <div id="threads-paste" hidden>
+      <textarea id="threads-text" rows="7" spellcheck="false" aria-label="Loose threads to add" placeholder="Paste a list here, or type one."></textarea>
+      <p class="hint">Each number or bullet becomes one thread. If there are none, each line does. Name the chapters like this, (ch 3, 12), and Do Tell can take you there. Put a passage in "quotes" and it goes to those words.</p>
+      <div class="btns"><button id="threads-add" class="btn">Add to the List</button><button id="threads-cancel" class="btn">Cancel</button></div>
+    </div>
+    <p id="threads-said" class="hint said" hidden></p>
+    <div id="threads-left" hidden></div>
+    <div class="btns"><button id="threads-open-paste" class="btn">Add Threads…</button></div>
+    <button id="threads-clear" class="link" hidden></button>
+    <p class="hint">These are the questions your story has raised and not yet answered, for the whole book. Tick one when it's tied up. Choose “Leave loose” when you mean to leave it open.</p>
+    <p class="hint">Click a chapter's number to go to the thread's place in that chapter. If you move chapters, the numbers follow them.</p>
+    <p class="hint">While this tab is open, the passages your open threads quote are underlined in the chapter, like <span class="key an-thread">this</span>, and the chapter list shows how many loose threads name each chapter.</p>
   </section>
 </aside>
 

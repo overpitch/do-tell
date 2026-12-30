@@ -1,0 +1,113 @@
+// Run like app-selftest.js, on a fresh copy only. Checks the Threads tab: the book's loose threads, kept in "Loose Threads.md"
+// in the book's folder. The threads are made up, and the quotes in them are taken from whatever chapters the copy has.
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+for (let i = 0; i < 50 && !(window.tell && tell.ready()); i++) await sleep(100);
+const out = [], ok = (what, yes, extra = "") => out.push((yes ? "ok   " : "FAIL ") + what + (yes ? "" : " " + extra));
+const { api } = await import("./api.js");
+const $ = id => document.getElementById(id), shown = el => !!el && el.getClientRects().length > 0;
+const F = "Loose Threads.md", disk = async () => (await api.read(F)).text;
+const rows = () => [...document.querySelectorAll("#threads-list .thread")], row = t => rows().find(r => r.textContent.includes(t));
+const pick = async label => { [...document.querySelectorAll(".pop [role=menuitem]")].find(x => x.textContent === label).click(); await sleep(200); };
+const more = async t => { row(t).querySelector(".more").click(); await sleep(120); };
+const badge = i => document.querySelectorAll(".ch")[i].querySelector(".todo");
+const picked = () => { const v = tell.view(), s = v.state.selection.main; return v.state.sliceDoc(s.from, s.to); };
+const chapters = tell.chapters().slice(), at = () => chapters.indexOf(tell.current()) + 1;
+// A stretch of plain words from the middle of chapter n that's nowhere else in the book.
+const bodies = [];
+for (const p of chapters) bodies.push((await api.read(p + ".md")).text.replace(/\[NOTES\][\s\S]*/, ""));
+const words = n => [...bodies[n - 1].matchAll(/[a-z]+ [a-z]+ [a-z]+ [a-z]+ [a-z]+/g)].map(m => m[0]).filter(w => bodies.join("\n").split(w).length === 2);
+const middle = l => l[Math.floor(l.length / 2)];
+const q2 = middle(words(2)), q4 = middle(words(4)), q1 = middle(words(1));
+
+ok("the copy has no list to begin with", !(await api.read(F)).exists);
+await tell.openChapter(chapters[0]); await sleep(300);
+tell.showTab("highlights"); await sleep(100);
+await window.webkit.messageHandlers.tell.postMessage({ name: "testKey", body: { key: "t", mods: ["cmd", "shift"] } }); await sleep(400);
+const bar = document.querySelector(".tabs");
+ok("⇧⌘T shows the tab, beside the chapter", tell.layout().tab === "threads" && shown($("threads")) && shown($("editor")) && $("tab-threads").title.endsWith("⇧⌘T)"));
+ok("all the tabs fit", bar.scrollHeight <= bar.clientHeight && $("tab-threads").scrollWidth <= $("tab-threads").clientWidth);
+ok("empty to begin with, with the box ready", $("threads-count").textContent === "No loose threads are listed yet." && shown($("threads-text")) && !tell.hasUnsaved());
+
+$("threads-text").value = `Here they are:\n\n1. The key. Who has it now? (ch 1, 2)\n2. The debt. Someone says "${q2}." (ch 2)\n3. The lamp went out. They'll mend it "${q4}." (ch 2, 4)\n4. The zebra's umbrella.\n`;
+$("threads-add").click(); await sleep(300);
+ok("each number is one thread", rows().length === 4 && $("threads-count").textContent === "4 of 4 still loose" && !shown($("threads-text")));
+ok("a line that isn't one is shown, not lost", $("threads-left").textContent.includes("Here they are:"));
+$("threads-left").querySelector("[data-act=hide]").click(); await sleep(100);
+ok("the chapter list counts the threads that name each chapter", [0, 1, 2, 3].map(i => badge(i).textContent).join() === "1,3,,1" && shown(badge(1)));
+await tell.save(); await sleep(200);
+ok("saved as a plain checklist in the book's folder", (await disk()).startsWith("# Loose Threads\n\n- [ ] The key. Who has it now? (ch 1, 2)\n- [ ] The debt.") && !tell.hasUnsaved());
+await sleep(2500);
+ok("the file isn't taken for a chapter", tell.chapters().join() === chapters.join() && !document.querySelector('[data-add-book="Loose Threads"]'));
+
+row("The debt").querySelector(".q").click(); await sleep(900);
+ok("a click on a quote opens its chapter, at those words", at() === 2 && picked().startsWith(q2), at() + " " + picked());
+ok("and it's underlined there", document.querySelector("#editor .an-thread")?.textContent.length > 0);
+row("The lamp").querySelectorAll(".chref")[1].click(); await sleep(900);
+ok("a click on a chapter's number goes to the place in that chapter", at() === 4 && picked().startsWith(q4), at() + " " + picked());
+row("The debt").querySelector(".what p").click(); await sleep(900);
+ok("a click on the words goes there too", at() === 2 && picked().startsWith(q2));
+row("The key").querySelectorAll(".chref")[0].click(); await sleep(900);
+ok("with no quote it still opens the chapter, and says it's no exact match", at() === 1 && !!row("The key").querySelector(".guess [data-act=pin]"));
+const v = tell.view(), from = v.state.doc.toString().indexOf(q1);
+v.dispatch({ selection: { anchor: from, head: from + q1.length } });
+await more("The key"); await pick("Set Place to the Selection in the Chapter");
+v.dispatch({ selection: { anchor: 0 } });
+await tell.openChapter(chapters[2]); await sleep(300);
+row("The key").querySelectorAll(".chref")[0].click(); await sleep(900);
+ok("a place set by hand is gone to", at() === 1 && picked() === q1, picked());
+ok("and the note about it isn't shown", !row("The key").textContent.includes("<!--"));
+const was = at(), sel = picked();
+row("zebra").querySelector(".what p").click(); await sleep(600);
+ok("one that's nowhere stays put", at() === was && picked() === sel, at() + " " + picked());
+
+$("threads-only-here").click(); await sleep(150);
+ok("only the open chapter's can be shown", rows().length === 1 && !!row("The key"));
+await tell.openChapter(chapters[1]); await sleep(400);
+ok("and they change with the chapter", rows().length === 3);
+$("threads-only-here").click(); await sleep(150);
+
+row("The debt").querySelector(".box").click(); await sleep(150);
+row("The lamp").querySelector("[data-act=keep]").click(); await sleep(150);
+ok("tied up, and left loose", row("The debt").classList.contains("fixed") && row("The lamp").classList.contains("kept") && $("threads-count").textContent === "2 of 4 still loose" && badge(1).textContent === "1");
+$("threads-show-handled").click(); await sleep(100);
+ok("handled ones can be hidden", rows().length === 2);
+$("threads-show-handled").click(); await sleep(100);
+row("zebra").querySelector("[data-act=edit]").click();
+let b = $("threads-list").querySelector("textarea");
+b.value = "The zebra's hat. (ch 3)"; b.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true })); await sleep(150);
+ok("reworded in place, and counted for its chapter", !!row("zebra's hat") && badge(2).textContent === "1");
+$("threads-clear").click(); await sleep(150);
+ok("tied-up ones cleared out", rows().length === 3 && $("threads-said").textContent.startsWith("Removed 1 tied up."));
+$("threads-said").querySelector("button").click(); await sleep(150);
+ok("and brought back", rows().length === 4 && row("The debt").classList.contains("fixed"));
+$("threads-open-paste").click(); $("threads-text").value = "- The key. Who has it now? (ch 1, 2)\n- The bell."; $("threads-add").click(); await sleep(150);
+ok("a list pasted again adds only what's new", rows().length === 5 && $("threads-said").textContent === "Added 1. 1 was already in the list.");
+await tell.save(); await sleep(200);
+
+let r = await api.read(F);
+await api.write(F, r.text + "- [ ] From elsewhere\n", r.hash); await sleep(3500);
+ok("a change made in another app shows up", !!row("From elsewhere"));
+row("The bell").querySelector(".box").click(); await sleep(100);
+r = await api.read(F);
+await api.write(F, r.text.replace("From elsewhere", "From far away"), r.hash); await sleep(3500);
+ok("a clash is marked and nothing is lost", $("threads-name").textContent.includes("⚠") && shown($("threads-clash")) && row("The bell").classList.contains("fixed") && (await disk()).includes("From far away"));
+const ask = window.confirm; let asked = 0;
+window.confirm = () => { asked++; return true; };
+await tell.save(); await sleep(200);
+window.confirm = ask;
+ok("saving asks first, then keeps this version", asked === 1 && (await disk()).includes("- [x] The bell.") && !tell.hasUnsaved());
+
+const note = t => row(t).querySelector(".what p").textContent.match(/\(ch.*\)/)[0];
+await tell.moveChapter(1, 0); await sleep(900);
+ok("after a chapter moves, the numbers follow it", note("The key") === "(ch 2, 1)" && note("The debt") === "(ch 1)" && note("The lamp") === "(ch 1, 4)", note("The key"));
+ok("and that's saved", await (async () => { await tell.save(); return (await disk()).includes("(ch 2, 1)"); })());
+await tell.moveChapter(1, 0); await sleep(900);
+ok("moved back, they're as they were", note("The key") === "(ch 1, 2)" && note("The lamp") === "(ch 2, 4)");
+tell.autosave(true);
+row("The key").querySelector(".box").click(); await sleep(4000);
+ok("it saves by itself", (await disk()).includes("- [x] The key."));
+tell.autosave(false);
+tell.toggleThreads(); await sleep(150);
+ok("the same key again puts it away", !tell.layout().tools && !document.querySelector("#editor .an-thread"));
+tell.showTab("highlights");
+return out.join("\n");
