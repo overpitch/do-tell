@@ -33,6 +33,15 @@ export function reword(text, i, words) {
   words = words.replace(/\s+/g, " ").trim();
   return it && words && words !== it.text ? rewordDefect(text, i, words) : text;
 }
+// The list's text with thread number i moved to just before thread number to (or after the last one, when to is how many there are).
+export function moveThread(text, i, to) {
+  const items = parseDefects(text), it = items[i], last = items[items.length - 1];
+  if (!it || to < 0 || to > items.length || to === i || to === i + 1) return text;
+  const lines = text.split(/\r?\n/), block = lines.slice(it.at, it.at + it.n), at = to < items.length ? items[to].at : last.at + last.n;
+  lines.splice(at, 0, ...block);
+  lines.splice(it.at + (at <= it.at ? it.n : 0), it.n);
+  return lines.join(eolOf(text));
+}
 // The list's text with thread number i's places set to these stretches of wording.
 export function setPlaces(text, i, places) {
   const it = parseDefects(text)[i];

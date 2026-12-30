@@ -66,6 +66,31 @@ await tell.openChapter(chapters[1]); await sleep(400);
 ok("and they change with the chapter", rows().length === 3);
 $("threads-only-here").click(); await sleep(150);
 
+// Putting them in another order.
+const order = () => rows().map(r => /key|debt|lamp|zebra/.exec(r.textContent)[0]).join(" ");
+const send = (el, type, y) => el.dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, pointerId: 1, button: 0, clientX: el.getBoundingClientRect().left + 60, clientY: y }));
+const mid = r => { const b = r.getBoundingClientRect(); return b.top + b.height / 2; };
+const pull = async (t, y, last = "pointerup") => { const p = row(t).querySelector(".what p"); send(p, "pointerdown", mid(row(t))); send(p, "pointermove", mid(row(t)) + 10); send(p, "pointermove", y); await sleep(60);
+  const line = !!document.querySelector("#threads-list .drop-before, #threads-list .drop-after");
+  if (last === "Escape") document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true })); else { send(p, last, y); p.click(); } await sleep(200); return line; };
+$("threads").scrollTop = 0; $("threads-list").querySelector(".thread").scrollIntoView({ block: "center" });
+const where = at();
+const line = await pull("The lamp", rows()[0].getBoundingClientRect().top + 2);
+ok("dragged to the top, with a line showing where", line && order() === "lamp key debt zebra", order());
+ok("and the end of a drag isn't taken for a click", at() === where);
+await pull("The key", rows()[3].getBoundingClientRect().bottom - 2);
+ok("dragged to the bottom", order() === "lamp debt zebra key", order());
+await pull("The key", rows()[0].getBoundingClientRect().top + 2, "Escape");
+ok("Esc leaves the order alone", order() === "lamp debt zebra key" && !document.querySelector("#threads-list .lift"), order());
+await more("The key"); await pick("Move to Top");
+await more("The lamp"); await pick("Move Down");
+ok("moved from the menu", order() === "key debt lamp zebra", order());
+await more("The debt"); await pick("Move to Bottom");
+await tell.save(); await sleep(200);
+ok("the order is saved", /key[\s\S]*lamp[\s\S]*zebra[\s\S]*debt/.test(await disk()));
+await more("The debt"); await pick("Move Up"); await more("The debt"); await pick("Move Up");
+ok("and can be put back", order() === "key debt lamp zebra", order());
+
 row("The debt").querySelector(".box").click(); await sleep(150);
 row("The lamp").querySelector("[data-act=keep]").click(); await sleep(150);
 ok("tied up, and left loose", row("The debt").classList.contains("fixed") && row("The lamp").classList.contains("kept") && $("threads-count").textContent === "2 of 4 still loose" && badge(1).textContent === "1");

@@ -25,6 +25,7 @@ let guessed = null;    // { i, path, none }: the thread whose last click went to
 let said = "", before = null;   // what the last change did, and the text to put back if it's undone
 let left = [];         // the lines the last "Add" left out
 let pasting = false, going = false;
+let drag = null;       // a thread being pressed or dragged: { i, y, id, row, text, rows, to, pointer }
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const nameOf = p => p.split("/").pop();
@@ -40,7 +41,7 @@ export async function initThreads(c) {
   const list = $("threads-list");
   list.addEventListener("click", e => {
     const row = e.target.closest(".defect"), on = s => e.target.closest(s);
-    if (!row || on("textarea")) return;
+    if (!row || on("textarea") || (drag && drag.rows)) return;
     const i = +row.dataset.i, d = rows[i];
     if (on(".box")) return change(setState(text, i, d.state === "open" ? "fixed" : "open"));
     if (on(".more")) return menu(i, on(".more"));
@@ -60,6 +61,7 @@ export async function initThreads(c) {
     const row = e.target.closest(".defect");
     if (row && !e.target.closest("textarea")) { e.preventDefault(); menu(+row.dataset.i, { x: e.clientX, y: e.clientY }); }
   });
+  dragRows(list);
   keepListMarks($("threads-text"));
   $("threads-left").addEventListener("click", e => {
     const b = e.target.closest("button");
@@ -188,13 +190,71 @@ function add() {
     (r.already ? ` ${r.already === 1 ? "1 was" : r.already + " were"} already in the list.` : "") +
     (n ? ` ${n === 1 ? "This line has" : `These ${n} lines have`} no number or bullet, so ${n === 1 ? "it was" : "they were"} left out.` : ""), false);
 }
+// ---------- putting the threads in your own order ----------
+function move(i, to) { guessed = null; change(T.moveThread(text, i, to)); }
+const listed = () => [...$("threads-list").querySelectorAll(".thread")];
+// Drag a thread to move it. A press that doesn't travel is an ordinary click. Near the top or bottom of the tab, the list
+// scrolls along. Esc leaves everything as it was.
+function dragRows(list) {
+  const pane = $("threads");
+  const aim = () => {
+    const { rows: rs, pointer } = drag;
+    let to = rs.findIndex(r => { const b = r.getBoundingClientRect(); return pointer < b.top + b.height / 2; });
+    if (to < 0) to = rs.length;
+    drag.to = to;
+    rs.forEach((r, k) => { r.classList.toggle("drop-before", k === to); r.classList.toggle("drop-after", to === rs.length && k === rs.length - 1); });
+  };
+  const scroll = () => {
+    if (!drag || !drag.rows) return;
+    const b = pane.getBoundingClientRect(), up = b.top + 48 - drag.pointer, down = drag.pointer - (b.bottom - 48);
+    const by = up > 0 ? -Math.min(14, 2 + up / 4) : down > 0 ? Math.min(14, 2 + down / 4) : 0;
+    if (by) { pane.scrollTop += by; aim(); }
+  };
+  const end = drop => {
+    if (!drag) return;
+    const d = drag;
+    clearInterval(d.timer);
+    if (!d.rows) { drag = null; return; }
+    setTimeout(() => { if (drag === d) drag = null; refreshThreads(); });   // after the click that the end of a drag makes
+    for (const r of d.rows) r.classList.remove("lift", "drop-before", "drop-after");
+    if (!drop || text !== d.text) return;   // Esc, or another app changed the list meanwhile
+    const at = d.to < d.rows.length ? +d.rows[d.to].dataset.i : +d.rows[d.rows.length - 1].dataset.i + 1;
+    move(d.i, at);
+  };
+  list.addEventListener("pointerdown", e => {
+    const row = e.target.closest(".thread");
+    if (!row || e.button !== 0 || editing !== null || e.target.closest("button,textarea")) return;
+    drag = { i: +row.dataset.i, y: e.clientY, id: e.pointerId, row, text, rows: null };
+  });
+  window.addEventListener("pointermove", e => {
+    if (!drag || e.pointerId !== drag.id) return;
+    if (!drag.rows) {
+      if (Math.abs(e.clientY - drag.y) < 6) return;
+      if (!drag.row.isConnected) drag.row = listed().find(r => +r.dataset.i === drag.i);   // redrawn since the press
+      if (!drag.row || text !== drag.text) { drag = null; return; }
+      drag.rows = listed();
+      drag.row.classList.add("lift");
+      drag.timer = setInterval(scroll, 16);
+    }
+    drag.pointer = e.clientY;
+    aim();
+  });
+  window.addEventListener("pointerup", () => end(true));
+  window.addEventListener("pointercancel", () => end(false));
+  window.addEventListener("keydown", e => { if (e.key === "Escape" && drag && drag.rows) { e.preventDefault(); e.stopPropagation(); end(false); } }, true);
+}
 function menu(i, anchor) {
   commit();
+  const seen = listed().map(r => +r.dataset.i), k = seen.indexOf(i);   // up and down go past the ones that show
   const d = rows[i], set = state => () => change(setState(text, i, state));
   popMenu(anchor, [
     { label: "Tied Up", disabled: d.state === "fixed", run: set("fixed") },
     { label: "Leave Loose", disabled: d.state === "kept", run: set("kept") },
     { label: "Open Again", disabled: d.state === "open", run: set("open") }, "-",
+    { label: "Move to Top", disabled: i === 0, run: () => move(i, 0) },
+    { label: "Move Up", disabled: k <= 0, run: () => move(i, seen[k - 1]) },
+    { label: "Move Down", disabled: k < 0 || k === seen.length - 1, run: () => move(i, seen[k + 1] + 1) },
+    { label: "Move to Bottom", disabled: i === rows.length - 1, run: () => move(i, rows.length) }, "-",
     { label: "Change the Wording", run: () => edit(i) },
     { label: "Set Place to the Selection in the Chapter", run: () => pin(i) },
     { label: "Forget the Places Set for It", disabled: !d.places.length, run: () => { guessed = null; change(T.setPlaces(text, i, [])); } }, "-",
@@ -248,7 +308,7 @@ function wordsOf(d) {
   return h + esc(d.text.slice(at));
 }
 function render() {
-  if (!open || !ready) return;
+  if (!open || !ready || (drag && drag.rows)) return;
   const total = rows.length, n = s => rows.filter(d => d.state === s).length, todo = n("open"), tied = n("fixed"), kept = n("kept");
   const hide = ctx.store.get("threads-hide-handled") === "1", only = ctx.store.get("threads-only-here") === "1", here = ctx.current();
   refreshThreadsMark();
@@ -269,6 +329,7 @@ function render() {
       `<button class="more" aria-label="More for this thread" title="More">⋯</button></div>`;
   }).join("") || (total ? `<p class="hint">${only ? `None to show for ${esc(ctx.label(here))}.` : "None to show."}</p>` : "");
   $("threads-here-row").hidden = !total;
+  $("threads-order").hidden = total < 2;
   $("threads-only-here").checked = only;
   $("threads-handled-row").hidden = total === todo;
   $("threads-show-handled").checked = !hide;

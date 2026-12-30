@@ -346,6 +346,13 @@ body.tab-checklist .ch .todo.some.first{background:var(--ok)}
 .an-defect{text-decoration:underline;text-decoration-color:var(--defect);text-decoration-thickness:2px;text-underline-offset:4px;text-decoration-skip-ink:none}
 /* Threads tab: built like the Defects list */
 body.tab-threads .ch .todo.some{background:var(--thread)}
+.thread{user-select:none;-webkit-user-select:none}
+.thread textarea{user-select:text;-webkit-user-select:text}
+.thread.lift{opacity:.5}
+.thread.drop-before{box-shadow:0 -2px 0 var(--accent)}
+.thread.drop-after{box-shadow:0 2px 0 var(--accent)}
+#threads-order{margin:6px 0 8px}
+#threads-order[hidden]{display:none}
 .thread .q{text-decoration-color:var(--thread)}
 .thread .chref{color:var(--link);cursor:pointer;border-radius:2px}
 .thread .chref:hover{text-decoration:underline}

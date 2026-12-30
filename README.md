@@ -186,6 +186,7 @@ Open the **Threads** tab (View ▸ Threads, ⇧⌘T) to keep a list of the quest
 - Name the chapters in a thread, as in "(ch 3, 12)", "(chapters 2-4)" or "(ch Harbor)", and each becomes a link. It opens that chapter at the thread's place: a place you set by hand, or the words the thread quotes, or the closest match, which is marked as a guess. To correct a guess, select the right words in the chapter and click **Set Place to the Selection**. A thread can have a place in each chapter.
 - A number means the chapter's place in the book. When you move, add or remove chapters in Do Tell, or the order changes in Index.md while the book is open, the numbers follow. A chapter taken out of the book is named by its title instead.
 - Tick a thread when it's tied up, or click **Leave loose** when you mean to leave it open. **Edit** changes its wording. Its ⋯, or a right-click, has the rest.
+- Drag a thread to put the list in your own order, say what's next at the top and back-burners at the bottom. Its ⋯ has Move to Top, Move Up, Move Down and Move to Bottom. New threads go at the bottom.
 - While the tab is open, the passages that open threads quote are underlined in the chapter, and the chapter list shows how many loose threads name each chapter. A switch shows only the open chapter's.
 
 The list is kept in "Loose Threads.md" in the book's folder, as an ordinary checklist, and is saved with everything else.

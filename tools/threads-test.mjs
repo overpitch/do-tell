@@ -27,6 +27,10 @@ eq("places, one for each chapter", [T.parseThreads(p)[1].places, T.parseThreads(
 eq("rewording keeps them", T.parseThreads(T.reword(p, 1, "The debt.\n(ch 2)")).map(d => [d.text, d.places.length])[1], ["The debt. (ch 2)", 2]);
 eq("forgetting them", T.setPlaces(p, 1, []), t);
 
+const order = x => T.parseThreads(x).map(d => d.text[0]).join(""), l = "# L\n\n- [ ] a\n- [x] b\n  more\n- [ ] c <!-- at: x -->\n- [ ] d\n\nend\n";
+eq("re-ordered", [T.moveThread(l, 2, 0), T.moveThread(l, 1, 4), T.moveThread(l, 0, 2), T.moveThread(l, 3, 1)].map(order), ["cabd", "acdb", "bacd", "adbc"]);
+eq("nothing else in the file moves", T.moveThread(l, 1, 4), "# L\n\n- [ ] a\n- [ ] c <!-- at: x -->\n- [ ] d\n- [x] b\n  more\n\nend\n");
+eq("a move that goes nowhere", [T.moveThread(l, 1, 1) === l, T.moveThread(l, 1, 2) === l], [true, true]);
 const words = x => T.parseThreads(x).map(d => d.text.match(/\(.*\)/)[0]);
 const same = n => n, move = ["Storm", "Gate", "Bread and Salt", "Harbor", "Lamp"];
 eq("moved: the numbers follow", words(T.followChapters(t, names, move, same)), ["(ch 2)", "(ch 3, 1)", "(ch 5)"]);
