@@ -28,7 +28,7 @@ To check the app on a copy of a book (never on the real one), run it with one of
 
 Three columns under a slim top bar. Everything in it is drawn by the page itself, not by the Mac, so it will look and work the same on Windows and Linux.
 
-- **Chapters, on the left.** One row per chapter: its number, name and word count. Click a row to open it. A • marks changes that couldn't be saved and ⚠ a clash with another app. Drag a row to move the chapter. Right-click a row, or click its ⋯, to move, rename or remove it. The + at the top adds a chapter. "Not in the book" lists files the book doesn't use yet, each with an Add button. At the bottom are the whole book's word count and the **Chapter table** button.
+- **Chapters, on the left.** One row per chapter: its number, name and word count. Click a row to open it. A • marks changes that couldn't be saved and ⚠ a clash with another app. Drag a row to move the chapter. Right-click a row, or click its ⋯, to move, rename or remove it. **+ New Chapter** at the top starts an empty chapter. "Not in the book" lists files the book doesn't use, each with a **Put in Book** button that asks first. At the bottom are the whole book's word count and the **Chapter table** button.
 - **The page, in the middle.** It scrolls on its own, and keeps your place when a side column opens, closes or changes width.
 - **The tools, on the right**, as ten tabs down the window's right edge, each a small picture with its name: **Themes**, **Design**, **Prep** and **Breakdown** for getting ready to write, **1st Draft** for the steps each chapter goes through, **Highlights**, **Analysis** and **Defects** for working through them, and **To Do** and **Threads** for the book as a whole (View menu, ⌥⌘1 to ⌥⌘9, and ⇧⌘T for Threads; the same key again puts the tools away). The older keys ⌥⌘A, ⌥⌘B and ⌥⌘K still work.
 - **The border between the page and the tools** can be dragged left or right. The tabs you write in (Themes, Prep, Breakdown, and the wiki), the ones you read, and Design each remember their own width. Double-click the border for the usual width. The page keeps at least 360 pixels and the tools 312, so neither can disappear.
@@ -215,13 +215,13 @@ The same commands and shortcuts as Typora: Strong ⌘B, Emphasis ⌘I, Underline
 
 - **Move** a chapter by dragging its row in the chapter list (or its ⠿ grip in the Chapter table), or with ⌥⌘↑ and ⌥⌘↓ for the chapter you're reading.
 - Right-click a row, or click the **⋯** at its end, for Move Up, Move Down, Rename…, New Chapter After This, Remove from Book and Move to Trash…. This is Do Tell's own menu, the same in the list and the table.
-- **+** at the top of the chapter list (or + New Chapter in the table) adds an empty chapter after the one you're reading.
-- **Remove from Book** takes it out of Index.md but keeps the file. It then shows under **Not in the book**, with an Add button. Files listed under Index.md's ignoredFiles show there too, and Add takes them off that list.
+- **+ New Chapter** at the top of the chapter list or the table adds an empty chapter after the one you're reading.
+- **Remove from Book** takes it out of Index.md's scenes and puts it on its ignoredFiles list, but keeps the file. If its breakdown sheet is still blank, the sheet goes to the Trash; a sheet with anything written in it stays. The file then shows under **Not in the book**, with a **Put in Book** button, which asks first and takes it off ignoredFiles again.
 - **Move to Trash…** asks first. You can put the file back from the Trash in Finder. If the chapter has a breakdown sheet, a box (unticked unless you tick it) asks whether the sheet goes too.
 - **Number the file names** (a switch in the Chapter table, also in the Chapter menu): with the switch on, every chapter's file name starts with its place in the book (01, 02… or 001 past 99 chapters), and every move renumbers them. Turning it on or off shows the list of renames before doing them.
 - **Breakdown sheets** (" - cbs" files) are renamed along with their chapter. Only the heading that names the chapter is updated; the rest of the sheet stays as it was.
-- Every change updates only the `scenes:` list in Index.md (and ignoredFiles for Add to Book). Everything else in that file stays as written. A book with no Index.md gets a new Longform one the first time you change the order.
-- **Changing your mind**: drag the chapter back, rename it again, press Add under Not in the book (it goes to the end of the book), or put a trashed file back from Finder's Trash and then press Add. ⌘Z is for text only.
+- Every change updates only the `scenes:` list in Index.md (and ignoredFiles for Remove from Book and Put in Book). Everything else in that file stays as written. A book with no Index.md gets a new Longform one the first time you change the order.
+- **Changing your mind**: drag the chapter back, rename it again, press Put in Book under Not in the book (it goes to the end of the book), or put a trashed file back from Finder's Trash and then press Put in Book. ⌘Z is for text only.
 - Your latest edits are saved before a chapter is removed or trashed. If they can't be, Do Tell says so and leaves it where it is.
 
 ## The two big panels

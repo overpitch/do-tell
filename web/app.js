@@ -16,7 +16,7 @@ import { hardCounts } from "./readability.js";
 import { initPanel, runAnalysis, setPanelOpen, resetFocus } from "./panel.js";
 import { initLists, render as renderLists } from "./listspanel.js";
 import * as L from "./lists.js";
-import { numbered, unnumbered, looksNumbered, titleOf, setScenes, unignore, newIndex, renamesFor, notInBook, sheetOf, isSheetText } from "./chapters.js";
+import { numbered, unnumbered, looksNumbered, titleOf, setScenes, unignore, ignore, newIndex, renamesFor, notInBook, sheetOf, isSheetText } from "./chapters.js";
 import { showDialog, popMenu, showAbout } from "./dialog.js";
 import { key, modKey, isMac, TRASH } from "./platform.js";
 import { format } from "./format.js";
@@ -28,7 +28,7 @@ import { wikiStep, initBible, setBibleOpen, refreshBible, refreshBibleMark, name
 import { initBookWords, acceptedWords, addBookWord, removeBookWord, importBookWords, exportedBookWords, bookWords, watchBookWords, baseOf, FILE as DICTIONARY } from "./bookwords.js";
 import { initPrep, savePrep, prepUnsaved, prepView, refreshPrep } from "./prep.js";
 import { initThemes, saveThemes, watchThemes, themesUnsaved, themesView, refreshThemes } from "./themes.js";
-import { openDefects, syncHeadings, refreshHeaders, initSheet, ensureSheet, showSheet, saveSheets, watchSheets, unsavedSheets, saveTemplates, unsavedTemplates, renamed as sheetsRenamed, editTemplate, closeTemplate, editingTemplate, sheetView, questionsView } from "./sheet.js";
+import { openDefects, syncHeadings, refreshHeaders, initSheet, ensureSheet, isBlankSheet, showSheet, saveSheets, watchSheets, unsavedSheets, saveTemplates, unsavedTemplates, renamed as sheetsRenamed, editTemplate, closeTemplate, editingTemplate, sheetView, questionsView } from "./sheet.js";
 import { steadyMouse } from "./steady.js";
 import { initAutosave, setAutosave, autosaving, soon, quietly, couldNot, failed, takeFailed, setStuck, stuckNames } from "./autosave.js";
 import { losesEdits } from "./clash.js";
@@ -347,7 +347,7 @@ function renderChapterList() {
   }).join("");
   h += `<p class="hint">Drag a chapter to move it. Right-click one, or click its ⋯, to rename or remove it.</p>`;
   if (book.outside && book.outside.length) h += `<h3 class="sect">Not in the book</h3>` +
-    book.outside.map(n => `<div class="out"><span>${esc(n)}</span><button class="btn" data-add-book="${esc(n)}" title="Add this file to the book, as its last chapter">Add</button></div>`).join("") +
+    book.outside.map(n => `<div class="out"><span>${esc(n)}</span><button class="btn" data-add-book="${esc(n)}" title="Make this file the book's last chapter (asks first)">Put in Book</button></div>`).join("") +
     `<p class="hint">Files in this folder that Index.md doesn't list.</p>`;
   el.innerHTML = h;
   $("book-words").textContent = `Whole book: ${total.toLocaleString("en-US")} words`;
@@ -411,7 +411,7 @@ function listEvents() {
     const more = e.target.closest("[data-more]");
     if (more) return chapterMenu(+more.dataset.more, more);
     const add = e.target.closest("[data-add-book]");
-    if (add) return addToBook(add.dataset.addBook);
+    if (add) return askAddToBook(add.dataset.addBook);
     const r = e.target.closest(".ch[data-open]");
     if (r) openChapter(r.dataset.open);
   });
@@ -507,7 +507,7 @@ function renderTable() {
   h += "</table>";
   h += `<p class="hint table-key">In the word-list columns, the first number is how many the chapter has and the small one in parentheses is that count per 1,000 words, so long and short chapters compare fairly. Reading grade is the approximate Flesch-Kincaid school grade.</p>`;
   if (book.outside && book.outside.length) h += `<div class="outside"><h3>Not in the book</h3>` +
-    book.outside.map(n => `<div class="row"><span>${esc(n)}</span><button data-add-book="${esc(n)}">Add to Book</button></div>`).join("") +
+    book.outside.map(n => `<div class="row"><span>${esc(n)}</span><button data-add-book="${esc(n)}">Put in Book</button></div>`).join("") +
     `<p class="hint">Files in this folder that Index.md doesn't list. Breakdown sheets and “00_” files never show here.</p></div>`;
   el.querySelector(".panel-body").innerHTML = h;
 }
@@ -1153,7 +1153,7 @@ function isNumbered() {
 }
 const folderFiles = async () => (await api.list(book.sceneDir || "")).files;
 
-async function applyChapters(order, { label, renameTo = new Map(), numberedNow = isNumbered(), unignoreNames = [] } = {}) {
+async function applyChapters(order, { label, renameTo = new Map(), numberedNow = isNumbered(), unignoreNames = [], ignoreNames = [] } = {}) {
   if (moving) return false;
   moving = true;
   while (busy) await new Promise(r => setTimeout(r, 15));   // a save is under way: a moment
@@ -1180,6 +1180,7 @@ async function applyChapters(order, { label, renameTo = new Map(), numberedNow =
       const cur = await api.read(indexPath);
       let text = cur.exists && parseIndex(cur.text) ? setScenes(cur.text, names, n => old.has(n)) : newIndex(book.title || book.name, names);
       for (const n of unignoreNames) text = unignore(text, n);
+      for (const n of ignoreNames) text = ignore(text, n);
       const w = await api.write(indexPath, text, cur.exists ? cur.hash : null);
       if (w.status === 200) wrote = true;
       else if (w.status !== 409) break;
@@ -1275,13 +1276,27 @@ async function newChapter(after) {
   }
 }
 
+// The button under Not in the book. It asks first: one stray click there once put a set-aside draft in a novel.
+async function askAddToBook(name) {
+  const r = await showDialog({ title: `Put “${name}” in the book as chapter ${chapterNames().length + 1}?`,
+    text: "It goes at the end" + (isNumbered() ? ", and its file name gets a number" : "") + ". To take it out again, choose Remove from Book from its ⋯.",
+    buttons: [{ label: "Put in Book", value: "ok", kind: "primary" }] });
+  if (r.button === "ok") return addToBook(name);
+}
+
 function addToBook(name) {
   return applyChapters([...chapterNames(), name], { label: `Added “${titleOf(name)}”.`, unignoreNames: [name] });
 }
 
 async function removeFromBook(name) {
   if (!(await nothingUnsaved([name], "remove it"))) return;
-  return applyChapters(chapterNames().filter(n => n !== name), { label: `Removed “${titleOf(name)}” from the book; the file is still in the folder.` });
+  const label = `Removed “${titleOf(name)}” from the book; the file is still in the folder.`;
+  if (!(await applyChapters(chapterNames().filter(n => n !== name), { label, ignoreNames: [name] }))) return;
+  // Its breakdown sheet goes too, but only while nothing has been written in it.
+  if (!(await isBlankSheet(dirPrefix() + name))) return true;
+  const t = await api.trash(dirPrefix() + sheetOf(name) + ".md");
+  if (t.status === 200) showStatus(`${label} Its blank breakdown sheet went to the ${TRASH}.`);
+  return true;
 }
 
 async function trashChapter(name) {
@@ -1344,7 +1359,7 @@ function tableEvents() {
     if (more) return chapterMenu(+more.dataset.more, more);
     if (e.target.closest('[data-act="new-chapter"]')) return chapterCommand("new");
     const add = e.target.closest("[data-add-book]");
-    if (add) return addToBook(add.dataset.addBook);
+    if (add) return askAddToBook(add.dataset.addBook);
   });
   el.addEventListener("change", e => { if (e.target.id === "numbered") setNumbering(e.target.checked); });
   el.addEventListener("pointerdown", e => {

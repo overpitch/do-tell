@@ -33,6 +33,12 @@ const t5 = C.unignore(idx, "Satellite Imagery and Sensor Drift");
 assert.deepEqual(parseIndex(t5).ignored, []);
 assert.ok(t5.includes("ignoredFiles: []"));
 
+// Ignore: the reverse, once only, and safe on a list with names in it or with none at all.
+assert.equal(C.ignore(t5, "Satellite Imagery and Sensor Drift"), idx);
+assert.equal(C.ignore(idx, "Satellite Imagery and Sensor Drift"), idx);
+assert.deepEqual(parseIndex(C.ignore(idx, "Part: One")).ignored, ["Satellite Imagery and Sensor Drift", "Part: One"]);
+assert.equal(C.ignore("no frontmatter", "A"), "no frontmatter");
+
 // New index parses.
 assert.deepEqual(parseIndex(C.newIndex("Book", ["A", "B"])).scenes, ["A", "B"]);
 

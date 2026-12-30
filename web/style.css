@@ -76,9 +76,10 @@ button:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--accent);ou
 .switch input:focus-visible+i{outline:2px solid var(--accent);outline-offset:2px}
 
 /* ---------- the chapter list (left) ---------- */
-#chapters>header{flex:none;display:flex;align-items:center;padding:10px 10px 6px 16px}
+#chapters>header{flex:none;display:flex;align-items:center;padding:10px 8px 6px 14px}
 #chapters h2,.sect{font:600 13px/1.4 var(--ui);margin:0}
 #chapters h2{flex:1}
+#chapters>header .btn{flex:none;padding:0 6px}
 #chapter-list{flex:1;min-height:0;padding:0 6px 12px}
 .ch{display:flex;align-items:center;gap:6px;height:32px;padding:0 2px 0 6px;border-radius:6px;cursor:default;user-select:none;-webkit-user-select:none}
 .ch:hover{background:rgba(127,127,127,.1)}

@@ -164,6 +164,16 @@ async function loadSheet(chapterPath) {
   return s;
 }
 
+// Is the chapter's sheet still just as Do Tell made it, with nothing written in it? Only its heading may differ.
+// A sheet with unsaved edits, or one made from an older template, counts as written in.
+export const isBlankSheet = chapterPath => inTurn(sheetPath(chapterPath), async () => {
+  const path = sheetPath(chapterPath), s = sheets.get(path);
+  remember();
+  if (s && !s.gone && (isDirtySheet(s) || s.conflict)) return false;
+  const r = await api.read(path), bare = t => withHeading(t, "").replace(/\r\n/g, "\n").trim();
+  return !!r.exists && bare(r.text) === bare(await newSheetText());
+});
+
 // Shows the chapter's sheet, and its questions, in whichever of the two panels are open.
 export async function showSheet(chapterPath) {
   if (!chapterPath) return;

@@ -97,6 +97,19 @@ export function unignore(text, name) {
   return fm.lines.join(fm.eol);
 }
 
+// Puts a name on the ignoredFiles list (when that file is taken out of the book), so Longform doesn't offer it as a new scene.
+export function ignore(text, name) {
+  const fm = frontmatter(text);
+  if (!fm) return text;
+  const { lines, eol } = fm, list = findList(lines, fm.fmEnd, "ignoredFiles");
+  if (!list || list.items.some(it => it.name === name)) return text;
+  const last = list.items[list.items.length - 1];
+  const out = [...list.items.map(it => it.line), ((last && last.prefix) || " ".repeat(list.indent + 2) + "- ") + yamlName(name)];
+  if (list.inline) lines[list.keyLine] = lines[list.keyLine].replace(/:\s*.*$/, ":");
+  lines.splice(list.start, list.end - list.start, ...out);
+  return lines.join(eol);
+}
+
 // A new Longform index, for a book that has none yet.
 export function newIndex(title, chapters) {
   return ["---", "longform:", "  format: scenes", "  title: " + yamlName(title), "  workflow: Default Workflow",
