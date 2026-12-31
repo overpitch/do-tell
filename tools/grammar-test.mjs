@@ -2,7 +2,7 @@
 import fs from "node:fs";
 import { LocalLinter } from "../web/vendor/harper/index.js";
 import { slimBinary } from "../web/vendor/harper/slimBinary.js";
-import { rulesOff, plain, likeText, sentenceAt, ignoreKey, changeFor } from "../web/grammar-rules.js";
+import { rulesOff, plain, likeText, sentenceAt, ignoreKey, oldIgnoreKey, ignoreKeys, falseAlarm, changeFor } from "../web/grammar-rules.js";
 let bad = 0;
 const is = (what, got, want) => { const ok = JSON.stringify(got) === JSON.stringify(want); if (!ok) bad++; console.log((ok ? "ok   " : "FAIL ") + what + (ok ? "" : ` got ${JSON.stringify(got)}, wanted ${JSON.stringify(want)}`)); };
 
@@ -13,6 +13,14 @@ is("the word", T.slice(H.from, H.to), "it’s");
 is("its sentence", sentenceAt(T, H.from, H.to), "The lamp lost it’s glow");
 is("a mark is known again when the paragraph changes elsewhere", ignoreKey(T, H), ignoreKey("Zero. " + T + " Three.", { rule: "R", from: 25, to: 29 }));
 is("but not for another rule", ignoreKey(T, H) === ignoreKey(T, { ...H, rule: "S" }), false);
+const L = "One. Late that night the old lamp lost it’s glow for good! Two.", LH = { rule: "R", from: L.indexOf("it’s"), to: L.indexOf("it’s") + 4 };
+const L2 = "One. Late that evening the old lamp lost *it's* glow for good, sadly! Two.", LH2 = { rule: "R", from: L2.indexOf("it's"), to: L2.indexOf("it's") + 4 };
+is("rewording further off in the sentence keeps it ignored", ignoreKey(L, LH), ignoreKey(L2, LH2));
+is("changing the words beside it doesn't", ignoreKey(L, LH) === ignoreKey(L.replace("old lamp", "new lamp"), { ...LH }), false);
+is("ignores made before still count", ignoreKeys(T, H)[1], oldIgnoreKey(T, H));
+const you = (t, w) => falseAlarm(t, { rule: "PronounVerbAgreement", from: t.indexOf(w), to: t.indexOf(w) + w.length });
+is("“you guys” and “you sons of dogs” aren't mistakes", [you("Alright. You guys are tired.", "guys"), you("Stay back, you sons of dogs!", "sons"), you("“You *guys* again.”", "guys")], [true, true, true]);
+is("but other pronouns still count", [you("He don’t know.", "don’t"), you("Bayou guys", "guys")], [false, false]);
 is("replace", changeFor(T, H, { kind: "replace", text: "its" }, 100), { from: 119, to: 123, insert: "its" });
 is("insert after", changeFor(T, H, { kind: "insert", text: "," }), { from: 23, to: 23, insert: "," });
 is("remove", changeFor(T, H, { kind: "remove", text: "" }), { from: 19, to: 23, insert: "" });

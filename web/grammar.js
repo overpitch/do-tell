@@ -7,7 +7,7 @@ import { api } from "./api.js";
 import { isBookWord } from "./bookwords.js";
 import { popMenu } from "./dialog.js";
 import { misspelledAt } from "./spelling.js";
-import { ignoreKey, changeFor, likeText } from "./grammar-rules.js";
+import { ignoreKey, ignoreKeys, falseAlarm, changeFor, likeText } from "./grammar-rules.js";
 
 const PREF = "grammar";
 export const grammarRefresh = StateEffect.define();
@@ -55,7 +55,8 @@ export function setGrammarWords(list) {
   ask({ words }).then(() => { cache.clear(); redraw(); }).catch(() => {});
 }
 
-const wanted = (text, h) => !off.has(h.rule) && !isBookWord(text.slice(h.from, h.to)) && !ignored.has(ignoreKey(text, h));
+const shown = (rule, keys) => !off.has(rule) && !keys.some(k => ignored.has(k));
+const wanted = (text, h) => !falseAlarm(text, h) && !isBookWord(text.slice(h.from, h.to)) && shown(h.rule, ignoreKeys(text, h));
 
 // ---------- drawing ----------
 const plugin = ViewPlugin.fromClass(class {
@@ -83,8 +84,9 @@ const plugin = ViewPlugin.fromClass(class {
     const marks = [];
     if (enabled) for (const line of this.lines()) {
       const found = cache.get(line.text);
-      if (found) { for (const h of found) if (h.to > h.from && wanted(line.text, h)) marks.push({ from: line.from + h.from, to: line.from + h.to, title: h.message }); }
-      else marks.push(...this.marks.filter(m => m.from >= line.from && m.to <= line.to));
+      if (found) { for (const h of found) if (h.to > h.from && wanted(line.text, h)) marks.push({ from: line.from + h.from, to: line.from + h.to, title: h.message, rule: h.rule, keys: ignoreKeys(line.text, h) }); }
+      // Not checked again yet (it changed, or the dictionary did): keep its old marks, unless they've been ignored since.
+      else marks.push(...this.marks.filter(m => m.from >= line.from && m.to <= line.to && shown(m.rule, m.keys)));
     }
     this.marks = marks;
     // Nothing is marked while you're still typing it.
@@ -129,8 +131,8 @@ const menu = EditorView.domEventHandlers({
       } });
     popMenu({ x: e.clientX, y: e.clientY }, [
       { note: hit.message }, ...(hit.fixes.length ? ["-", ...hit.fixes.map(fix)] : []), "-",
-      { label: "Ignore in This Sentence", run: () => { ignored.add(ignoreKey(text, hit)); keep(); } },
-      { label: "Never Mark This Kind of Mistake", run: () => { off.add(hit.rule); keep(); } },
+      { label: "Ignore in This Sentence", run: () => { ignored.add(ignoreKey(text, hit)); keep(); say("This won't be marked again in this sentence"); } },
+      { label: "Never Mark This Kind of Mistake", run: () => { off.add(hit.rule); keep(); say("This kind of mistake won't be marked again (Edit ▸ Grammar brings it back)"); } },
       ...(word.length <= 60 ? ["-", { label: `Flag “${word}” as a Word to Avoid`, run: () => flagWord(word) }] : []),
     ]);
     return true;
