@@ -6,7 +6,7 @@ import { ViewPlugin, Decoration, StateEffect, EditorView } from "./vendor/codemi
 import { api } from "./api.js";
 import { isBookWord } from "./bookwords.js";
 import { popMenu } from "./dialog.js";
-import { misspelledAt } from "./spelling.js";
+import { misspelledAt, moreSelected } from "./spelling.js";
 import { ignoreKey, ignoreKeys, falseAlarm, changeFor, likeText } from "./grammar-rules.js";
 
 const PREF = "grammar";
@@ -119,7 +119,7 @@ const menu = EditorView.domEventHandlers({
     if (pos == null || misspelledAt(view, pos)) return false;   // a misspelled word gets the spelling menu
     const line = view.state.doc.lineAt(pos), text = line.text;
     const hit = (cache.get(text) || []).find(h => pos >= line.from + h.from && pos <= line.from + h.to && wanted(text, h));
-    if (!hit) return false;
+    if (!hit || moreSelected(view, pos, line.from + hit.from, line.from + hit.to)) return false;
     e.preventDefault();
     const word = text.slice(hit.from, hit.to);
     const fix = f => ({ label: f.kind === "remove" ? `Remove “${word.trim()}”` : f.kind === "insert" ? `Add “${likeText(f.text, text).trim()}” after it` : `Change to “${likeText(f.text, text)}”`,

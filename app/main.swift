@@ -571,6 +571,8 @@ func flagTitle(_ word: String) -> String { "Flag “\(word)” as a Word to Avoi
 final class EditorWebView: WKWebView {
     var contextWord = ""                  // the page reports this just before the menu opens
     var addMyWord: ((String) -> Void)?
+    var contextCut = ""                   // and the title for its "Send to Purgatory" item, or nothing
+    var sendCut: (() -> Void)?
     weak var ownMenu: NSMenu?             // Tell's spelling menu, complete as it is
     var menuProbe: ((NSMenu) -> Void)?    // automated checks only
 
@@ -579,6 +581,13 @@ final class EditorWebView: WKWebView {
 
     override func willOpenMenu(_ menu: NSMenu, with event: NSEvent) {
         super.willOpenMenu(menu, with: event)
+        if menu !== ownMenu, !contextCut.isEmpty {
+            let i = NSMenuItem(title: contextCut, action: #selector(sendContextCut(_:)), keyEquivalent: "")
+            i.target = self
+            menu.insertItem(i, at: 0)
+            menu.insertItem(.separator(), at: 1)
+        }
+        contextCut = ""
         if menu !== ownMenu, !contextWord.isEmpty {
             let i = NSMenuItem(title: flagTitle(contextWord), action: #selector(addContextWord(_:)), keyEquivalent: "")
             i.target = self
@@ -589,6 +598,7 @@ final class EditorWebView: WKWebView {
         contextWord = ""
         menuProbe?(menu)
     }
+    @objc func sendContextCut(_ item: NSMenuItem) { sendCut?() }
     @objc func addContextWord(_ item: NSMenuItem) {
         if let w = item.representedObject as? String { addMyWord?(w) }
     }
@@ -648,6 +658,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
         if testing { config.websiteDataStore = .nonPersistent() }
         web = EditorWebView(frame: .zero, configuration: config)
         web.testing = testing
+        web.sendCut = { [weak self] in self?.js("tell.sendClicked()") }
         web.addMyWord = { [weak self] word in
             self?.web.callAsyncJavaScript("tell.addMyWord(word)", arguments: ["word": word], in: nil, in: .page, completionHandler: nil)
         }
@@ -795,6 +806,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
         }
         if name == "notify" {
             if body["what"] as? String == "contextWord" { web.contextWord = body["value"] as? String ?? "" }
+            if body["what"] as? String == "contextCut" { web.contextCut = body["value"] as? String ?? "" }
             if body["what"] as? String == "numbered" { numbered = body["value"] as? Bool ?? false }
             if body["what"] as? String == "zoom" {
                 switch body["value"] as? String { case "in": zoomBy(1); case "out": zoomBy(-1); case "reset": setZoom(1.0); default: break }
@@ -1015,6 +1027,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
     @objc func toggleThemes(_ s: Any?) { js("tell.toggleThemes()") }
     @objc func toggleTodo(_ s: Any?) { js("tell.toggleTodo()") }
     @objc func toggleThreads(_ s: Any?) { js("tell.toggleThreads()") }
+    @objc func togglePurgatory(_ s: Any?) { js("tell.togglePurgatory()") }
+    @objc func sendToPurgatory(_ s: Any?) { js("tell.sendToPurgatory()") }
     @objc func toggleChecklist(_ s: Any?) { js("tell.toggleChecklist()") }
     @objc func format(_ s: NSMenuItem) {
         guard let name = s.representedObject as? String else { return }
@@ -1216,7 +1230,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
             item("Select All", #selector(NSText.selectAll(_:)), "a"), sep(),
             item("Search Chapters…", #selector(find(_:)), "f", target: self),
             item("Find and Replace in This Chapter…", #selector(findReplace(_:)), "f", [.command, .option], target: self), sep(),
-            item("Flag as a Word to Avoid", #selector(addMyWord(_:)), "m", [.command, .shift], target: self), sep(),
+            item("Flag as a Word to Avoid", #selector(addMyWord(_:)), "m", [.command, .shift], target: self),
+            item("Send Selection to Purgatory", #selector(sendToPurgatory(_:)), target: self), sep(),
             spellItem, grammarItem,
         ])
         // Format: the same commands and shortcuts as Typora's Format menu.
@@ -1264,7 +1279,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
             // The two side columns. ⇧⌘L is Typora's key for its sidebar.
             item("Chapter List", #selector(toggleChapterList(_:)), "l", [.command, .shift], target: self),
             item("Tools", #selector(toggleTools(_:)), "0", [.command, .option], target: self), sep(),
-            // The ten tabs of the tools column, in order (the tenth has a letter: ⌥⌘0 is the tools themselves). The same key again puts the tab away.
+            // The eleven tabs of the tools column, in order (the last two have letters: ⌥⌘0 is the tools themselves). The same key again puts the tab away.
             item("Themes", #selector(toggleThemes(_:)), "1", [.command, .option], target: self),
             item("Design", #selector(toggleQuestions(_:)), "2", [.command, .option], target: self),
             item("Prep", #selector(togglePrep(_:)), "3", [.command, .option], target: self),
@@ -1275,6 +1290,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKScriptMessageHandler
             item("Defects", #selector(toggleDefects(_:)), "8", [.command, .option], target: self),
             item("To Do", #selector(toggleTodo(_:)), "9", [.command, .option], target: self),
             item("Threads", #selector(toggleThreads(_:)), "t", [.command, .shift], target: self),
+            item("Purgatory", #selector(togglePurgatory(_:)), "d", [.command, .shift], target: self),
             // Not a tab: like Search, it borrows the tools column.
             item("Wiki", #selector(toggleBible(_:)), "b", [.command, .shift], target: self),
             // The keys these had before the tabs still work.

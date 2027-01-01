@@ -87,6 +87,12 @@ export function misspelledAt(view, pos) {
   return (cache.get(line.text) || []).some(([s, l]) => pos >= line.from + s && pos <= line.from + s + l && !isBookWord(line.text.slice(s, s + l)));
 }
 
+// Is more than the words from–to selected, with the click in it? Then the usual menu (Cut, Copy, Send to Purgatory…) is what's wanted.
+export function moreSelected(view, pos, from, to) {
+  const s = view.state.selection.main;
+  return !s.empty && pos >= s.from && pos <= s.to && (s.from < from || s.to > to);
+}
+
 // Right-click on an underlined word: suggestions, the book's dictionary, the Mac's dictionary, Ignore.
 const menu = EditorView.domEventHandlers({
   contextmenu(e, view) {
@@ -95,7 +101,7 @@ const menu = EditorView.domEventHandlers({
     if (pos == null) return false;
     const line = view.state.doc.lineAt(pos);
     const hit = (cache.get(line.text) || []).find(([s, l]) => pos >= line.from + s && pos <= line.from + s + l && !isBookWord(line.text.slice(s, s + l)));
-    if (!hit) return false;
+    if (!hit || moreSelected(view, pos, line.from + hit[0], line.from + hit[0] + hit[1])) return false;
     e.preventDefault();
     const from = line.from + hit[0], to = from + hit[1];
     const word = view.state.sliceDoc(from, to);

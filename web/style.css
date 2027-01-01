@@ -89,7 +89,7 @@ button:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--accent);ou
 .ch .mark{flex:none;color:var(--mut);font-weight:400}
 .ch .mark:empty{display:none}
 .ch .todo{display:none}
-body.tab-defects .ch .todo.some,body.tab-todo .ch .todo.some,body.tab-threads .ch .todo.some,body.tab-checklist .ch .todo.some{display:inline-block;flex:none;min-width:8px;padding:0 5px;border-radius:9px;background:var(--defect);color:#fff;font:600 11px/17px var(--ui);text-align:center;font-variant-numeric:tabular-nums}
+body.tab-defects .ch .todo.some,body.tab-todo .ch .todo.some,body.tab-threads .ch .todo.some,body.tab-purgatory .ch .todo.some,body.tab-checklist .ch .todo.some{display:inline-block;flex:none;min-width:8px;padding:0 5px;border-radius:9px;background:var(--defect);color:#fff;font:600 11px/17px var(--ui);text-align:center;font-variant-numeric:tabular-nums}
 .ch .n{flex:none;color:var(--mut);font-weight:400;font-variant-numeric:tabular-nums}
 .ch .more{flex:none;width:20px;height:24px;padding:0;border:0;border-radius:4px;background:none;color:var(--mut);font:16px/1 var(--ui);cursor:pointer;visibility:hidden}
 .ch:hover .more,.ch:focus-within .more,.ch.current .more{visibility:visible}
@@ -108,7 +108,7 @@ body.tab-defects .ch .todo.some,body.tab-todo .ch .todo.some,body.tab-threads .c
 .out span{flex:1;min-width:0;overflow-wrap:anywhere}
 #chapters>footer{flex:none;border-top:1px solid var(--line);padding:10px 16px 12px;display:flex;flex-direction:column;align-items:flex-start;gap:8px;color:var(--mut);font-size:13px}
 
-/* ---------- the tools column (right): ten tabs, down the window's right edge ---------- */
+/* ---------- the tools column (right): eleven tabs, down the window's right edge ---------- */
 .tabs{position:absolute;top:0;right:0;bottom:0;width:var(--rail-w);box-sizing:border-box;display:flex;flex-direction:column;gap:2px;padding:8px 5px;overflow-y:auto;scrollbar-width:none;border-left:1px solid var(--line);background:rgba(127,127,127,.06)}
 .tabs::-webkit-scrollbar{display:none}
 /* In a short window the tabs draw closer together before they have to scroll. */
@@ -365,6 +365,16 @@ body.tab-threads .ch .todo.some{background:var(--thread)}
 .defects #threads-left[hidden]{display:none}
 .defects #threads-clear{display:block;font:12.5px/1.5 var(--ui);margin:8px 0}
 .defects #threads-clear[hidden]{display:none !important}
+/* Purgatory tab */
+body.tab-purgatory .ch .todo.some{background:var(--sw-off)}
+.passage{padding:10px 0 8px;border-top:1px solid var(--line)}
+.passage:last-child{border-bottom:1px solid var(--line)}
+.passage .from{font:600 13px/1.4 var(--ui);margin:0 0 4px}
+.passage .from span{font-weight:400;color:var(--mut)}
+.passage .words p{font:15px/1.5 Georgia,serif;margin:0 0 .5em;overflow-wrap:anywhere}
+.passage .words.short{max-height:11.5em;overflow:hidden;-webkit-mask-image:linear-gradient(#000 75%,transparent);mask-image:linear-gradient(#000 75%,transparent)}
+.passage .btns{align-items:center;margin:6px 0 0}
+.passage .link{font:12.5px/1.5 var(--ui)}
 .an-thread{text-decoration:underline;text-decoration-color:var(--thread);text-decoration-thickness:2px;text-underline-offset:4px;text-decoration-skip-ink:none}
 /* analysis marks in the text */
 .an-flat{box-shadow:inset 0 -3px 0 #9fb4d3}

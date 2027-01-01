@@ -22,6 +22,7 @@ import { key, modKey, isMac, TRASH } from "./platform.js";
 import { format } from "./format.js";
 import { initDefects, setDefectsOpen, refreshDefects, refreshDefectsMark, resetDefects, settleDefects, fixedDefects, defectsTyped, defectsCursor } from "./defectspanel.js";
 import { initThreads, setThreadsOpen, refreshThreads, refreshThreadsMark, openThreads, saveThreads, watchThreads, threadsUnsaved, threadsFollow } from "./threadspanel.js";
+import { initPurgatory, setPurgatoryOpen, refreshPurgatory, refreshPurgatoryMark, sentFrom, canSend, sendToPurgatory, savePurgatory, watchPurgatory, purgatoryUnsaved, purgatoryFollow } from "./purgatorypanel.js";
 import { initTodo, setTodoOpen, refreshTodo, refreshTodoMark, openTodos, saveTodo, watchTodo, todoUnsaved, todoRenamed } from "./todopanel.js";
 import { initChecklist, setChecklistOpen, refreshChecklist, refreshChecklistMark, checklistOf, saveChecklist, watchChecklist, checklistUnsaved, checklistRenamed } from "./checklistpanel.js";
 import { wikiStep, initBible, setBibleOpen, refreshBible, refreshBibleMark, namedIn, saveBible, watchBible, bibleUnsaved, chaptersRenamed as bibleRenamed, showCard, bibleView } from "./biblepanel.js";
@@ -210,6 +211,9 @@ async function start() {
   await initThreads({ view: () => view, current: () => current, chapters: () => book.chapters.filter(p => docs.has(p)), openChapter: openForSearch, finds: () => finds, store,
     text: p => tidied(bodyOf(docs.get(p)).replace(/\r\n/g, "\n")), changed: edited, marks: () => refreshMarks(), status: t => showStatus(t),
     label: p => { const n = book.chapters.indexOf(p) + 1; return `Chapter ${n}, ${titleOf(nameOf(p))}`; } });
+  await initPurgatory({ view: () => view, current: () => current, chapters: () => book.chapters.filter(p => docs.has(p)), openChapter: openForSearch, finds: () => finds, store,
+    text: p => tidied(bodyOf(docs.get(p)).replace(/\r\n/g, "\n")), changed: edited, marks: () => refreshMarks(), status: t => showStatus(t),
+    label: p => { const n = book.chapters.indexOf(p) + 1; return `Chapter ${n}, ${titleOf(nameOf(p))}`; } });
   await initChecklist({ wiki: wikiStep, current: () => current, chapters: () => book.chapters, changed: edited, status: t => showStatus(t),
     label: p => { const n = book.chapters.indexOf(p) + 1; return `Chapter ${n}, ${titleOf(nameOf(p))}`; } });
   await initPrep({ changed: edited, saveAll: () => save() });
@@ -359,7 +363,7 @@ function refreshMarks() {
     const m = mark(r.dataset.open), el = r.querySelector(".mark");
     if (el.textContent !== m) { el.textContent = m; el.title = m === "•" ? "Unsaved changes" : m ? "Changed in another app" : ""; }
     // How many defects are still open in the chapter, or to-dos on the To Do tab, or how far through the
-    // checklist it is on the Checklist tab, or the loose threads that name it (the style sheet shows this only on those tabs).
+    // checklist it is on the Checklist tab, or the loose threads that name it, or what it has in Purgatory (the style sheet shows this only on those tabs).
     const tasks = shownTab() === "todo", todo = r.querySelector(".todo");
     let t, tip, n;
     if (shownTab() === "checklist") {
@@ -374,6 +378,10 @@ function refreshMarks() {
     } else if (shownTab() === "threads") {
       n = openThreads(r.dataset.open); t = n ? String(n) : "";
       tip = n ? `${n} loose thread${n === 1 ? "" : "s"}` : "";
+      todo.classList.remove("first");
+    } else if (shownTab() === "purgatory") {
+      n = sentFrom(r.dataset.open); t = n ? String(n) : "";
+      tip = n ? `${n} passage${n === 1 ? "" : "s"} in Purgatory` : "";
       todo.classList.remove("first");
     } else if (shownTab() === "bible") {
       n = namedIn(r.dataset.open); t = n ? n.toLocaleString("en-US") : "";
@@ -487,6 +495,7 @@ function renderTable() {
   refreshSearch();
   refreshBible();
   refreshThreads();
+  refreshPurgatory();
   if (el.hidden || dragging) return;
   let h = `<div class="tools"><button data-act="new-chapter" title="Add a chapter after the one you're reading">+ New Chapter</button>` +
     `<label class="switch" title="Keep a number in front of every chapter's file name, matching its place in the book"><input type="checkbox" id="numbered"${isNumbered() ? " checked" : ""}><i></i> Number the file names</label>` +
@@ -536,7 +545,7 @@ function finishStats() {
 }
 
 // ---------- status line ----------
-const hasUnsaved = () => [...docs.values()].some(isDirty) || unsavedSheets().length > 0 || prepUnsaved() || themesUnsaved() || todoUnsaved() || threadsUnsaved() || checklistUnsaved() || bibleUnsaved() || unsavedTemplates().length > 0;
+const hasUnsaved = () => [...docs.values()].some(isDirty) || unsavedSheets().length > 0 || prepUnsaved() || themesUnsaved() || todoUnsaved() || threadsUnsaved() || purgatoryUnsaved() || checklistUnsaved() || bibleUnsaved() || unsavedTemplates().length > 0;
 let statusExtra = "";
 function showStatus(extra) {
   if (extra !== undefined) statusExtra = extra;
@@ -556,6 +565,7 @@ function showStatus(extra) {
   refreshDefectsMark();
   refreshTodoMark();
   refreshThreadsMark();
+  refreshPurgatoryMark();
   refreshChecklistMark();
   refreshBibleMark();
 }
@@ -627,7 +637,7 @@ async function versions() {
   const d = docs.get(current), mine = file(current), sheet = sheetOf(current) + ".md", PREP = "pref:prep";
   const live = () => joinChapter(d.parts, bodyOf(d), notesOf(d));
   const picked = await showVersions({
-    files: [mine, sheet, "Themes.md", "Wiki.md", "To Do.md", "Loose Threads.md", "First Draft Checklist.md"].map(path => ({ label: nameOf(path).replace(/\.md$/, ""), path })).concat({ label: "Prep", path: PREP }),
+    files: [mine, sheet, "Themes.md", "Wiki.md", "To Do.md", "Loose Threads.md", "Purgatory.md", "First Draft Checklist.md"].map(path => ({ label: nameOf(path).replace(/\.md$/, ""), path })).concat({ label: "Prep", path: PREP }),
     now: async path => path === mine ? live() : path === PREP ? prepView().state.sliceDoc() : (await api.read(path)).text || "",
   });
   if (!picked) return;
@@ -753,10 +763,10 @@ async function printOut(what, extra = {}) {   // what: "book", or "chapter" for 
     return r;
   } finally { printing = false; }
 }
-const unsavedNames = () => [...docs.values()].filter(isDirty).map(d => nameOf(d.path)).concat(unsavedSheets().map(s => nameOf(s.path).replace(/\.md$/, "")), prepUnsaved() ? ["Prep"] : [], themesUnsaved() ? ["Themes"] : [], todoUnsaved() ? ["To Do"] : [], threadsUnsaved() ? ["Loose Threads"] : [], checklistUnsaved() ? ["1st Draft"] : [], bibleUnsaved() ? ["Wiki"] : [], unsavedTemplates());
+const unsavedNames = () => [...docs.values()].filter(isDirty).map(d => nameOf(d.path)).concat(unsavedSheets().map(s => nameOf(s.path).replace(/\.md$/, "")), prepUnsaved() ? ["Prep"] : [], themesUnsaved() ? ["Themes"] : [], todoUnsaved() ? ["To Do"] : [], threadsUnsaved() ? ["Loose Threads"] : [], purgatoryUnsaved() ? ["Purgatory"] : [], checklistUnsaved() ? ["1st Draft"] : [], bibleUnsaved() ? ["Wiki"] : [], unsavedTemplates());
 
-// The Prep notes, the book's themes, the To Do list, the loose threads, the checklist's ticks and the wiki. Resolves to true if any was saved.
-async function saveExtras(typing) { const a = await savePrep(), b = await saveTodo(typing), c = await saveChecklist(), d = await saveThemes(), e = await saveBible(), f = await saveThreads(typing); return a || b || c || d || e || f; }
+// The Prep notes, the book's themes, the To Do list, the loose threads, Purgatory, the checklist's ticks and the wiki. Resolves to true if any was saved.
+async function saveExtras(typing) { const a = await savePrep(), b = await saveTodo(typing), c = await saveChecklist(), d = await saveThemes(), e = await saveBible(), f = await saveThreads(typing), g = await savePurgatory(); return a || b || c || d || e || f || g; }
 
 // A save takes in everything with unsaved changes: every chapter and its notes, the breakdown sheets, and the lists above.
 // Saves run one at a time, so pressing ⌘S twice, or quitting straight after it, never trips over a save under way.
@@ -1132,6 +1142,7 @@ async function watch() {
     if (!busy) await watchSheets();
     if (!busy) await watchTodo();
     if (!busy) await watchThreads();
+    if (!busy) await watchPurgatory();
     if (!busy) await watchChecklist();
     if (!busy) await watchThemes();
     if (!busy) await watchBible();
@@ -1192,6 +1203,7 @@ async function applyChapters(order, { label, renameTo = new Map(), numberedNow =
     }
     await todoRenamed(order, names);
     threadsFollow(before, names, n => names[order.indexOf(n)]);
+    purgatoryFollow(n => names[order.indexOf(n)]);
     await checklistRenamed(order, names);
     await bibleRenamed(order, names);
     // Open chapters follow their files to the new names.
@@ -1391,8 +1403,8 @@ function tableEvents() {
 }
 
 // ---------- the Workbench: which columns show, which tab, and the two big panels ----------
-// In the order the work goes: getting ready to write, then the first draft's steps and the tools they use, then the two lists for the whole book.
-const TABS = ["themes", "design", "prep", "breakdown", "checklist", "highlights", "analysis", "defects", "todo", "threads"];
+// In the order the work goes: getting ready to write, then the first draft's steps and the tools they use, then the two lists for the whole book and what was cut from it.
+const TABS = ["themes", "design", "prep", "breakdown", "checklist", "highlights", "analysis", "defects", "todo", "threads", "purgatory"];
 const pageEl = document.querySelector("main");
 const ui = { tab: "highlights", back: "highlights", backHidden: false, hideList: false, hideTools: false, search: false, bible: false };
 let over = null;        // the big panel open over the work area: "table", "lists" or none
@@ -1426,6 +1438,7 @@ function layoutClasses() {
   $("defects").hidden = tab !== "defects";
   $("todo").hidden = tab !== "todo";
   $("threads").hidden = tab !== "threads";
+  $("purgatory").hidden = tab !== "purgatory";
   $("checklist").hidden = tab !== "checklist";
 }
 layoutClasses();
@@ -1481,6 +1494,7 @@ function applyLayout() {
   setDefectsOpen(tab === "defects");
   setTodoOpen(tab === "todo");
   setThreadsOpen(tab === "threads");
+  setPurgatoryOpen(tab === "purgatory");
   setChecklistOpen(tab === "checklist");
   setSearchOpen(tab === "search");
   setBibleOpen(tab === "bible");
@@ -1574,7 +1588,7 @@ const toggleOver = which => setOver(over === which ? null : which);
 tableEvents();
 listEvents();
 // Each tab's tip names its key (the app's View menu has the same ones, in the same order). There are nine number keys, so the tenth tab has a letter.
-document.querySelectorAll(".tabs [data-tab]").forEach((t, i) => { t.title = `${t.textContent} (${key(i < 9 ? "mod+alt+" + (i + 1) : "mod+shift+T")})`; });
+document.querySelectorAll(".tabs [data-tab]").forEach((t, i) => { t.title = `${t.textContent} (${key(i < 9 ? "mod+alt+" + (i + 1) : t.dataset.tab === "threads" ? "mod+shift+T" : "mod+shift+D")})`; });
 document.querySelector(".tabs").addEventListener("click", e => { const t = e.target.closest("[data-tab]"); if (t) showTab(t.dataset.tab); });
 document.querySelector(".tabs").addEventListener("keydown", e => {
   const on = e.key === "ArrowDown" || e.key === "ArrowRight";
@@ -1600,14 +1614,14 @@ for (const kind of ["names", "read", "write", "design"]) {
   if (px > 0) document.body.style.setProperty(`--${kind}-w`, px + "px");
 }
 // The narrowest the chapter list can be with every name in full: with the open chapter's name in bold, the dot for unsaved changes,
-// and the widest count that Defects, 1st Draft, To Do or Threads would show beside each one, so that no tab or edit cuts a name short.
+// and the widest count that Defects, 1st Draft, To Do, Threads or Purgatory would show beside each one, so that no tab or edit cuts a name short.
 function namesFit() {
   const el = $("chapter-list"), rows = [...el.querySelectorAll(".ch[data-open]")], were = [];
   if (!rows.length) return 0;
   for (const r of rows) {
     const p = r.dataset.open, c = checklistOf(p), todo = r.querySelector(".todo");
     were.push(todo.textContent);
-    todo.textContent = [openDefects(p) - fixedDefects(p), openTodos(p), openThreads(p), c ? (c.done === c.of ? "✓" : `${c.done}/${c.of}`) : ""]
+    todo.textContent = [openDefects(p) - fixedDefects(p), openTodos(p), openThreads(p), sentFrom(p), c ? (c.done === c.of ? "✓" : `${c.done}/${c.of}`) : ""]
       .map(n => n ? String(n) : "").reduce((a, b) => b.length > a.length ? b : a);
   }
   el.classList.add("fitting");
@@ -1720,6 +1734,7 @@ window.addEventListener("keydown", e => {
   if (modKey(e) && !e.defaultPrevented && !e.altKey && e.key.toLowerCase() === "g" && stepSearch(e.shiftKey ? -1 : 1)) e.preventDefault();
   if (modKey(e) && !e.defaultPrevented && e.shiftKey && !e.altKey && e.code === "KeyB") { e.preventDefault(); toggleBible(); }
   if (modKey(e) && !e.defaultPrevented && e.shiftKey && !e.altKey && e.code === "KeyT") { e.preventDefault(); toggleTab("threads"); }
+  if (modKey(e) && !e.defaultPrevented && e.shiftKey && !e.altKey && e.code === "KeyD") { e.preventDefault(); toggleTab("purgatory"); }
   if ((e.metaKey || e.ctrlKey) && e.shiftKey && e.key.toLowerCase() === "m") { e.preventDefault(); addMyWord(); }
   // ⌥⌘↑ / ⌥⌘↓ (Ctrl+Alt+↑ / ↓ off the Mac): move the chapter you're reading.
   if (modKey(e) && e.altKey && (e.key === "ArrowUp" || e.key === "ArrowDown")) {
@@ -1756,7 +1771,35 @@ window.addEventListener("contextmenu", e => {
     if (word.length > 60 || word.includes("\n")) word = "";
   }
   api.notify("contextWord", word);
+  // And what "Send to Purgatory" would take: what's selected, when the click is in it, or else the paragraph that was clicked.
+  clicked = null;
+  const v = textAt(e.target), s = v && (pressed && pressed.v === v ? pressed.sel : v.state.selection.main);
+  pressed = null;
+  if (v) {
+    const pos = v.posAtCoords({ x: e.clientX, y: e.clientY }, false), mine = !s.empty && pos >= s.from && pos <= s.to, { from, to } = mine ? s : v.state.doc.lineAt(pos);
+    if (canSend(v, from, to)) clicked = { v, doc: v.state.doc, from, to, title: mine ? "Send to Purgatory" : "Send This Paragraph to Purgatory" };
+  }
+  api.notify("contextCut", clicked ? clicked.title : "");
 }, true);
+// The selection is noted as the button goes down, because the Mac then selects the word under the pointer by itself.
+let pressed = null, clicked = null;
+const textAt = el => [view, notesView].find(v => v && v.contentDOM.contains(el)) || null;
+window.addEventListener("mousedown", e => {
+  const v = e.button === 2 || (e.button === 0 && e.ctrlKey) ? textAt(e.target) : null;
+  pressed = v && { v, sel: v.state.selection.main };
+}, true);
+function sendClicked() {
+  const c = clicked;
+  clicked = null;
+  if (c && c.v.state.doc === c.doc) sendToPurgatory(c.v, c.from, c.to, c.v === notesView);
+}
+// From the Edit menu or the button in the tab: only what's selected, never a paragraph you may not be looking at.
+function sendSelected() {
+  if (!view || !current || over || questionsOpen()) return;
+  const v = notesView.hasFocus ? notesView : view, s = v.state.selection.main;
+  sendToPurgatory(v, s.from, s.to, v === notesView);
+}
+$("purgatory-send").addEventListener("click", sendSelected);
 window.addEventListener("beforeunload", e => {
   if ([...docs.values()].some(isDirty)) { e.preventDefault(); e.returnValue = ""; }
 });
@@ -1850,6 +1893,7 @@ window.tell = { about: (version, zoom) => showAbout({ name: "Do Tell", version, 
   toggleDefects: () => toggleTab("defects"),
   toggleTodo: () => toggleTab("todo"),
   toggleThreads: () => toggleTab("threads"),
+  togglePurgatory: () => toggleTab("purgatory"), sendToPurgatory: sendSelected, sendClicked,
   toggleChecklist: () => toggleTab("checklist"),
   togglePrep: () => toggleTab("prep"), prepView,
   toggleThemes: () => toggleTab("themes"), themesView,

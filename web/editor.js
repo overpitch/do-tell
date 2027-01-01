@@ -9,6 +9,7 @@ import {
 } from "./vendor/codemirror.js";
 import { analyzeParagraph, unwiki } from "./analysis.js";
 import { spelling, nativeSpelling } from "./spelling.js";
+import { purgatoryLink } from "./purgatorypanel.js";
 import { grammar } from "./grammar.js";
 import { analysisMarks } from "./marks.js";
 import { readability } from "./readability.js";
@@ -297,6 +298,7 @@ export function makeState(text, { eol = "\n", onSave, onChange, onMove, onFind, 
       // In the Mac app Tell draws its own spelling underlines (spelling.js); in a browser, the browser does.
       EditorView.contentAttributes.of({ spellcheck: nativeSpelling ? "false" : "true", autocorrect: "off", autocapitalize: "sentences" }),
       spelling,
+      purgatoryLink,
       grammar,
       EditorView.domEventHandlers({ contextmenu: (e, v) => onMenu(e, v) }),
       analysisMarks,
@@ -463,6 +465,7 @@ export function makePlainState(text, { eol = "\n", onSave, onChange, styled = fa
       EditorView.lineWrapping,
       EditorView.contentAttributes.of({ spellcheck: nativeSpelling ? "false" : "true", autocorrect: "off", autocapitalize: "sentences" }),
       spelling,
+      purgatoryLink,   // the chapter's notes can send there too
       EditorView.updateListener.of(u => { if (u.docChanged) onChange(u); }),
       smartQuotes,
       EditorView.inputHandler.of(sentenceSpace),

@@ -66,6 +66,7 @@
     <span class="gap" aria-hidden="true"></span>
     <button role="tab" id="tab-todo" data-tab="todo" aria-controls="todo"><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="3.5" y="3.5" width="13" height="13" rx="2.5"/><path d="M7 10.2l2.2 2.3L13.3 7.5"/></svg>To Do</button>
     <button role="tab" id="tab-threads" data-tab="threads" aria-controls="threads"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2 14.5c5 1.500 10-1.500 10-6.500 0-4-5-4-5 0 0 4.500 5 7 11 5.500"/></svg>Threads</button>
+    <button role="tab" id="tab-purgatory" data-tab="purgatory" aria-controls="purgatory"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 11.5l2.5-7h9l2.5 7v4.5H3zM3 11.5h4c0 3.5 6 3.5 6 0h4"/></svg>Purgatory</button>
   </div>
   <section id="search" class="pane scroll" aria-labelledby="search-name" hidden>
     <div class="search-top">
@@ -226,6 +227,16 @@
     <p class="hint">These are the questions your story has raised and not yet answered, for the whole book. Tick one when it's tied up. Choose “Leave loose” when you mean to leave it open. A thread's ⋯, or a right-click, can send it straight to the top or the bottom.</p>
     <p class="hint">Click a chapter's number to go to the thread's place in that chapter. If you move chapters, the numbers follow them.</p>
     <p class="hint">While this tab is open, the passages your open threads quote are underlined in the chapter, like <span class="key an-thread">this</span>, and the chapter list shows how many loose threads name each chapter.</p>
+  </section>
+  <section id="purgatory" class="pane scroll defects" role="tabpanel" aria-labelledby="tab-purgatory" hidden>
+    <h3 id="purgatory-name">Purgatory</h3>
+    <p id="purgatory-count" class="count"></p>
+    <label id="purgatory-here-row" class="row switch" hidden><span class="name">Only the open chapter's</span><input id="purgatory-only-here" type="checkbox"><i></i></label>
+    <div id="purgatory-list"></div>
+    <div class="btns"><button id="purgatory-send" class="btn">Send the Selected Text Here</button></div>
+    <p class="hint">For passages you're cutting but might want again. Select one or more paragraphs in the chapter, right-click, and choose Send to Purgatory. With nothing selected, a right-click offers the paragraph you clicked. They leave the chapter and wait here until you put them back or delete them.</p>
+    <p class="hint">“Put Back” returns a passage to its old place. “Put at the Cursor” works in any chapter. Whole paragraphs go after the paragraph your cursor is in, or before it when the cursor is at its very start.</p>
+    <p class="hint">Nothing here counts in the book's words, and it isn't printed. It's kept in “Purgatory.md” in the book's folder.</p>
   </section>
 </aside>
 
