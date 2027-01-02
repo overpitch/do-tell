@@ -47,8 +47,9 @@ ok("still ignored after the paragraph changes", marked()[0] === "could of", mark
 v.dispatch({ changes: { from: 0, to: 2, insert: "“Then t" } }); await sleep(1500);
 ok("and after a word further off in its sentence changes", marked()[0] === "could of", v.state.doc.line(1).text + " " + marked().join("|"));
 v.dispatch({ changes: { from: 0, to: 7, insert: "“T" } }); await sleep(300);
-v.dispatch({ changes: { from: v.state.doc.line(3).to, insert: " You guys are early." } }); await sleep(1500);
+v.dispatch({ changes: { from: v.state.doc.line(3).to, insert: " You guys are early. He hid it, but their three dogs barked." } }); await sleep(1500);
 ok("“you guys” isn't marked", !marked().includes("guys"), marked().join("|"));
+ok("nor “He hid it” or “their three dogs”", !marked().some(m => /hid|their/.test(m)), marked().join("|"));
 click("could of"); choose("Never Mark This Kind of Mistake"); await sleep(300);
 ok("that kind is off", marked()[0] === "it's", marked().join("|"));
 const p = await api.prefRead("grammar");

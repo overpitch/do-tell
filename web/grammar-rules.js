@@ -16,6 +16,10 @@ const OFF = [
   "AvoidCurses", "BlacklistWhitelist", "Insensitive",
   // Wrong more often than right in a novel: "the road to here", Latin "te" taken for "the".
   "ToTwoToo", "MissingPreposition", "The",
+  // Opinions about a word, not mistakes: "snuck" is good English.
+  "PreferSneaked",
+  // "every one of them came" is right; "leaned a little one way" too.
+  "Everyone", "QuantifierNumeralConflict",
 ];
 // groups: {label: [rule, ...]}, all: every rule's name. Returns the names to switch off.
 export function rulesOff(groups, all) {
@@ -63,10 +67,36 @@ export function ignoreKey(text, hit) {
 export const oldIgnoreKey = (text, hit) => code(plain([hit.rule, text.slice(hit.from, hit.to), sentenceAt(text, hit.from, hit.to)].join("|")));
 export const ignoreKeys = (text, hit) => [ignoreKey(text, hit), oldIgnoreKey(text, hit)];
 
-// Marks Harper gets wrong in fiction. "You guys are early", "you sons of dogs": a plural noun after "you"
-// is taken for a verb that doesn't agree with it.
+// Past tenses Harper doesn't know, so "He hid it" and "She spun round" look like "He walk".
+const PAST = new Set(`arose awoke bade beheld bent besought bid bit bled blew bore bound bred broke brought built burnt burst
+  cast caught chose clad clove clung crept dealt dove drank drew dreamt drove dug dwelt fed felt fled flung flew forbade forgave
+  forgot forsook fought found froze gave girt gnawed got grew ground hewed hid held hung kept knelt knew laid lay leant leapt learnt
+  led left lent lit lost made meant met mistook outran overcame overtook paid rang rent rid rode rose ran sang sank sat saw sewed
+  shed shod shone shook shot showed shrank shrove slain slew slid slung slunk smelt smote sold sought sowed span spat sped spelt
+  spent spilt spoilt spoke sprang sprung spun stank stole stood strewed strewn strode struck strove strung stuck stung swam swept
+  swore swung taught thought threw throve thrust told tore took trod understood undertook undid upheld upset wed went wept wet
+  withdrew withheld withstood woke wore wove won wound wrote wrung`.split(/\s+/));
+// Marks Harper gets wrong in fiction, found in real chapters. Each rule still catches the mistake it's for.
+const NUMBER = /^\s*(\d|(two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|twenty|thirty|forty|fifty|hundred|thousand)\b)/;
+const ALARMS = {
+  // "You guys are early", "you sons of dogs": a plural noun after "you" taken for a verb. "He hid it": a past tense it doesn't know.
+  PronounVerbAgreement: (word, before) => /(^|[^\p{L}'])you\s+$/u.test(before) || PAST.has(word),
+  // "their three dogs" isn't "they're three dogs".
+  TheirToTheyre: (word, before, after) => NUMBER.test(after),
+  // "a cup in their right" isn't "in there right".
+  TheirToThere: (word, before, after) => /^\s*(left|right)\b/.test(after),
+  // "We have rising costs": "rising" describes the costs.
+  ProgressiveNeedsBe: word => /\b(have|has|had)$/.test(word),
+  // "You rat." is name-calling, not "Your rat".
+  PossessiveYour: (word, before, after) => /^\s*[\p{L}'-]+\s*([.!?,;:—–"”]|$)/u.test(after),
+  // "the Nones", a day of the Roman month.
+  WrongNegative: (word, before, after, raw) => raw === "Nones",
+  // "who listens to whom": "whom" after "to" is right.
+  WhomSubjectOfVerb: (word, before) => /\b(to|for|with|of|by|from|at|on|about|among|under|over|upon)\s+$/.test(before),
+};
 export function falseAlarm(text, hit) {
-  return hit.rule === "PronounVerbAgreement" && /(^|[^\p{L}'])you\s+$/iu.test(bare(text.slice(0, hit.from)));
+  const test = ALARMS[hit.rule];
+  return !!test && test(bare(text.slice(hit.from, hit.to)), bare(text.slice(0, hit.from)), bare(text.slice(hit.to)), text.slice(hit.from, hit.to));
 }
 // The edit a suggestion makes, for a paragraph that starts at base.
 export function changeFor(text, hit, fix, base = 0) {

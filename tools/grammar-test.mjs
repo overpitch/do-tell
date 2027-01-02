@@ -21,6 +21,14 @@ is("ignores made before still count", ignoreKeys(T, H)[1], oldIgnoreKey(T, H));
 const you = (t, w) => falseAlarm(t, { rule: "PronounVerbAgreement", from: t.indexOf(w), to: t.indexOf(w) + w.length });
 is("“you guys” and “you sons of dogs” aren't mistakes", [you("Alright. You guys are tired.", "guys"), you("Stay back, you sons of dogs!", "sons"), you("“You *guys* again.”", "guys")], [true, true, true]);
 is("but other pronouns still count", [you("He don’t know.", "don’t"), you("Bayou guys", "guys")], [false, false]);
+is("past tenses Harper doesn't know aren't mistakes", [you("He hid it, but they found it.", "hid"), you("She spun round.", "spun"), you("He *strode* off.", "strode")], [true, true, true]);
+is("but “He walk” still is", [you("He walk to town.", "walk"), you("She run fast.", "run")], [false, false]);
+const fa = (rule, t, w) => falseAlarm(t, { rule, from: t.indexOf(w), to: t.indexOf(w) + w.length });
+is("other good sentences Harper marks", [fa("TheirToTheyre", "She fed their three dogs.", "their"), fa("TheirToThere", "A cup in their right.", "their"),
+  fa("ProgressiveNeedsBe", "We have rising costs.", "We have"), fa("PossessiveYour", "“You rat. You lied.”", "You"), fa("WrongNegative", "The market falls on the Nones.", "Nones"),
+  fa("WhomSubjectOfVerb", "She knew who listens to whom.", "whom")], [true, true, true, true, true, true]);
+is("but the mistakes those rules are for still count", [fa("TheirToTheyre", "I think their going home.", "their"), fa("TheirToThere", "Their is a dog.", "Their"), fa("PossessiveYour", "You car is red.", "You"),
+  fa("WhomSubjectOfVerb", "the man whom defers to nobody", "whom")], [false, false, false, false]);
 is("replace", changeFor(T, H, { kind: "replace", text: "its" }, 100), { from: 119, to: 123, insert: "its" });
 is("insert after", changeFor(T, H, { kind: "insert", text: "," }), { from: 23, to: 23, insert: "," });
 is("remove", changeFor(T, H, { kind: "remove", text: "" }), { from: 19, to: 23, insert: "" });
@@ -39,8 +47,8 @@ console.log(`${off.length} of ${Object.keys(config).length} rules off`);
 const marks = async t => (await linter.lint(plain(t))).map(l => l.get_problem_text());
 for (const [t, want] of [
   ["“The old lamp lost it’s glow.”", "it's"], ["The dog wagged it's tail.", "it's"], ["She could of told me.", "could of"],
-  ["He was taller then her.", "then"], ["They left there coats behind.", "there"], ["The the door opened.", "The the"], ["He ate a apple.", "a"],
+  ["He was taller then her.", "then"], ["They left there coats behind.", "there"], ["The the door opened.", "The the"], ["He ate a apple.", "a"], ["He walk to town.", "walk"],
 ]) is("marked: " + t, await marks(t), [want]);
-for (const t of ["It’s cold, and the dog wants its supper.", "“OK... wait.  Who's there?”", "“She talked for two paragraphs, and this is the first.", "“Shit,” he said. “Get in.”", "The zorvath raised its blade.", "It was a long road to here."])
+for (const t of ["It’s cold, and the dog wants its supper.", "“OK... wait.  Who's there?”", "“She talked for two paragraphs, and this is the first.", "“Shit,” he said. “Get in.”", "The zorvath raised its blade.", "It was a long road to here.", "He snuck in.", "Every one of them came.", "The post leaned a little one way."])
   is("left alone: " + t, await marks(t), []);
 process.exit(bad ? 1 : 0);
